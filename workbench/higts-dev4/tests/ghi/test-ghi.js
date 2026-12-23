@@ -75,6 +75,6 @@ const fs = require('fs'), fresh3 = (st, sd) => { const S = mk(st, sd); S.genVers
   const hostile = JSON.parse(J(GTS3.toProject(S3))); hostile.v3ghi = { on: true, beh: 'EXPLORE', structure: '__proto__', amount: 1e9, bpc: 'x', anchor: { bar: -1 } }; const h = GTS3.sanitizeProject(hostile); ok(h.ok && h.state.v3ghi.structure === null && h.state.v3ghi.amount === 100 && h.state.v3ghi.anchor === null, 'v3ghi hostile assaini au chargement'); G.set(G.DEF); }
 { /* F6 : frontière runtime / DSP pure */
   const build = fs.readFileSync('build.js', 'utf8');
-  ok(!fs.existsSync('src/v3/synth5-core.js') && !/synth5-core\\.js/.test(build), 'DSP pure synth5 absente du runtime dev.4 (branche expérimentale séparée)');
+  ok(!fs.existsSync('src/v3/synth5-core.js') && !build.includes('synth5-core.js'), 'DSP pure synth5 absente du runtime dev.4 (branche expérimentale séparée)');
 }
 G.set({ on: false }); fin();
