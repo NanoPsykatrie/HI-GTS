@@ -15,6 +15,9 @@ The original packages currently remain in `GTS psykatrie groove lab/` to avoid b
 ## Repository analysis
 [Source comparison — 2026-12-23](SOURCE-COMPARISON-2026-12-23.md) records exact Git blob comparisons, changed-file counts, key source fingerprints, the passport prototype blockers and the proposed integration path. This is a static inventory, not a fresh test run.
 
+## Reproduced CI evidence
+[CI baseline — 2026-12-23](CI-BASELINE-2026-12-23.md) records independent GitHub Actions reruns of the original dev.3 and HIGTS dev.1 package suites. It does not cover the separate dev.4 integration workbench.
+
 ## Archive policy
 - Never delete a version only because files have identical hashes.
 - Preserve original ZIP packages and their checksums.
