@@ -34,7 +34,7 @@
   function sync() {   // le projet (S.v3ghi) et les réglages restent cohérents : chargement d'un projet → réglages ; modification → projet
     const sj = S.v3ghi ? JSON.stringify(G.sane(S.v3ghi)) : null, cur = JSON.stringify(G.get());
     if (sj !== null && sj !== last) { G.replace(S.v3ghi); last = JSON.stringify(G.get()); toUI(); }
-    else if (cur !== last) { if (cur === JSON.stringify(G.sane(null))) delete S.v3ghi; else S.v3ghi = G.get(); last = cur; }
+    else if (cur !== last) { if (cur === JSON.stringify(G.sane(null))) delete S.v3ghi; else S.v3ghi = G.get(); last = cur; if (typeof changed === 'function') changed(); }
   }
   function paint() { try { paintInner(); } catch (e) { GTS3._fault = String(e && e.message || e); G.set({ on: false }); try { paintInner(); } catch (e2) { } } }   /* l'interface elle-même ne doit jamais lever d'exception à cause du GHI */
   function paintInner() {
