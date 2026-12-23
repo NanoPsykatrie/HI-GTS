@@ -1,7 +1,7 @@
 /* ---------- GTS V3 : GHI — adaptateur (SEUL code qui connaît S et les événements) ----------
    Filtre d'événements : re-décide la HAUTEUR des notes acid/lead ; ne touche ni au rythme, ni aux durées, ni aux vélocités, ni aux accents, ni aux slides.
    GHI inactif (ou intensité 0) : le tableau d'événements d'origine est rendu TEL QUEL (même objet). Fonction pure de (graine, réglages, tick) : lecture = export.
-   Réglages : hors du JSON de projet dans cette version (localStorage facultatif, géré par ui6.js) : voir docs/28. */
+   Réglages : persistés dans S.v3ghi via serialize.js / ui6.js ; l'export V2 les retire volontairement. Voir docs/28. */
 GTS3.ghi = (() => {
   const own = GTS3.GHI.own, DEF = { on: false, beh: 'STABLE', amount: 60, root: null, structure: null, bpc: 1, lockToo: false, acid: true, lead: true };
   let cfg = Object.assign({}, DEF);
