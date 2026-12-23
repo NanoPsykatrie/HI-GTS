@@ -2,7 +2,13 @@
 
 **Last updated:** 2026-12-23  
 **Purpose:** one shared hand-off point for Claude, OpenCode, Grok and project coordination.  
-**Status rule:** this page tracks assignments and evidence; it does not certify code or authorize a merge.
+**Status rule:** this page tracks assignments and evidence; it does not certify code. Merge decisions remain with the project owner.
+
+## Document references
+
+- [Architecture contracts V1 — proposal](ARCHITECTURE-CONTRACTS-V1.md)
+- [QA findings and Grok's next audit mission](../90-ARCHIVES/audits/QA-AND-GROK-MISSION-2026-12-23.md)
+- [Quality and release evidence](../05-QUALITY/README.md)
 
 ## 1. Roles
 
@@ -40,7 +46,7 @@ No CORE/GHI result is accepted solely from a test-count summary or an agent's ve
 
 ## 3. Pull request map
 
-All entries below were open drafts at the last repository check on 2026-12-23. Re-check live status before acting.
+Status snapshot: 2026-12-23, after PR #6 was merged. Re-check live GitHub status before acting.
 
 | PR | Topic | Review / next action |
 |---|---|---|
@@ -49,19 +55,19 @@ All entries below were open drafts at the last repository check on 2026-12-23. R
 | [#3](https://github.com/NanoPsykatrie/HI-GTS/pull/3) | CORE/GHI architecture audit | Documentation-only; reconcile findings with later implementation |
 | [#4](https://github.com/NanoPsykatrie/HI-GTS/pull/4) | Event Pipeline foundation | Prototype only; not yet the production path for live/MIDI/export |
 | [#5](https://github.com/NanoPsykatrie/HI-GTS/pull/5) | Live Chromium audio CI diagnostics | Diagnostic-only; inspect logs before drawing audio conclusions |
-| [#6](https://github.com/NanoPsykatrie/HI-GTS/pull/6) | Latest document organization and QUALITY area | Review this organization change first; no application source change |
+| [#6](https://github.com/NanoPsykatrie/HI-GTS/pull/6) | Latest document organization and QUALITY area | **Merged into `main`**; documentation/archive changes only, no application source change |
 | [#7](https://github.com/NanoPsykatrie/HI-GTS/pull/7) | Browser audio measurement-point correction | Test-only; green CI proves signal measurement at the selected node, not listening quality |
-| [#8](https://github.com/NanoPsykatrie/HI-GTS/pull/8) | Architecture contracts and QA findings | Documentation/proposal; overlaps PR #6 in root README |
+| [#8](https://github.com/NanoPsykatrie/HI-GTS/pull/8) | Architecture contracts and QA findings | Reconciled on top of the PR #6 merge; documentation/proposal only, pending final review |
 
 ### Safe PR sequencing
 
-1. Review PR #6 as the document-organization foundation.
-2. If the owner chooses to merge #6, reconcile PR #8 against the new `main` and preserve both the QUALITY and convergence-plan navigation.
-3. Review PR #8 independently after reconciliation.
+1. PR #6 has been merged as the document-organization foundation.
+2. PR #8 has been reconciled against that new `main`; its architecture contract, QA report, status and decision-log contributions are retained alongside the PR #6 navigation and QUALITY material.
+3. Review PR #8 independently; its contents remain documentation/proposal only.
 4. Review technical PRs #2, #4, #5 and #7 on their own evidence.
 5. Keep all technical changes separate from documentation cleanup where practical.
 
-**Do not merge PR #6 and PR #8 concurrently. Do not merge any PR without explicit project-owner approval.**
+PR #6 and PR #8 were not merged concurrently. No technical PR is implicitly approved by this documentation sequence.
 
 ## 4. Test-build evidence and user validation
 

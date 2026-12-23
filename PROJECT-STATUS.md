@@ -1,23 +1,50 @@
 # HI-GTS — Project status
 
-Last organization update: 2026-12-23.
+Last reviewed: 2026-12-23 (after the PR #6 documentation merge). This is a conservative evidence ledger, not a declaration of production readiness.
 
-This file is a navigation and confidence summary, not a substitute for executable test reports.
+## Component status
 
-| Component | Current evidence in repository | Confidence / status |
+| Component | Current state | Evidence / limits |
 |---|---|---|
-| CORE | GTS V2.2 candidate, V3 snapshots, test and compatibility reports | V2.2 is a candidate baseline; reproduce before declaring canonical |
-| HI-GTS | GHI sandbox, dev.0/dev.1 snapshots, modular passport prototype | Prototype/integration work; canonical source and API need selection |
-| SYNTH | dev.2-synth-exp and modular DSP prototype | Experimental; requires code audit, performance and listening validation |
-| PLUGIN | Architecture proposals and dev.4 specification | Design/specification stage; native plugin build not established |
-| ARCHIVES | Historical ZIPs, reports, presets, projects and exports | Preserve; no bulk deletion |
+| CORE | GTS V2.2 remains candidate compatibility baseline; V3/dev.3 and dev.4 workbench are under review | Historical dev.3 CI baseline is green; this does not prove combined dev.4 integration. `tickEvents()` mutates playback evolution state `P` at measure boundaries through `evoBar()`; do not call it pure. |
+| HI-GTS / GHI | Mathematical core is worth preserving; adapter/factory integration is being hardened | Grok reproduced 67/67 standalone tests and 14 geometry self-tests. Claude reported OFF deep equality over 32,768 ticks and zero whitelist violations over 82,616 tested events. Singleton/import side effects and explicit context remain architecture priorities. |
+| Event Pipeline | PR #4 is a lab prototype only | Grok found mutation/rollback, mid-chain failure, context, oracle and double-application gaps. Not accepted for CORE/live/export integration. |
+| SYNTH | Experimental DSP and browser synth work | PR #7 fixes an audio-test measurement-point error; it does not validate sound quality, latency, CPU, long-run stability or hardware. |
+| PLUGIN | Architecture/specification stage | No native VST3/AU build or standalone product is established by this status. |
+| QUALITY / documentation | Repository navigation, work queue and QA records are now grouped in `00-START-HERE/`, `05-QUALITY/` and `90-ARCHIVES/audits/` | PR #6 is merged. PR #8 contributes proposed architecture contracts and consolidated audit notes; those remain proposals, not implemented APIs. |
+| ARCHIVES | Historical snapshots preserved | No destructive cleanup or source-tree flattening authorized. |
 
-## Immediate priorities
-1. Reproduce the CORE candidate tests from a clean checkout.
-2. Compare HI-GTS dev.1 with the modular passport and choose the source of truth for GHI.
-3. Audit the pure-DSP synth prototype and measure real-time performance.
-4. Keep plugin work at the architecture/prototype level until CORE and DSP interfaces are stable.
-5. Establish CI and a small set of reproducible smoke tests.
+## Recent validated findings
 
-## Decision log
-Record significant decisions in [DECISIONS.md](DECISIONS.md). Do not silently change the designated baseline.
+### PR #7 — browser audio measurement correction
+- Test-only change: GTS Synth is measured at its actual synth analyser; V2 is measured on its own bus.
+- CI run `51338176093` reported green, including 25 browser tests.
+- Grok independently confirmed the measurement points and scope.
+- Valid claim: signal presence was detected in the tested Chromium CI environment.
+- Not proven: audio quality, continuity under load, latency, glitch-free performance, CPU, long-run stability, Safari/Firefox, Ableton or physical hardware.
+
+### GHI algorithm audit
+- Standalone suite: 67/67 reproduced by Grok.
+- Geometry self-tests: 14.
+- Four behavior modes are metrically distinct in the tested matrix.
+- GHI is a local harmonic re-quantization/transformation layer, not a free melody generator.
+- Musical quality still requires listening; slide continuity and several edge cases need dedicated tests.
+
+### CORE / pipeline audit
+- `tickEvents()` is stateful because evolution mutates `P`; compatibility comparisons must use independent cloned `S`, `P`, and `B`.
+- PR #4 Event Pipeline remains isolated and non-production.
+- The new architecture proposal is documented in [Architecture contracts V1](00-START-HERE/ARCHITECTURE-CONTRACTS-V1.md).
+
+## Current priorities
+1. Claude: finish the GHI factory/context/contract implementation on a dedicated branch and report exact SHA, tests and remaining gaps.
+2. Grok: independently audit the latest published factory/CORE/GHI branch read-only using [the audit mission](90-ARCHIVES/audits/QA-AND-GROK-MISSION-2026-12-23.md).
+3. Keep PR #7 isolated as a test-only correction; do not infer product audio readiness from it.
+4. Keep PR #4 isolated until immutability, rollback, context, compatibility oracle and single-GHI-path gates pass.
+5. Establish common finalized event batches for live audio, MIDI, MIDI export and offline rendering.
+6. Only then stabilize SYNTH interfaces and begin native plugin implementation.
+
+## Pull request policy
+All open PRs remain proposals until reviewed. A green CI job is necessary but not sufficient. No PR is authorized to merge by this status document. The project owner decides merges and baseline promotion.
+
+## Evidence vocabulary
+Use: proposed, implemented, unit-tested, integration-tested, browser-tested, listened, hardware-validated, simulated. Never conflate these levels.
