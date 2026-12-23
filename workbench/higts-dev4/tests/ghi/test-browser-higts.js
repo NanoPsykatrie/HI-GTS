@@ -22,6 +22,7 @@ let fail = 0, n = 0; const ok = (c, m) => { n++; if (!c) { fail++; console.log('
   ok(/mesure \d+/.test(await p.textContent('#ghiState')), 'l\'état harmonique courant (région, accord, mesure) s\'affiche pendant la lecture');
   await p.click('#ghiCmp'); const cmp = await p.textContent('#ghiRes'); ok(/rythme identique : oui/.test(cmp) && /notes Acid\/Lead modifiées/.test(cmp), 'Comparer OFF/ON : ' + cmp.slice(0, 90));
   ok(/ON|STABLE|TENSION|TRANSFORM|EXPLORE/.test(await p.textContent('#ghiSum')) && await ev(() => !!S.v3ghi && S.v3ghi.on === true), 'le titre de la section et le projet (S.v3ghi) reflètent l\'état ON');
+  await p.waitForTimeout(650); ok(await ev(() => { try { const s = JSON.parse(localStorage.getItem('pgl1') || 'null'); return !!(s && s.v3ghi && s.v3ghi.on === true && s.v3ghi.beh === 'STABLE' && s.v3ghi.amount === 85); } catch (e) { return false; } }), 'les réglages GHI sont sauvegardés automatiquement dans le projet local');
   await p.uncheck('#ghiOn'); await p.waitForTimeout(200); ok(await ev(() => playing && !GTS3.ghi.get().on), 'GHI OFF de nouveau en cours de lecture'); await ev(() => stopPlay());
   console.log('== Panne du GHI en pleine lecture : isolée');
   await ev(() => { document.getElementById('ghiBox').open = true; GTS3.ghi.set({ on: true }); document.getElementById('ghiOn').checked = true; startPlay(); const o = GTS3.GHI.context; GTS3.GHI.context = () => { throw new Error('panne simulée'); }; setTimeout(() => { GTS3.GHI.context = o; }, 600); });
