@@ -1,5 +1,8 @@
 # SYNTH — Audio engine and DSP
 
+## Source inventory
+See [INVENTORY.md](INVENTORY.md) for the DSP candidate paths and audio validation boundary.
+
 ## Mission
 Own sound generation, voices, oscillators, filters, envelopes, modulation, effects, and audio performance.
 
