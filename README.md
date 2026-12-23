@@ -6,12 +6,16 @@ This repository gathers the GTS / HI-GTS project: sequencer engine, harmonic int
 
 **New collaborators: read [00-START-HERE](00-START-HERE/README.md) first.**
 
+- [Convergence plan](00-START-HERE/CONVERGENCE-PLAN.md) — candidate development base, source inventories and integration sequence.
+- [Collaborator work queue](00-START-HERE/WORK-QUEUE.md) — active assignments for Claude, OpenCode and Grok, acceptance gates, PR map and hand-off requirements.
+
 | Area | Purpose | Entry point |
 |---|---|---|
 | CORE | Stable GTS sequencing engine and musical generation | [01-CORE](01-CORE/README.md) |
 | HI-GTS | GHI harmonic-intelligence layer | [02-HI-GTS](02-HI-GTS/README.md) |
 | SYNTH | Audio engine, synthesis and DSP | [03-SYNTH](03-SYNTH/README.md) |
 | PLUGIN | VST3 / standalone architecture and host integration | [04-PLUGIN](04-PLUGIN/README.md) |
+| QUALITY | Test evidence, release records and validation gates | [05-QUALITY](05-QUALITY/README.md) |
 | ARCHIVES | Historical snapshots, reports, experiments and exports | [90-ARCHIVES](90-ARCHIVES/README.md) |
 
 ## Working together
@@ -27,7 +31,7 @@ The folders above establish a shared navigation and collaboration structure. The
 
 Current cautious assessment:
 - **CORE:** GTS V2.2 is a candidate baseline; reproduce its tests and compatibility before freezing it as canonical.
-- **HI-GTS:** GHI prototypes and dev.0/dev.1 integration snapshots exist; canonical integration needs to be selected and verified.
+- **HI-GTS:** GHI prototypes dev.0/dev.1 exist; canonical integration needs to be selected and verified.
 - **SYNTH:** experimental DSP work exists; code correctness, real-time performance and listening validation remain necessary.
 - **PLUGIN:** architecture/specification work exists; a working native VST3/AU build is not established by this repository map.
 - **ARCHIVES:** historical packages and user project data are preserved.
