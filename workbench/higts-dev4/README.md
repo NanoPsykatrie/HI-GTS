@@ -20,6 +20,8 @@ node serve.js
 bash tests/run-all.sh
 ```
 
+`index.html` and the `dist/` files are generated outputs. After checkout or any source change, run `node build.js` before opening the app; do not edit those generated files directly.
+
 The build produces:
 - `index.html`: standalone browser application.
 - `dist/artifact-fragment.html`: distributable HTML fragment.
