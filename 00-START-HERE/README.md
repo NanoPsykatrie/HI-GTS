@@ -13,6 +13,8 @@ Welcome. This repository contains the GTS / HI-GTS sequencer project and its dev
 - [Project status](../PROJECT-STATUS.md) — current confidence and open questions.
 - [Source comparison](../90-ARCHIVES/SOURCE-COMPARISON-2026-12-23.md) — exact version differences and proposed integration route.
 
+- [Reproduced CI baseline](../90-ARCHIVES/CI-BASELINE-2026-12-23.md) — fresh test runs for the original dev.3 and HIGTS dev.1 packages.
+
 ## Important
 
 The categories above are the project map, not a claim that every component is production-ready. Each component README identifies its current reference material and confidence level. Historical source packages remain in their original paths until a dependency-aware migration is completed.
