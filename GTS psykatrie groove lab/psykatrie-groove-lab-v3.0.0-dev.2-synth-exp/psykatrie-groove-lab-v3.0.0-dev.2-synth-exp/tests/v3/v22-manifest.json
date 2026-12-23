@@ -1,0 +1,16 @@
+{
+ "source": "psykatrie-groove-lab-v2.2-candidate.zip sha256 59e62a6d7d76ff353364a3ea59ce62e3f361e859ff2b65bc03f2630922ca75ec",
+ "files": {
+  "src/engine.js": "9b5d9add47afba1955e0ee4b5bd1dc49dc284e1f386ebb9a87c861e94af37911",
+  "src/styles.js": "eab955e1321b0b69c9552025a40692fd68877cfc53715384c5f4ff0bb11ad7ca",
+  "src/audio.js": "3b091d2dea487f4734dbc8a03a49f5bce6d44624c3538e3e8ce93d54b3ba1b1e",
+  "src/ui1.js": "e760b996556884459c83d9acd54d80133c871bcd94355b938f40402c604cf524",
+  "src/ui2.js": "780641614a2ffbea68ce5b0c72e760c0d6d506e5979a74367e5c9cbaeb197f51",
+  "src/head.html": "dd70b577363ad8e55008d97429e9604a46d97987155e2704b3e77fb8711e5ccb",
+  "src/standalone-shim.js": "395d882d858d0c9fa3e5cd961f52081d25acceb4c03a58d386b22d1f0b6ffb65",
+  "build.js": "5606c3d16d2696e115efdeec1b15287b07fdea431fc40287eec64e72b437f5f4",
+  "index.html": "be98a2b10d791ce70f50eb60a68b85794e9819878b90d2aa2f37bddc538c2be8",
+  "dist/artifact-fragment.html": "1e1c837309ea5ecada26394bfc59979b4f38be4e443de4d45292a681919ead22",
+  "tests/golden/golden-v21.json": "06c70cf6e470e4a6384d9f2f949c84dee709b953b0fe6d5bb7c9fb602fc7a9b2"
+ }
+}

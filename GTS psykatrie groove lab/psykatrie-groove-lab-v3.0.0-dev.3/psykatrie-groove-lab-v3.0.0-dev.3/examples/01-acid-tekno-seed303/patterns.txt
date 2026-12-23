@@ -1,0 +1,10 @@
+Acid Tekno · 160 BPM · swing 54 % · E Phrygien · seed 303
+
+KICK 16 pas  x... x... x... x...
+CLAP 16 pas  .... x... .... x...
+HAT  16 pas  .xxx ..xx ..xx xxxx
+PERC 12 pas  .x.x ..x. x.x.
+ACID 16 pas  AA.o oAos AA.o oAos
+LEAD 32 pas  o... .... .... .... o... o... .... ....
+
+Légende : x frappe · o note · A note accentuée (vélocité 127) · s note avec slide · . silence

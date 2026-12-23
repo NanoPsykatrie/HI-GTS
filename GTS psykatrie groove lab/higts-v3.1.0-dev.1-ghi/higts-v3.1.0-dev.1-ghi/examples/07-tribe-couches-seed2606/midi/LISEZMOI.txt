@@ -1,0 +1,9 @@
+Psykatrie Groove Lab
+Style : Mental / Tribe
+Tempo : 168 BPM, swing 54 %
+Tonalité : E Phrygien dominant
+Seed : 2606
+Durée : 32 mesures en 4/4 (1 mesure = 16 pas), 480 PPQ
+Boucle : NON alignée : cycle exact = 15 mesures ; évolution incluse (la boucle ne se répète pas à l'identique)
+Canaux : KICK 10, CLAP 10, HAT 10, PERC 10, ACID 1, LEAD 2
+Notes batterie par défaut (GM) : kick 36, clap 39, hat 42/46, perc 37/41/45/50

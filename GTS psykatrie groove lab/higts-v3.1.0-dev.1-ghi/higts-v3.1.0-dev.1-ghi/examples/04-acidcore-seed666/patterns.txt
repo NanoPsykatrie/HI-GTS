@@ -1,0 +1,10 @@
+Acidcore · 190 BPM · swing 54 % · E Acidcore (phrygien + b5) · seed 666
+
+KICK 16 pas  x... x... x... x...
+CLAP 16 pas  .... x... .... xx..
+HAT  16 pas  .xxx .xxx .xxx .xxx
+PERC 16 pas  .x.. x.x. .x.. x.x.
+ACID 32 pas  AooA osoA ooAo ooAs Aooo AsoA ooAo AooA
+LEAD 32 pas  o... .... .... .... o... .... .... ....
+
+Légende : x frappe · o note · A note accentuée (vélocité 127) · s note avec slide · . silence

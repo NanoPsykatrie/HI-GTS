@@ -1,0 +1,30 @@
+<!doctype html>
+<!--
+  dev.html — mode développement SANS build : charge directement src/*.js.
+  Modifie un fichier de src/, recharge la page (F5). Les scripts partagent le même scope global,
+  l'ordre des <script> est donc impératif (voir build.js).
+  Les polices Google Fonts nécessitent Internet ; sans réseau, des polices système de secours sont utilisées.
+-->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>
+/* Charge src/head.html (en-tête + HTML de la page) puis les scripts dans l'ordre. Nécessite un petit serveur
+   local (voir README : `node serve.js`), car fetch() ne marche pas en file://. */
+(async function(){
+  const html = await (await fetch('src/head.html')).text();
+  const cut = html.indexOf('</style>') + 8;
+  const tmp = document.createElement('div'); tmp.innerHTML = html.slice(0, cut);
+  tmp.querySelectorAll('title,meta,link,style').forEach(n => document.head.appendChild(n));
+  document.body.insertAdjacentHTML('beforeend', html.slice(cut));
+  document.documentElement.style.cssText = 'padding-block:env(safe-area-inset-top,0px) env(safe-area-inset-bottom,0px)';
+  document.body.style.margin = '0';
+  for (const f of ['standalone-shim','engine','styles','audio','ui1','ui2']) {
+    await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'src/' + f + '.js'; s.onload = ok; s.onerror = ko; document.body.appendChild(s); });
+  }
+})();
+</script>
+</head>
+<body></body>
+</html>

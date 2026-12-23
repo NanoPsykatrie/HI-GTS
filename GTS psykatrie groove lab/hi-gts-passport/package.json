@@ -1,0 +1,37 @@
+{
+  "name": "hi-gts",
+  "version": "3.1.0-dev.1",
+  "description": "HI-GTS — Harmonic Intelligent Generative Tekno Sequencer (Psykatrie Groove Lab)",
+  "author": "Dr. Nano / Claude (Anthropic)",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "build": "node build.js",
+    "test": "node tests/run-all.js",
+    "start": "http-server -p 8080 -c-1"
+  },
+  "devDependencies": {},
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "files": [
+    "src/index.html",
+    "src/styles.css",
+    "src/engine.js",
+    "src/synth-engine.js",
+    "src/ghi-core.js",
+    "src/ui.js",
+    "build.js"
+  ],
+  "keywords": [
+    "music",
+    "sequencer",
+    "techno",
+    "acid",
+    "psytrance",
+    "web-audio",
+    "midi",
+    "GHI",
+    "tonnetz"
+  ]
+}

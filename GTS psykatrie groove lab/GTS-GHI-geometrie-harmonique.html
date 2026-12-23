@@ -1,0 +1,433 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>GTS · GHI — Intelligence harmonique géométrique</title><meta name="claude:search" content="Laboratoire interactif GHI pour GTS : horloge des douze notes, Tonnetz et tore 3D, miroirs majeur/mineur, transformations P L R, quatre comportements générateurs (stable, tension, transformation, exploration) et séquenceur acid avec choix du synthé."><style>
+:root{color-scheme:dark;--bg:#0b0d14;--p:#151926;--fg:#e8eaf2;--mu:#8d93ab;--ac:#ffb454;--bl:#5ab0ff;--ok:#6fdc8c;--ko:#ff6b6b}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.4 system-ui,sans-serif;padding:env(safe-area-inset-top) 10px env(safe-area-inset-bottom)}h1{font-size:17px;margin:10px 0 2px}small,.mu{color:var(--mu)}.tabs,.row{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;align-items:center}button,select,input{background:var(--p);color:var(--fg);border:1px solid #2b3150;border-radius:8px;padding:7px 10px;font:inherit}button.on{border-color:var(--ac);color:var(--ac)}button.go{background:var(--ac);color:#111;border-color:var(--ac)}canvas{width:100%;max-width:560px;aspect-ratio:1;background:#0e111b;border-radius:12px;touch-action:none;display:block;margin:auto}.box{background:var(--p);border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13px}label{display:flex;gap:5px;align-items:center}.t{font-size:11px;padding:1px 5px;border-radius:5px;background:#2b3150}.ok{color:var(--ok)}.ko{color:var(--ko)}pre{white-space:pre-wrap;margin:4px 0;font-size:12px}</style></head><body>
+<h1>GHI · Intelligence harmonique géométrique <small>— projet GTS V3, banc d'essai</small></h1>
+<div class="tabs" id="tabs"></div><canvas id="cv" width="560" height="560"></canvas>
+<div class="box" id="info">Touchez un nœud pour l'entendre.</div>
+<div class="row"><label>Tonique<select id="root"></select></label><label>Gamme<select id="scale"></select></label><label>Accord<select id="qual"><option value="M">majeur</option><option value="m">mineur</option></select></label></div>
+<div class="row"><button id="mir">🪞 Miroir maj/min</button><button id="bP">P</button><button id="bL">L</button><button id="bR">R</button><button id="b5">+5te</button><button id="b4">+4te</button><button id="chd">▶ Accord</button></div>
+<div class="row"><label>Comportement<select id="beh"><option>STABLE</option><option>TENSION</option><option>TRANSFORM</option><option>EXPLORE</option></select></label><label>Énergie<input id="en" type="range" min="0" max="100" value="60"></label><label>Graine<input id="seed" type="number" value="303" style="width:80px"></label><label>BPM<input id="bpm" type="number" value="150" style="width:64px"></label></div>
+<div class="row"><label>Synthé<select id="syn"><option value="simple">Simple (Web Audio)</option><option value="o303">Acid « Open303 » (amélioré)</option></select></label><label><input type="checkbox" id="kk" checked>Kick</label><label><input type="checkbox" id="pad" checked>Accords</label><button class="go" id="play">▶ Jouer</button><button id="gen">🎲 Régénérer</button></div>
+<div class="box"><b>Séquence en cours</b> <span class="mu" id="seqinfo"></span><pre id="seq"></pre></div>
+<div class="row"><button id="test">✔ Auto-tests du moteur</button><span id="tres"></span></div>
+<div class="box" id="doc"><b>Ce qui vient de l'auteur, du standard, ou de nous</b><br><span class="t">AUTEUR</span> Áureo Puerta Carreño, <i>La estrella de Áureo</i> (livre 1, PDF gratuit) : numérotation en horloge (12 = do, 1 = do♯ … 11 = si) ; les 12 « gammes mères » = cycles d'intervalle k (1 chromatique, 2 tons entiers, 3 diminuée, 4 augmentée, 5 quartes, 6 triton, 7 quintes…), la gamme 12−k est son miroir (quartes ↔ quintes) ; accords majeurs d'un côté, mineurs de l'autre (mi majeur ↔ do♯ mineur, même sept notes) ; le tore/Tonnetz est revendiqué par le projet mais pas formalisé dans le livre 1.<br><span class="t">STANDARD</span> Tonnetz, transformations de Riemann P/L/R, distance harmonique par plus court chemin, cycle des quintes.<br><span class="t">GTS</span> les quatre comportements, le générateur, les coordonnées 3D du tore, le choix des poids. <b>Non reconstitué</b> : l'étoile à six branches par enroulement hexagonal (le texte du livre ne donne pas les coordonnées exactes des cellules ; les figures n'étaient pas lisibles).<br><span class="mu">Rien ici n'a été écouté par le développeur : timbres et poids musicaux sont des hypothèses à juger à l'oreille.</span></div>
+<script>
+/* ---------- GTS : synthés internes « améliorés » — cœur DSP (JS pur, sans DOM, sans Web Audio) ----------
+   Fichier NOUVEAU. Le moteur V2 (audio.js) n'est PAS modifié : les synthés V2 restent le réglage par défaut.
+   Ce fichier ne dépend de rien : il est chargé tel quel par les tests Node ET converti en texte pour un AudioWorklet (ui5.js).
+   Il doit donc rester UNE SEULE fonction autonome (GTS_Synth5Factory) : pas de référence à l'extérieur.
+
+   ORIGINES ET LICENCES
+   - 303 (classe Acid303) : portage JavaScript de l'algorithme d'OPEN303, Copyright (c) 2009 Robin Schmidt (www.rs-met.com), licence MIT.
+     Source de référence lue : github.com/RobinSchmidt/Open303 (rosic_Open303, rosic_TeeBeeFilter, rosic_AnalogEnvelope, rosic_DecayEnvelope,
+     rosic_LeakyIntegrator, rosic_OnePoleFilter, rosic_BiquadFilter, rosic_MipMappedWaveTable, rosic_BlendOscillator) ; les constantes du filtre
+     (polynômes), du mapping env-mod mesuré et des filtres de sortie sont celles d'Open303. Le texte de la licence MIT est reproduit dans
+     docs/26-SYNTHES-AMELIORES.md. Le firmware FM-1 « X0X » (GPL-3.0) a servi de GUIDE DE LECTURE (il porte lui-même Open303) : AUCUN code GPL n'est copié ici.
+   - Batterie (kick, clap, hat, perc) et lead : écrits pour GTS à partir de principes de synthèse publics (enveloppe de hauteur, six oscillateurs
+     carrés « métalliques » aux fréquences de circuit de la TR-808, rafales de bruit filtré, désaccord de scies). Aucun code tiers.
+
+   DIFFÉRENCES ASSUMÉES AVEC OPEN303 (voir docs/26) :
+   - oscillateur : scie polyBLEP et « carré 303 » calculé directement (-tanh(F*(2u-1)+O) + polyBLEP sur son front dur) au lieu des tables mip-map ;
+   - suréchantillonnage ×4 comme Open303, mais décimation par un filtre FIR à fenêtre de Kaiser (161 coefficients) au lieu de l'elliptique ;
+   - comme Open303, le 303 ne s'éteint plus après la première note (rendu nul tant qu'aucune note n'a été jouée, puis calcul permanent) : coût CPU négligeable en JS. */
+function GTS_Synth5Factory() {
+  'use strict';
+  const PI = Math.PI, TAU = 2 * Math.PI;
+  const dB2amp = d => Math.pow(10, d / 20);
+  const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+  const hzOf = m => 440 * Math.pow(2, (m - 69) / 12);
+  /* résidu polyBLEP (saut unitaire de hauteur 2) : t = phase [0,1), dt = incrément de phase */
+  const pblep = (t, dt) => { if (t < dt) { t /= dt; return t + t - t * t - 1; } if (t > 1 - dt) { t = (t - 1) / dt; return t * t + t + t + 1; } return 0; };
+
+  /* générateur de bruit déterministe (xorshift32) : mêmes sorties à chaque rendu → tests reproductibles */
+  class Noise { constructor(seed) { this.s = (seed >>> 0) || 2463534242; } next() { let x = this.s; x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; this.s = x; return x / 2147483648 - 1; } }
+
+  /* filtre à variables d'état (TPT, Zavalishin) : lp / bp / hp */
+  class Svf {
+    constructor() { this.ic1 = 0; this.ic2 = 0; this.lp = 0; this.bp = 0; this.hp = 0; this.a1 = 1; this.a2 = 0; this.a3 = 0; this.k = 1; }
+    set(sr, f, q) { const g = Math.tan(PI * clamp(f, 10, sr * 0.45) / sr); this.k = 1 / q; this.a1 = 1 / (1 + g * (g + this.k)); this.a2 = g * this.a1; this.a3 = g * this.a2; }
+    reset() { this.ic1 = this.ic2 = 0; }
+    proc(v) {
+      const v3 = v - this.ic2, v1 = this.a1 * this.ic1 + this.a2 * v3, v2 = this.ic2 + this.a2 * this.ic1 + this.a3 * v3;
+      this.ic1 = 2 * v1 - this.ic1; this.ic2 = 2 * v2 - this.ic2;
+      this.bp = v1; this.lp = v2; this.hp = v - this.k * v1 - v2; return v2;
+    }
+  }
+
+  /* ======================================================================================================
+     ACID 303 — portage d'Open303 (MIT, Robin Schmidt)
+     ====================================================================================================== */
+  const OS = 4, FIR_LEN = 161;
+  const FIR = (() => {            // passe-bas à fenêtre de Kaiser, fc = 0,4 fs_sortie (= 0,1 fs_sur-échantillonné), gain DC = 1
+    const h = new Float64Array(FIR_LEN), M = (FIR_LEN - 1) / 2, fc = 0.1, beta = 7.0;
+    const i0 = x => { let s = 1, t = 1; for (let k = 1; k < 40; k++) { t *= (x / (2 * k)) * (x / (2 * k)); s += t; } return s; };
+    let sum = 0;
+    for (let n = 0; n < FIR_LEN; n++) {
+      const m = n - M, sinc = m === 0 ? 2 * fc : Math.sin(2 * PI * fc * m) / (PI * m);
+      const r = m / M, w = i0(beta * Math.sqrt(Math.max(0, 1 - r * r))) / i0(beta);
+      h[n] = sinc * w; sum += h[n];
+    }
+    for (let n = 0; n < FIR_LEN; n++) h[n] /= sum; return h;
+  })();
+
+  /* constantes de la table « carré 303 » d'Open303 */
+  const SQ_F = dB2amp(36.9), SQ_O = 4.37;
+  const SQ_MEAN = (() => { let s = 0; const N = 4096; for (let n = 0; n < N; n++) s += -Math.tanh(SQ_F * (2 * (n + 0.5) / N - 1) + SQ_O); return s / N; })();
+
+  class Acid303 {
+    constructor(sr) {
+      this.sr = sr; this.fso = sr * OS;
+      /* paramètres (unités d'Open303) */
+      this.cutoff = 800; this.res = 55; this.envMod = 50; this.normalDecay = 400; this.accentDecay = 200; this.accent = 70;
+      this.slideMs = 60; this.vol = -9; this.blend = 0;
+      this.normalRel = 1; this.accentRel = 50; this.ampDecay = 1230;
+      this.accentGain = 0; this.oscFreq = 440; this.inst = 440;
+      this.mainEnvY = 0; this.mainEnvC = 0; this.rc2y = 0; this.ampY = 0; this.noteOn_ = false; this.idle = true; this.curId = -1;
+      this.phase = 0;
+      /* filtres */
+      this.hp1 = { b0: 0, b1: 0, a1: 0, x1: 0, y1: 0 }; this.hp2 = { b0: 0, b1: 0, a1: 0, x1: 0, y1: 0 }; this.ap = { b0: 0, b1: 0, a1: 0, x1: 0, y1: 0 };
+      this.fbhp = { b0: 0, b1: 0, a1: 0, x1: 0, y1: 0 };
+      this.y1 = this.y2 = this.y3 = this.y4 = 0;
+      this.dc = { b0: 0, b1: 0, b2: 0, a1: 0, a2: 0, x1: 0, x2: 0, y1: 0, y2: 0 }; this.nt = { b0: 0, b1: 0, b2: 0, a1: 0, a2: 0, x1: 0, x2: 0, y1: 0, y2: 0 };
+      this.ring = new Float64Array(256); this.rpos = 0;
+      this.slewCoeff = 0; this.velGain = 1;
+      this._setupFixed(); this._calcSlew(); this._calcDecayCoeffs(); this._calcEnvMap();
+    }
+    _hp(f, fs, o) { const x = Math.exp(-2 * PI * f / fs); o.b0 = 0.5 * (1 + x); o.b1 = -o.b0; o.a1 = x; }
+    _setupFixed() {
+      const sr = this.sr, fso = this.fso;
+      this._hp(44.486, fso, this.hp1);                                   // pré-filtre passe-haut (au débit sur-échantillonné)
+      this._hp(24.167, sr, this.hp2);                                    // passe-haut de sortie
+      this._hp(150.0, fso, this.fbhp);                                   // passe-haut dans la boucle de rétroaction du filtre
+      { const t = Math.tan(PI * 14.008 / sr), x = (t - 1) / (t + 1); this.ap.b0 = x; this.ap.b1 = 1; this.ap.a1 = -x; }   // passe-tout
+      { const w = 2 * PI * 200 / sr, s = Math.sin(w), c = Math.cos(w), al = s / (2 * Math.SQRT1_2), sc = 1 / (1 + al), o = this.dc;   // dé-clicker : passe-bas 12 dB/oct à 200 Hz, Q = √½ (Open303 : gain -3 dB utilisé comme Q)
+        o.a1 = 2 * c * sc; o.a2 = (al - 1) * sc; o.b1 = (1 - c) * sc; o.b0 = 0.5 * o.b1; o.b2 = o.b0; }
+      { const w = 2 * PI * 7.5164 / sr, s = Math.sin(w), c = Math.cos(w), al = s * Math.sinh(0.5 * Math.log(2) * 4.7 * w / s), sc = 1 / (1 + al), o = this.nt;   // coupe-bande très grave
+        o.a1 = 2 * c * sc; o.a2 = (al - 1) * sc; o.b0 = sc; o.b1 = -2 * c * sc; o.b2 = sc; }
+    }
+    _calcSlew() { const tau = 0.2 * this.slideMs; this.slewCoeff = tau > 0 ? Math.exp(-1 / (this.sr * 0.001 * tau)) : 0; }
+    _calcDecayCoeffs() {
+      this.ampDecayC = 1 - Math.exp(-1 / (this.sr * 0.001 * this.ampDecay));
+      this.rc2C = Math.exp(-1 / (this.sr * 0.001 * 15));            // rc2 : constante de temps 15 ms ; rc1 : 0 ms (transparent)
+    }
+    _setMainDecay(ms) { this.mainEnvC = Math.exp(-1 / (0.001 * ms * this.sr)); this.mainEnvInit = 1 / this.mainEnvC; }
+    _calcEnvMap() {                                                   // mapping mesuré d'Open303
+      const c0 = 3.138152786059267e+002, c1 = 2.394411986817546e+003, oF = 0.048292930943553, oC = 0.294391201442418,
+        sLoF = 3.773996325111173, sLoC = 0.736965594166206, sHiF = 4.194548788411135, sHiC = 0.864344900642434;
+      const e = this.envMod / 100, c = Math.log(this.cutoff / c0) / Math.log(c1 / c0), sLo = sLoF * e + sLoC, sHi = sHiF * e + sHiC;
+      this.envScaler = (1 - c) * sLo + c * sHi; this.envOffset = oF * c + oC;
+    }
+    setParams(p) {
+      if (p.cutoff != null) this.cutoff = clamp(p.cutoff, 200, 20000);
+      if (p.res != null) this.res = clamp(p.res, 0, 100);
+      if (p.envMod != null) this.envMod = clamp(p.envMod, 0, 100);
+      if (p.decay != null) this.normalDecay = clamp(p.decay, 20, 4000);
+      if (p.accent != null) this.accent = clamp(p.accent, 0, 100);
+      if (p.slideMs != null) { this.slideMs = clamp(p.slideMs, 0, 500); this._calcSlew(); }
+      if (p.vol != null) this.vol = p.vol;
+      if (p.blend != null) this.blend = clamp(p.blend, 0, 1);
+      this._calcEnvMap();
+    }
+    _resetStates() {
+      for (const o of [this.hp1, this.hp2, this.ap, this.fbhp]) o.x1 = o.y1 = 0;
+      for (const o of [this.dc, this.nt]) o.x1 = o.x2 = o.y1 = o.y2 = 0;
+      this.y1 = this.y2 = this.y3 = this.y4 = 0; this.ring.fill(0); this.phase = 0;
+    }
+    /* événements ; id identifie la note pour ignorer un note-off périmé (une note « slide » prolonge la précédente au-delà du début de la suivante) */
+    noteOn(note, accent, slide, id, vel) {
+      this.velGain = 0.75 + 0.25 * clamp((vel == null ? 127 : vel) / 127, 0, 1);
+      if (accent) { this.accentGain = this.accent * 0.01; this._setMainDecay(this.accentDecay); this.relMs = this.accentRel; }
+      else { this.accentGain = 0; this._setMainDecay(this.normalDecay); this.relMs = this.normalRel; }
+      this.oscFreq = hzOf(note); this.curId = id;
+      if (slide && this.noteOn_) { this.idle = false; return; }       // slideToNote : ni retrig d'enveloppe ni retrig d'amplitude
+      if (this.idle) this._resetStates();                             // triggerNote() après idle : états remis à zéro
+      this.inst = this.oscFreq;                                       // pitchSlewLimiter.setState(oscFreq)
+      this.mainEnvY = this.mainEnvInit; this._ampTrig = true; this.noteOn_ = true; this.idle = false;
+    }
+    noteOff(id) { if (id === this.curId || id == null) this.noteOn_ = false; }
+    allOff() { this.noteOn_ = false; }
+    /* un échantillon (débit de sortie) */
+    sample() {
+      if (this.idle) return 0;
+      const sr = this.sr, fso = this.fso;
+      /* hauteur : intégrateur à fuite (glissando) */
+      this.inst = this.oscFreq + this.slewCoeff * (this.inst - this.oscFreq);
+      const dt = this.inst / fso;
+      /* enveloppe principale + coupure */
+      this.mainEnvY *= this.mainEnvC; const me = this.mainEnvY;
+      const t2in = this.accentGain > 0 ? me : 0;
+      this.rc2y = t2in + this.rc2C * (this.rc2y - t2in);
+      const e1 = this.envScaler * (me - this.envOffset), e2 = this.accentGain * this.rc2y;
+      const fc = clamp(this.cutoff * Math.pow(2, e1 + e2), 200, 20000);
+      /* coefficients du filtre « TeeBee » (mode TB_303 d'Open303) */
+      const r = (1 - Math.exp(-3 * this.res * 0.01)) / (1 - Math.exp(-3));
+      const wc = 2 * PI * fc / fso, fx = wc * 0.7071067811865476 / (2 * PI);
+      const b0 = (0.00045522346 + 6.1922189 * fx) / (1.0 + 12.358354 * fx + 4.4156345 * (fx * fx));
+      let k = fx * (fx * (fx * (fx * (fx * (fx + 7198.6997) - 5837.7917) - 476.47308) + 614.95611) + 213.87126) + 16.998792;
+      let g = k * 0.058823529411764705882352941176471; g = (g - 1.0) * r + 1.0; g = g * (1.0 + r); k = k * r;
+      /* enveloppe d'amplitude (AnalogEnvelope : attaque 0, décroissance 1230 ms, sustain 0) */
+      let amp;
+      if (this.noteOn_) {
+        if (this._ampTrig) { this.ampY = 1; this._ampTrig = false; } else this.ampY += this.ampDecayC * (0 - this.ampY);
+        amp = this.ampY; amp += 0.45 * me + this.accentGain * 4.0 * me;
+      } else { const rc = 1 - Math.exp(-1 / (sr * 0.001 * this.relMs)); this.ampY += rc * (0 - this.ampY); amp = this.ampY; }
+      /* dé-clicker */
+      { const o = this.dc, y = o.b0 * amp + o.b1 * o.x1 + o.b2 * o.x2 + o.a1 * o.y1 + o.a2 * o.y2; o.x2 = o.x1; o.x1 = amp; o.y2 = o.y1; o.y1 = y; amp = y; }
+      /* partie sur-échantillonnée */
+      const bl = this.blend; let ph = this.phase;
+      const ring = this.ring; let rp = this.rpos;
+      for (let i = 0; i < OS; i++) {
+        /* oscillateur : scie 303 (saut à u=0,5) et carré 303 (front dur à u=0) */
+        let o1 = 0, o2 = 0;
+        { const u = (ph + 0.5) % 1; o1 = 2 * u - 1 - pblep(u, dt); }
+        if (bl > 0) { o2 = -Math.tanh(SQ_F * (2 * ph - 1) + SQ_O) - SQ_MEAN + pblep(ph, dt); }
+        let x = -((1 - bl) * o1 + 0.5 * bl * o2);
+        ph += dt; if (ph >= 1) ph -= 1;
+        { const o = this.hp1, y = o.b0 * x + o.b1 * o.x1 + o.a1 * o.y1; o.x1 = x; o.y1 = y; x = y; }
+        /* filtre 4 pôles avec rétroaction filtrée (TB_303) */
+        { const o = this.fbhp, v = k * this.y4, y = o.b0 * v + o.b1 * o.x1 + o.a1 * o.y1; o.x1 = v; o.y1 = y;
+          const y0 = x - y;
+          this.y1 += 2 * b0 * (y0 - this.y1 + this.y2); this.y2 += b0 * (this.y1 - 2 * this.y2 + this.y3);
+          this.y3 += b0 * (this.y2 - 2 * this.y3 + this.y4); this.y4 += b0 * (this.y3 - 2 * this.y4); x = 2 * g * this.y4; }
+        ring[rp & 255] = x; rp++;
+      }
+      this.phase = ph; this.rpos = rp;
+      /* décimation (FIR) */
+      let out = 0; for (let n = 0; n < FIR_LEN; n++) out += FIR[n] * ring[(rp - 1 - n) & 255];
+      { const o = this.ap, y = o.b0 * out + o.b1 * o.x1 + o.a1 * o.y1; o.x1 = out; o.y1 = y; out = y; }
+      { const o = this.hp2, y = o.b0 * out + o.b1 * o.x1 + o.a1 * o.y1; o.x1 = out; o.y1 = y; out = y; }
+      { const o = this.nt, y = o.b0 * out + o.b1 * o.x1 + o.b2 * o.x2 + o.a1 * o.y1 + o.a2 * o.y2; o.x2 = o.x1; o.x1 = out; o.y2 = o.y1; o.y1 = y; out = y; }
+      out *= amp * dB2amp(this.vol) * this.velGain;
+      /* comme Open303 : une fois la première note jouée, le moteur ne s'éteint plus (états de filtre « chauds » : pas de premier attaque assourdi) */
+      return out;
+    }
+  }
+  /* ======================================================================================================
+     BATTERIE ET LEAD — écrits pour GTS (aucun code tiers)
+     ====================================================================================================== */
+  class Kick {
+    constructor(sr, noise) { this.sr = sr; this.n = noise; this.on = false; this.hp = new Svf(); this.hp.set(sr, 2500, 0.7); }
+    trigger(vel) { this.t = 0; this.ph = 0; this.v = vel; this.on = true; this.f0 = 46; }
+    sample() {
+      const t = this.t / this.sr; this.t++;
+      const f = this.f0 + 170 * Math.exp(-t / 0.034) + 120 * Math.exp(-t / 0.0035);
+      this.ph += TAU * f / this.sr; if (this.ph > TAU) this.ph -= TAU;
+      const att = Math.min(1, t / 0.0007), env = att * Math.exp(-t / 0.085);
+      let y = Math.sin(this.ph) * env;
+      y = Math.tanh(2.4 * y) / Math.tanh(2.4);                          // saturation douce : harmoniques de « punch »
+      this.hp.proc(this.n.next()); const click = this.hp.hp * Math.exp(-t / 0.0022) * 0.28;
+      if (t > 0.6) this.on = false;
+      return (y * 0.98 + click) * this.v;
+    }
+  }
+  class Clap {
+    constructor(sr, noise) { this.sr = sr; this.n = noise; this.on = false; this.bp = new Svf(); this.bp.set(sr, 1250, 1.6); this.hp = new Svf(); this.hp.set(sr, 600, 0.7); }
+    trigger(vel) { this.t = 0; this.v = vel; this.on = true; this.bp.reset(); this.hp.reset(); }
+    sample() {
+      const t = this.t / this.sr; this.t++;
+      let env; if (t < 0.033) env = Math.exp(-(t % 0.0105) / 0.0028); else env = 0.85 * Math.exp(-(t - 0.033) / 0.075);
+      this.bp.proc(this.n.next()); this.hp.proc(this.bp.bp);
+      if (t > 0.45) this.on = false;
+      return this.hp.hp * env * 1.9 * this.v;
+    }
+  }
+  const HAT_F = [205.3, 304.4, 369.6, 522.7, 540.0, 800.0];            // fréquences des six oscillateurs carrés de la TR-808 (valeurs de circuit publiées)
+  class Hat {
+    constructor(sr, noise) { this.sr = sr; this.n = noise; this.on = false; this.ph = new Float64Array(6); this.h1 = new Svf(); this.h2 = new Svf(); this.h1.set(sr, 7200, 0.75); this.h2.set(sr, 7200, 0.75); this.bp = new Svf(); this.bp.set(sr, 9500, 0.6); }
+    trigger(vel, open) { this.t = 0; this.v = vel; this.open = !!open; this.on = true; this.ph.fill(0); this.h1.reset(); this.h2.reset(); this.bp.reset(); }
+    sample() {
+      const t = this.t / this.sr; this.t++;
+      let s = 0;
+      for (let i = 0; i < 6; i++) { let p = this.ph[i]; p += HAT_F[i] / this.sr; if (p >= 1) p -= 1; this.ph[i] = p;
+        s += (p < 0.5 ? 1 : -1) + pblep(p, HAT_F[i] / this.sr) - pblep((p + 0.5) % 1, HAT_F[i] / this.sr); }
+      s = s / 6 * 0.7 + this.n.next() * 0.35;
+      this.bp.proc(s); this.h1.proc(this.bp.bp * 1.4 + s * 0.3); this.h2.proc(this.h1.hp);
+      const env = this.open ? Math.exp(-t / 0.075) : (0.55 * Math.exp(-t / 0.011) + 0.45 * Math.exp(-t / 0.024));
+      if (t > (this.open ? 0.6 : 0.2)) this.on = false;
+      return this.h2.hp * env * 0.55 * this.v;
+    }
+  }
+  const PERC_F = [0, 150, 210, 320];
+  class Perc {
+    constructor(sr, noise) { this.sr = sr; this.n = noise; this.on = false; this.bp = new Svf(); this.bp.set(sr, 2800, 2.2); }
+    trigger(vel, k) { this.t = 0; this.v = vel; this.k = k | 0; this.p1 = 0; this.p2 = 0; this.on = true; this.bp.reset(); }
+    sample() {
+      const t = this.t / this.sr; this.t++; let y;
+      if (this.k === 0) {                                                // rim / clave : deux modes + claquement
+        this.p1 += TAU * 1090 / this.sr; this.p2 += TAU * 1730 / this.sr;
+        y = (Math.sin(this.p1) * 0.6 + Math.sin(this.p2) * 0.45) * Math.exp(-t / 0.011) + this.bp.proc(this.n.next()) * 0.5 * Math.exp(-t / 0.004);
+        if (t > 0.12) this.on = false; return y * 0.55 * this.v;
+      }
+      const f = PERC_F[this.k & 3] * (1 + 0.75 * Math.exp(-t / 0.035));
+      this.p1 += TAU * f / this.sr; this.p2 += TAU * f * 2.01 / this.sr;
+      y = (Math.sin(this.p1) + 0.22 * Math.sin(this.p2) * Math.exp(-t / 0.03)) * Math.exp(-t / 0.075) + this.bp.proc(this.n.next()) * 0.18 * Math.exp(-t / 0.006);
+      if (t > 0.5) this.on = false; return y * 0.62 * this.v;
+    }
+  }
+  const LEAD_CENTS = [-14, -7, 0, 7, 14];
+  class Lead {
+    constructor(sr) { this.sr = sr; this.on = false; this.f1 = new Svf(); this.f2 = new Svf(); this.ph = new Float64Array(6); }
+    trigger(midi, vel, durSec) { this.t = 0; this.v = vel * 0.16; this.dur = durSec; this.fr = hzOf(midi); this.on = true; this.f1.reset(); this.f2.reset(); for (let i = 0; i < 6; i++) this.ph[i] = (i * 0.173) % 1; }
+    sample() {
+      const t = this.t / this.sr; this.t++;
+      let s = 0;
+      for (let i = 0; i < 5; i++) { const f = this.fr * Math.pow(2, LEAD_CENTS[i] / 1200), dt = f / this.sr; let p = this.ph[i] + dt; if (p >= 1) p -= 1; this.ph[i] = p; s += 2 * p - 1 - pblep(p, dt); }
+      { const f = this.fr * 0.5, dt = f / this.sr; let p = this.ph[5] + dt; if (p >= 1) p -= 1; this.ph[5] = p; s += 0.7 * ((p < 0.5 ? 1 : -1) + pblep(p, dt) - pblep((p + 0.5) % 1, dt)); }
+      const fc = 900 + 2300 * Math.exp(-t / Math.max(0.05, this.dur * 0.45));
+      this.f1.set(this.sr, fc, 1.6); this.f2.set(this.sr, fc, 0.9);
+      s = this.f2.proc(this.f1.proc(s * 0.3));
+      const a = Math.min(1, t / 0.008), rel = t > this.dur ? Math.exp(-(t - this.dur) / 0.04) : 1;
+      if (t > this.dur + 0.3) this.on = false;
+      return s * a * rel * this.v * 1.2;
+    }
+  }
+
+  /* ======================================================================================================
+     MOTEUR : pool de voix + file d'événements horodatés en échantillons
+     ====================================================================================================== */
+  class Engine {
+    constructor(sr, seed) {
+      this.sr = sr; this.noise = new Noise(seed || 1); this.q = []; this.frame = 0;
+      this.acid = new Acid303(sr);
+      const mk = (C, n) => Array.from({ length: n }, () => new C(sr, this.noise));
+      this.kick = mk(Kick, 3); this.clap = mk(Clap, 2); this.hat = mk(Hat, 3); this.perc = mk(Perc, 3);
+      this.lead = Array.from({ length: 4 }, () => new Lead(sr));
+      /* équilibre de départ (mesuré sur 2 exemples du projet : la v1 de ces gains laissait acid ≈ -15 dB et hats ≈ -26 dB sous le kick en RMS). HYPOTHÈSE à régler à l'oreille. */
+      this.gain = { kick: 1, clap: 1, hat: 2.2, perc: 1, acid: 1, lead: 1.7 };
+    }
+    setParams(p) { this.acid.setParams(p); }
+    push(ev) { this.q.push(ev); this.q.sort((a, b) => a.at - b.at); }
+    _pick(pool) { for (const v of pool) if (!v.on) return v; let o = pool[0]; for (const v of pool) if (v.t > o.t) o = v; return o; }
+    _apply(e) {
+      switch (e.k) {
+        case 'kick': this._pick(this.kick).trigger(e.vel); break;
+        case 'clap': this._pick(this.clap).trigger(e.vel); break;
+        case 'hat': this._pick(this.hat).trigger(e.vel, e.open); break;
+        case 'perc': this._pick(this.perc).trigger(e.vel, e.n); break;
+        case 'lead': this._pick(this.lead).trigger(e.note, e.vel, e.dur); break;
+        case 'acidOn': this.acid.noteOn(e.note, e.acc, e.slide, e.id, e.vel); break;
+        case 'acidOff': this.acid.noteOff(e.id); break;
+        case 'stop': this.allOff(); break;
+      }
+    }
+    allOff() { this.acid.allOff(); for (const p of [this.kick, this.clap, this.hat, this.perc, this.lead]) for (const v of p) v.on = false; }
+    /* rend n échantillons : main = tout, send = lead seul (envoi vers le delay existant) */
+    render(main, send, n) {
+      const g = this.gain;
+      for (let i = 0; i < n; i++) {
+        while (this.q.length && this.q[0].at <= this.frame) this._apply(this.q.shift());
+        let m = 0, s = 0;
+        for (const v of this.kick) if (v.on) m += v.sample() * g.kick;
+        for (const v of this.clap) if (v.on) m += v.sample() * g.clap;
+        for (const v of this.hat) if (v.on) m += v.sample() * g.hat;
+        for (const v of this.perc) if (v.on) m += v.sample() * g.perc;
+        m += this.acid.sample() * g.acid;
+        for (const v of this.lead) if (v.on) { const y = v.sample() * g.lead; m += y; s += y; }
+        main[i] = m; send[i] = s; this.frame++;
+      }
+    }
+  }
+  return { Engine, Acid303, Kick, Clap, Hat, Perc, Lead, Noise, Svf, FIR, hzOf };
+}
+if (typeof module !== 'undefined' && module.exports) module.exports = GTS_Synth5Factory;
+
+</script>
+<script>
+const GHI=(()=>{const mod=(x,n=12)=>((x%n)+n)%n,NAMES=['do','do♯','ré','ré♯','mi','fa','fa♯','sol','sol♯','la','la♯','si'],clock=p=>p===0?12:p,gcd=(a,b)=>b?gcd(b,a%b):a;
+const SCALES={majeure:[0,2,4,5,7,9,11],mineure:[0,2,3,5,7,8,10],dorien:[0,2,3,5,7,9,10],phrygien:[0,1,3,5,7,8,10],lydien:[0,2,4,6,7,9,11],mixolydien:[0,2,4,5,7,9,10],locrien:[0,1,3,5,6,8,10],'mineure harm.':[0,2,3,5,7,8,11],'phrygien dom.':[0,1,4,5,7,8,10],'tons entiers':[0,2,4,6,8,10],diminuée:[0,2,3,5,6,8,9,11],'pentat. mineure':[0,3,5,7,10]};
+const cycle=k=>{const n=12/gcd(12,mod(k)||12),o=[];for(let i=0;i<n;i++)o.push(mod(i*k));return o};
+const triad=(r,q)=>q==='M'?[mod(r),mod(r+4),mod(r+7)]:[mod(r),mod(r+3),mod(r+7)];
+const PLR={P:(r,q)=>[r,q==='M'?'m':'M'],L:(r,q)=>q==='M'?[mod(r+4),'m']:[mod(r+8),'M'],R:(r,q)=>q==='M'?[mod(r+9),'m']:[mod(r+3),'M']};
+const mirrorSet=(s,n)=>s.map(p=>mod(n-p)),scaleSet=(r,name)=>SCALES[name].map(i=>mod(r+i));
+const relative=(r,name)=>name==='majeure'?[mod(r+9),'mineure']:name==='mineure'?[mod(r+3),'majeure']:[r,name];
+const f5=p=>mod(7*p),fdist=(a,b)=>{const d=mod(f5(b)-f5(a));return Math.min(d,12-d)};
+const tkey=(r,q)=>q+r;function tdist(a,b){const A=tkey(...a),B=tkey(...b);if(A===B)return 0;const seen={[A]:0};let fr=[a];while(fr.length){const nx=[];for(const t of fr)for(const m of 'PLR'){const u=PLR[m](...t),k=tkey(...u);if(!(k in seen)){seen[k]=seen[tkey(...t)]+1;if(k===B)return seen[k];nx.push(u)}}fr=nx}return -1}
+const torus=p=>{const a=f5(p);return{u:(a/4)%1,v:a/12}};
+const rng=s=>()=>{s=(s+0x6D2B79F5)|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const pick=(r,items)=>{let tot=0;for(const i of items)tot+=i[1];let x=r()*tot;for(const i of items){x-=i[1];if(x<=0)return i[0]}return items[0][0]};
+/* état harmonique : {root,scale,chord:[r,q]} ; une mesure = 16 pas */
+function nextRegion(st,beh,r,en){let{root,scale,chord}=st,ev='';
+ if(beh==='STABLE'){const deg=pick(r,[[0,4],[5,2],[7,2],[9,1]]);chord=triad(root+deg,'M').length&&[mod(root+deg),(scale==='mineure'&&[0,5,7].includes(deg))||(scale==='majeure'&&deg===9)?'m':scale==='mineure'?'m':'M'];if(scale==='mineure'&&deg===7)chord=[mod(root+7),'m'];ev='degré '+deg}
+ else if(beh==='TENSION'){const c=pick(r,[[[root,scale==='mineure'?'m':'M'],2],[[mod(root+7),'M'],2],[[mod(root+6),'m'],1+en*2],[[mod(root+1),'M'],en*2]]);chord=c;ev='tension'}
+ else if(beh==='TRANSFORM'){const m=pick(r,[['P',1],['L',1],['R',1]]);chord=PLR[m](...chord);ev=m;const rel=chord[1]==='M'?[chord[0],'majeure']:[chord[0],'mineure'];root=rel[0];scale=rel[1]}
+ else{const mv=pick(r,[['f+',2],['f-',2],['mir',1+en],['f2',en*2],['exo',en]]);ev=mv;
+  if(mv==='f+')root=mod(root+7);else if(mv==='f-')root=mod(root+5);else if(mv==='f2')root=mod(root+2);
+  else if(mv==='mir'){[root,scale]=relative(root,scale==='majeure'||scale==='mineure'?scale:'majeure')}
+  else scale=pick(r,[['phrygien dom.',1],['tons entiers',1],['diminuée',1],['lydien',1],['dorien',1]]);
+  chord=triad(root,'M')&&[root,(scale==='mineure'||scale==='phrygien'||scale==='dorien'||scale==='mineure harm.')?'m':'M']}
+ return{root,scale,chord,ev}}
+function bar(st,beh,r,en,steps=16){const nx=nextRegion(st,beh,r,en),sc=scaleSet(nx.root,nx.scale),ch=triad(...nx.chord),out=[];
+ const tens=[mod(nx.root+6),mod(nx.root+1),mod(nx.root+11)];let last=40+nx.root%12;if(last>52)last-=12;
+ for(let i=0;i<steps;i++){const strong=i%4===0,on=strong||r()<.35+.55*en;if(!on){out.push({on:false});continue}
+  const items=[];for(let m=34;m<=55;m++){const p=mod(m);let w=0;if(ch.includes(p))w=3;else if(sc.includes(p))w=1.5;else if(beh==='TENSION'||beh==='EXPLORE')w=(tens.includes(p)?.9:.3)*(.3+en);if(!w)continue;w*=1/(1+Math.abs(m-last)/4);items.push([m,w])}
+  const m=pick(r,items);out.push({on:true,note:m,pc:mod(m),acc:strong?r()<.55:r()<.15,slide:Math.abs(m-last)<=2&&r()<.35,out:!sc.includes(mod(m))&&!ch.includes(mod(m))});last=m}
+ return{...nx,steps:out,scaleSet:sc,chordSet:ch}}
+function selfTest(){const T=[],t=(n,c)=>T.push([n,!!c]);
+ t('12 classes → 12 positions de tore distinctes',new Set([...Array(12).keys()].map(p=>{const q=torus(p);return q.u.toFixed(3)+','+q.v.toFixed(3)})).size===12);
+ t('cycle 5 (quartes) = cycle 7 (quintes) parcouru à l\'envers',JSON.stringify(cycle(5))===JSON.stringify([0,...cycle(7).slice(1).reverse()]));
+ t('cycles : 1→12 notes, 2→6, 3→4, 4→3, 6→2',[1,2,3,4,6].map(k=>cycle(k).length).join()==='12,6,4,3,2');
+ t('mi majeur (4,8,11) et do♯ mineur (1,4,8) liés par R',(()=>{const r=PLR.R(4,'M');return r[0]===1&&r[1]==='m'})());
+ t('mi majeur et do♯ mineur : mêmes 7 notes (relative)',(()=>{const a=scaleSet(4,'majeure').sort((x,y)=>x-y),[r,n]=relative(4,'majeure'),b=scaleSet(r,n).sort((x,y)=>x-y);return a.join()===b.join()})());
+ t('P, L, R sont des involutions (24 triades)',[...Array(12).keys()].every(r=>['M','m'].every(q=>'PLR'.split('').every(m=>{const u=PLR[m](r,q),v=PLR[m](...u);return v[0]===r&&v[1]===q}))));
+ t('miroir d\'ensemble : involution et do majeur → do mineur (axe 7)',mirrorSet(mirrorSet([0,4,7],7),7).join()==='0,4,7'&&mirrorSet([0,4,7],7).sort((a,b)=>a-b).join()==='0,3,7');
+ t('Tonnetz : diamètre du graphe des 24 triades = 5, do M→do m = 1',(()=>{let mx=0;for(let r=0;r<12;r++)for(const q of 'Mm')for(let r2=0;r2<12;r2++)for(const q2 of 'Mm')mx=Math.max(mx,tdist([r,q],[r2,q2]));return mx===5&&tdist([0,'M'],[0,'m'])===1})());
+ t('distance de quintes do→sol = 1, do→fa♯ = 6',fdist(0,7)===1&&fdist(0,6)===6);
+ t('tierce majeure = déplacement pur le long du tube (u constant)',[...Array(12).keys()].every(p=>Math.abs(torus(p).u-torus(mod(p+4)).u)<1e-9));
+ const r=rng(1);let okS=true,okT=true;for(let k=0;k<200;k++){const b=bar({root:mod(k),scale:'mineure',chord:[0,'m']},'STABLE',r,.6);for(const s of b.steps)if(s.on&&s.out)okS=false}
+ t('STABLE : 100 % des notes dans la gamme ou l\'accord (200 mesures)',okS);
+ let outT=0,tot=0;const r2=rng(2);for(let k=0;k<200;k++){const b=bar({root:0,scale:'mineure',chord:[0,'m']},'TENSION',r2,.9);for(const s of b.steps)if(s.on){tot++;if(s.out)outT++}}
+ t('TENSION : des notes hors gamme apparaissent ('+(100*outT/tot).toFixed(1)+' %)',outT/tot>.02&&outT/tot<.5);
+ const a1=bar({root:0,scale:'majeure',chord:[0,'M']},'EXPLORE',rng(9),.7),a2=bar({root:0,scale:'majeure',chord:[0,'M']},'EXPLORE',rng(9),.7);
+ t('déterminisme : même graine → même mesure',JSON.stringify(a1)===JSON.stringify(a2));
+ t('EXPLORE s\'éloigne de la tonique initiale en 64 mesures',(()=>{let st={root:0,scale:'majeure',chord:[0,'M']},r=rng(5),mx=0;for(let i=0;i<64;i++){const b=bar(st,'EXPLORE',r,.8);st={root:b.root,scale:b.scale,chord:b.chord};mx=Math.max(mx,fdist(0,b.root))}return mx>=2})());
+ return T}
+return{NAMES,SCALES,clock,mod,cycle,triad,PLR,mirrorSet,scaleSet,relative,fdist,tdist,torus,rng,bar,selfTest}})();
+</script>
+<script>
+const $=id=>document.getElementById(id),cv=$('cv'),g=cv.getContext('2d'),W=560,S={root:0,scale:'majeure',chord:[0,'M'],tab:'etoile',k:5,rot:0.6,tilt:0.9,trail:[],cur:-1,seed:303};
+const TABS=[['etoile','Horloge / gammes mères'],['tonnetz','Tonnetz'],['tore','Tore 3D']];
+$('tabs').innerHTML=TABS.map(t=>`<button data-t="${t[0]}">${t[1]}</button>`).join('');
+$('root').innerHTML=GHI.NAMES.map((n,i)=>`<option value="${i}">${n} (${GHI.clock(i)})</option>`).join('');
+$('scale').innerHTML=Object.keys(GHI.SCALES).map(n=>`<option>${n}</option>`).join('');
+const sc=()=>GHI.scaleSet(S.root,S.scale),ch=()=>GHI.triad(...S.chord);
+function pos(p){if(S.tab==='etoile'){const a=2*Math.PI*p/12;return{x:W/2+210*Math.sin(a),y:W/2-210*Math.cos(a),z:0}}
+ if(S.tab==='tonnetz'){const a=GHI.mod(7*p,12),b=0;let q=(a%4)-1+ (a>=8?0:0);const col=a%4,row=Math.floor(a/4);return{x:90+col*105+row*52,y:420-row*90,z:0}}
+ const T=GHI.torus(p),th=2*Math.PI*T.u+S.rot,ph=2*Math.PI*T.v,R=165,r=70,x=(R+r*Math.cos(ph))*Math.cos(th),y=(R+r*Math.cos(ph))*Math.sin(th),z=r*Math.sin(ph),c=Math.cos(S.tilt),s=Math.sin(S.tilt);return{x:W/2+x,y:W/2+y*c-z*s,z:y*s+z*c}}
+function draw(){g.clearRect(0,0,W,W);const set=sc(),cs=ch();
+ if(S.tab==='etoile'){g.strokeStyle='#2b3150';g.beginPath();g.arc(W/2,W/2,210,0,7);g.stroke();for(const [k,col] of [[S.k,'#ffb454'],[12-S.k,'#5ab0ff']]){const c=GHI.cycle(k);g.strokeStyle=col;g.globalAlpha=.8;g.lineWidth=2;g.beginPath();c.forEach((p,i)=>{const q=pos(p);i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y)});g.closePath();g.stroke();g.globalAlpha=1;g.lineWidth=1}
+  g.fillStyle='#8d93ab';g.font='13px system-ui';g.fillText('orange : cycle '+S.k+' · bleu : son miroir '+(12-S.k)+' (touchez le centre pour changer)',14,22)}
+ if(S.tab==='tonnetz'){g.strokeStyle='#1d2238';for(let p=0;p<12;p++){const a=pos(p);g.beginPath();g.arc(a.x,a.y,3,0,7);g.stroke()}
+  for(let p=0;p<12;p++){const a=pos(p),b=pos((p+7)%12),c=pos((p+4)%12);for(const q of [b,c]){g.strokeStyle='#2b3150';g.beginPath();g.moveTo(a.x,a.y);g.lineTo(q.x,q.y);g.stroke()}}
+  g.fillStyle='#8d93ab';g.font='13px system-ui';g.fillText('motif de 12 notes sur le tore aplati (quintes ↔, tierces majeures ↗) ; les bords se rejoignent',14,22)}
+ const pts=[...Array(12).keys()].map(p=>({p,...pos(p)}));if(S.tab==='tore'){g.strokeStyle='#1d2238';for(let i=0;i<24;i++){g.beginPath();for(let j=0;j<=24;j++){const th=2*Math.PI*i/24+S.rot,ph=2*Math.PI*j/24,R=165,r=70,x=(R+r*Math.cos(ph))*Math.cos(th),y=(R+r*Math.cos(ph))*Math.sin(th),z=r*Math.sin(ph),c=Math.cos(S.tilt),s=Math.sin(S.tilt);j?g.lineTo(W/2+x,W/2+y*c-z*s):g.moveTo(W/2+x,W/2+y*c-z*s)}g.stroke()}pts.sort((a,b)=>a.z-b.z)}
+ if(S.trail.length>1){g.strokeStyle='#6fdc8c';g.globalAlpha=.6;g.beginPath();S.trail.forEach((p,i)=>{const q=pos(p);i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y)});g.stroke();g.globalAlpha=1}
+ for(const q of pts){const inS=set.includes(q.p),inC=cs.includes(q.p),root=q.p===S.root;g.beginPath();g.arc(q.x,q.y,inC?20:inS?16:11,0,7);g.fillStyle=inC?'#ffb454':inS?'#37507a':'#171b2b';g.fill();g.lineWidth=q.p===S.cur?4:1;g.strokeStyle=q.p===S.cur?'#fff':root?'#ffb454':'#3a4166';g.stroke();g.fillStyle=inC?'#111':'#e8eaf2';g.font='12px system-ui';g.textAlign='center';g.fillText(GHI.NAMES[q.p]+' '+GHI.clock(q.p),q.x,q.y+4);g.textAlign='start'}
+ const d=GHI.tdist([0,'M'],S.chord);$('info').innerHTML=`Région : <b>${GHI.NAMES[S.root]} ${S.scale}</b> · accord <b>${GHI.NAMES[S.chord[0]]} ${S.chord[1]==='M'?'majeur':'mineur'}</b> [${ch().map(p=>GHI.clock(p)).join('-')}] · distance Tonnetz depuis do majeur : ${d} · quintes depuis do : ${GHI.fdist(0,S.root)}`}
+let ac,bus,wk,wkState='idle',playing=false,tmr,step=0,nextT=0,barNo=0,seq=null,hs={root:0,scale:'majeure',chord:[0,'M']};
+function audio(){if(!ac){ac=new AudioContext();bus=ac.createGain();bus.gain.value=.8;const cp=ac.createDynamicsCompressor();bus.connect(cp);cp.connect(ac.destination)}ac.resume();return ac}
+const mf=m=>440*Math.pow(2,(m-69)/12);
+function tone(m,t,d,v=.15,type='sawtooth',fc=1800){const o=ac.createOscillator(),f=ac.createBiquadFilter(),a=ac.createGain();o.type=type;o.frequency.value=mf(m);f.type='lowpass';f.frequency.setValueAtTime(fc,t);f.frequency.exponentialRampToValueAtTime(300,t+d);a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(f).connect(a).connect(bus);o.start(t);o.stop(t+d+.02)}
+function kick(t){const o=ac.createOscillator(),a=ac.createGain();o.frequency.setValueAtTime(170,t);o.frequency.exponentialRampToValueAtTime(45,t+.12);a.gain.setValueAtTime(.9,t);a.gain.exponentialRampToValueAtTime(.001,t+.35);o.connect(a).connect(bus);o.start(t);o.stop(t+.4)}
+async function ensureWk(){if(wkState==='ready')return true;if(wkState==='loading')return false;wkState='loading';try{audio();const src='"use strict";const GTS=('+GTS_Synth5Factory.toString()+')();class P extends AudioWorkletProcessor{constructor(){super();this.e=new GTS.Engine(sampleRate,1);this.m=new Float64Array(128);this.s=new Float64Array(128);this.port.onmessage=x=>{const m=x.data;if(m.k==="stop"){this.e.q.length=0;this.e.allOff();return}if(m.p)this.e.setParams(m.p);m.at=Math.round(m.t*sampleRate);this.e.push(m)}}process(i,o){const n=o[0][0].length;this.e.frame=currentFrame;this.e.render(this.m,this.s,n);for(let k=0;k<n;k++)o[0][0][k]=this.m[k];return true}}registerProcessor("ghi303",P)';await ac.audioWorklet.addModule('data:text/javascript;charset=utf-8,'+encodeURIComponent(src));wk=new AudioWorkletNode(ac,'ghi303',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[1]});wk.connect(bus);wkState='ready';return true}catch(e){wkState='failed';$('syn').value='simple';$('info').textContent='Synthé Open303 indisponible ('+e.message+') : retour au simple.';return false}}
+let nid=0;function note(m,t,dur,acc,slide){if($('syn').value==='o303'&&wkState==='ready'){const id=++nid;wk.port.postMessage({k:'acidOn',t,note:m,acc,slide,id,vel:acc?127:100,p:{cutoff:314*Math.pow(2394/314,.55),res:60,envMod:55,decay:350}});wk.port.postMessage({k:'acidOff',t:t+dur,id})}else tone(m,t,dur*1.4,acc?.22:.14,'sawtooth',acc?3200:1600)}
+function chordPlay(t,d=.5,v=.08,base=57){const c=ch().map(p=>base+GHI.mod(p-base,12));c.forEach(m=>tone(m,t,d,v,'triangle',2500))}
+function newBar(){const en=$('en').value/100,r=GHI.rng(S.seed*7919+barNo*104729);seq=GHI.bar(hs,$('beh').value,r,en);hs={root:seq.root,scale:seq.scale,chord:seq.chord};Object.assign(S,{root:hs.root,scale:hs.scale,chord:hs.chord});$('root').value=S.root;$('scale').value=S.scale;$('seqinfo').textContent=`— mesure ${barNo+1} · ${$('beh').value} · ${seq.ev}`;$('seq').textContent=seq.steps.map(s=>s.on?GHI.NAMES[s.pc]+(s.acc?'!':'')+(s.slide?'~':'')+(s.out?'*':''):'·').join(' ');barNo++}
+function sched(){const bpm=+$('bpm').value,sd=60/bpm/4;while(nextT<ac.currentTime+.15){if(step%16===0){newBar();if($('pad').checked)chordPlay(nextT,sd*15,.07)}const s=seq.steps[step%16];if($('kk').checked&&step%4===0)kick(nextT);if(s.on){note(s.note,nextT,sd*(s.slide?1.15:.7),s.acc,s.slide);const d=Math.max(0,(nextT-ac.currentTime)*1000),pc=s.pc;setTimeout(()=>{S.cur=pc;S.trail.push(pc);if(S.trail.length>9)S.trail.shift();draw()},d)}step++;nextT+=sd}}
+async function start(){audio();if($('syn').value==='o303'){$('info').textContent='Chargement du synthé…';await ensureWk()}playing=true;step=0;barNo=0;hs={root:+$('root').value,scale:$('scale').value,chord:[+$('root').value,S.chord[1]]};nextT=ac.currentTime+.1;newBar();barNo=0;tmr=setInterval(sched,25);$('play').textContent='■ Stop'}
+function stop(){playing=false;clearInterval(tmr);if(wk)wk.port.postMessage({k:'stop'});$('play').textContent='▶ Jouer'}
+$('play').onclick=()=>playing?stop():start();$('gen').onclick=()=>{S.seed=+$('seed').value+1;$('seed').value=S.seed;barNo=0;step=Math.ceil(step/16)*16;S.trail=[]};
+$('seed').onchange=e=>{S.seed=+e.target.value};
+function sync(){S.root=+$('root').value;S.scale=$('scale').value;S.chord=[S.root,$('qual').value];draw()}
+$('root').onchange=$('scale').onchange=$('qual').onchange=sync;
+const setChord=(r,q)=>{S.chord=[r,q];$('qual').value=q;draw()};
+$('mir').onclick=()=>{const[r,n]=GHI.relative(S.root,S.scale);S.root=r;S.scale=n;$('root').value=r;$('scale').value=n;S.chord=[r,n==='mineure'?'m':'M'];$('qual').value=S.chord[1];draw()};
+for(const m of 'PLR')$('b'+m).onclick=()=>{const[r,q]=GHI.PLR[m](...S.chord);setChord(r,q)};
+$('b5').onclick=()=>{S.root=GHI.mod(S.root+7);S.chord=[GHI.mod(S.chord[0]+7),S.chord[1]];$('root').value=S.root;draw()};$('b4').onclick=()=>{S.root=GHI.mod(S.root+5);S.chord=[GHI.mod(S.chord[0]+5),S.chord[1]];$('root').value=S.root;draw()};
+$('chd').onclick=()=>{audio();chordPlay(ac.currentTime+.02,1.2,.12)};
+document.querySelectorAll('#tabs button').forEach(b=>{b.onclick=()=>{S.tab=b.dataset.t;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));draw()}});document.querySelector('#tabs button').classList.add('on');
+function hit(e){const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*W/r.height;let best=-1,bd=1e9;for(let p=0;p<12;p++){const q=pos(p),d=Math.hypot(q.x-x,q.y-y);if(d<bd){bd=d;best=p}}return{p:best,d:bd,x,y}}
+let drag=null;cv.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,m:false};cv.setPointerCapture(e.pointerId)};cv.onpointermove=e=>{if(!drag||S.tab!=='tore')return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>3)drag.m=true;S.rot+=dx*.01;S.tilt=Math.max(.2,Math.min(1.5,S.tilt+dy*.01));drag.x=e.clientX;drag.y=e.clientY;draw()};
+cv.onpointerup=e=>{if(!drag||drag.m){drag=null;return}drag=null;const h=hit(e);if(S.tab==='etoile'&&Math.hypot(h.x-W/2,h.y-W/2)<60){S.k=S.k%11+1;draw();return}if(h.d<30){audio();const q=$('qual').value;if(e.shiftKey){}S.chord=[h.p,q];S.cur=h.p;$('qual').value=q;tone(60+GHI.mod(h.p,12),ac.currentTime+.01,.5,.2,'triangle',3000);chordPlay(ac.currentTime+.01,.7,.07,48+GHI.mod(h.p-48,12)-0);draw()}};
+$('syn').onchange=()=>{if($('syn').value==='o303'){audio();ensureWk().then(ok=>{if(ok)$('info').textContent='Synthé Open303 prêt.'})}};
+$('test').onclick=()=>{const T=GHI.selfTest(),ok=T.filter(x=>x[1]).length;$('tres').innerHTML=`<b class="${ok===T.length?'ok':'ko'}">${ok}/${T.length}</b>`;$('info').innerHTML=T.map(x=>`<span class="${x[1]?'ok':'ko'}">${x[1]?'✔':'✘'}</span> ${x[0]}`).join('<br>')};
+draw();
+</script></body></html>

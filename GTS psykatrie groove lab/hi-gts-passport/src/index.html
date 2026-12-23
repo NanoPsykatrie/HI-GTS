@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>HI-GTS — Harmonic Intelligent Generative Tekno Sequencer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="panel bar">
+   <div>
+    <h1>HI-GTS</h1>
+    <p class="tag">Harmonic Intelligent Generative Tekno Sequencer · Psykatrie Groove Lab</p>
+   </div>
+   <div class="tp">
+    <button id="play" class="play" aria-pressed="false" aria-label="Lecture / arrêt (barre d'espace)"></button>
+    <div class="f"><span class="lbl">Position</span><output id="pos">MES 01 · 1</output></div>
+    <div class="f grow"><label class="lbl" for="bpm">Tempo <output id="bpmv"></output></label><input id="bpm" type="range" min="100" max="220"></div>
+    <div class="f grow"><label class="lbl" for="swing">Swing <output id="swingv"></output></label><input id="swing" type="range" min="50" max="75"></div>
+   </div>
+  </header>
+
+  <section class="panel">
+   <h2>Machine</h2>
+   <div class="row">
+    <div class="f"><label class="lbl" for="style">Style</label><select id="style"></select></div>
+    <div class="f"><label class="lbl" for="root">Tonique</label><select id="root"></select></div>
+    <div class="f"><label class="lbl" for="scale">Gamme</label><select id="scale"></select></div>
+    <div class="f"><label class="lbl" for="seed">Seed</label><input id="seed" type="number" min="0" max="999999" style="width:96px"></div>
+    <button id="genall" class="btn pri">Tout générer</button>
+    <div class="f grow"><label class="lbl" for="muta">Mutation <output id="mutav"></output></label><input id="muta" type="range" min="5" max="100" step="5" value="30"></div>
+    <button id="mutall" class="btn">Muter tout</button>
+    <button id="undo" class="btn" disabled title="Ctrl+Z">Annuler</button>
+    <button id="redo" class="btn" disabled title="Ctrl+Y">Rétablir</button>
+   </div>
+   <p class="hint">Les pistes verrouillées (LOCK) ne sont jamais touchées par la génération, la mutation, le morph ni l'évolution.</p>
+  </section>
+
+  <section class="panel" id="v3panel" hidden></section>
+
+  <section class="panel">
+   <h2>Caractère</h2>
+   <div class="row">
+    <div class="f grow"><label class="lbl" for="cStab">Stabilité <output id="cStabV"></output></label><input id="cStab" type="range" min="0" max="100" step="5"></div>
+    <div class="f grow"><label class="lbl" for="cVari">Variation <output id="cVariV"></output></label><input id="cVari" type="range" min="0" max="100" step="5"></div>
+    <div class="f grow"><label class="lbl" for="cCplx">Complexité <output id="cCplxV"></output></label><input id="cCplx" type="range" min="0" max="100" step="5"></div>
+    <div class="f grow"><label class="lbl" for="cChaos">Imprévisibilité <output id="cChaosV"></output></label><input id="cChaos" type="range" min="0" max="100" step="5"></div>
+   </div>
+   <p id="charHint" class="hint"></p>
+  </section>
+
+  <section class="panel">
+   <h2>Séquences</h2>
+   <div id="seq"></div>
+   <p class="hint">Touche un pas pour l'allumer et le sélectionner. Les longueurs différentes créent la polymétrie.</p>
+  </section>
+
+  <section class="panel">
+   <h2>Pas sélectionné</h2>
+   <div id="insp"></div>
+  </section>
+
+  <div class="two">
+   <section class="panel">
+    <h2>Morph A ⇄ B</h2>
+    <div class="row">
+     <button id="capA" class="btn">Capturer A</button>
+     <button id="capB" class="btn">Capturer B</button>
+     <div class="f"><label class="lbl" for="dAmt">Dériver B de A</label><div class="q"><select id="dAmt"><option value="10">10 %</option><option value="30" selected>30 %</option><option value="50">50 %</option><option value="80">80 %</option></select><button id="derive" class="btn">Créer B</button></div></div>
+    </div>
+    <div class="f" style="margin-top:12px"><label class="lbl" for="morph">Position <output id="morphv"></output></label><input id="morph" type="range" min="0" max="100" step="1" disabled></div>
+    <div id="mq" class="q" style="margin-top:8px"></div>
+   </section>
+
+   <section class="panel">
+    <h2>Évolution automatique</h2>
+    <div class="row">
+     <label class="chk"><input id="evoOn" type="checkbox"> Muter pendant la lecture</label>
+     <div class="f"><label class="lbl" for="evoBars">Toutes les</label><select id="evoBars"><option value="1">1 mesure</option><option value="2">2 mesures</option><option value="4">4 mesures</option><option value="8">8 mesures</option><option value="16">16 mesures</option><option value="32">32 mesures</option><option value="64">64 mesures</option></select></div>
+     <div class="f grow"><label class="lbl" for="evoAmt">Intensité <output id="evoAmtV"></output></label><input id="evoAmt" type="range" min="5" max="60" step="5"></div>
+    </div>
+   </section>
+  </div>
+
+  <section class="panel">
+   <h2>Routage MIDI</h2>
+   <div id="route" class="route"></div>
+   <p id="routeMsg" class="hint" aria-live="polite"></p>
+  </section>
+
+  <section class="panel">
+   <h2>Sortie</h2>
+   <div class="row">
+    <div class="f"><label class="lbl" for="bars">Durée</label><select id="bars"><option value="4">4 mesures</option><option value="8">8 mesures</option><option value="16" selected>16 mesures</option><option value="32">32 mesures</option><option value="64">64 mesures</option><option value="cycle">Cycle exact (PPCM)</option></select></div>
+    <label class="chk"><input id="evoInc" type="checkbox"> Inclure l'évolution</label>
+    <button id="expMid" class="btn pri">Exporter les MIDI (.zip)</button>
+    <button id="expAudio" class="btn">Exporter l'audio (WAV)</button>
+    <button id="expLive" class="btn">Exporter clip Ableton Live</button>
+    <button id="expHw" class="btn">Export vers matériel</button>
+    <button id="expJson" class="btn">Sauver le projet</button>
+    <div class="f"><span class="lbl">Charger un projet</span><input id="loadJson" type="file" accept=".json,application/json"></div>
+   </div>
+   <div class="row" style="margin-top:10px">
+    <button id="midiBtn" class="btn">Sortie MIDI live</button>
+    <div class="f"><label class="lbl" for="midiSel">Port</label><select id="midiSel" disabled><option>Aucun</option></select></div>
+    <label class="chk"><input id="intAudio" type="checkbox" checked> Son interne</label>
+   </div>
+   <p id="msg" class="msg" aria-live="polite"></p>
+  </section>
+
+  <section class="panel">
+   <details>
+    <summary>Son de l'écoute &amp; Mixer</summary>
+    <div class="row">
+     <div class="f grow"><label class="lbl" for="cut">Cutoff acid</label><input id="cut" type="range" min="0" max="100"></div>
+     <div class="f grow"><label class="lbl" for="res">Résonance</label><input id="res" type="range" min="0" max="100"></div>
+     <div class="f grow"><label class="lbl" for="dly">Delay lead</label><input id="dly" type="range" min="0" max="100"></div>
+     <div class="f grow"><label class="lbl" for="vol">Volume maître</label><input id="vol" type="range" min="0" max="100"></div>
+    </div>
+    <div class="row mix-row" style="margin-top:4px;gap:8px;flex-wrap:wrap">
+     <div class="mix-strip"><div class="mix-lbl">KICK</div><input id="mix-kick" type="range" min="0" max="200" value="100"><div class="vu"><div class="vu-fill" id="vu-kick"></div></div><output id="vu-kick-val">100%</output></div>
+     <div class="mix-strip"><div class="mix-lbl">CLAP</div><input id="mix-clap" type="range" min="0" max="200" value="100"><div class="vu"><div class="vu-fill" id="vu-clap"></div></div><output id="vu-clap-val">100%</output></div>
+     <div class="mix-strip"><div class="mix-lbl">HAT</div><input id="mix-hat" type="range" min="0" max="200" value="100"><div class="vu"><div class="vu-fill" id="vu-hat"></div></div><output id="vu-hat-val">100%</output></div>
+     <div class="mix-strip"><div class="mix-lbl">PERC</div><input id="mix-perc" type="range" min="0" max="200" value="100"><div class="vu"><div class="vu-fill" id="vu-perc"></div></div><output id="vu-perc-val">100%</output></div>
+     <div class="mix-strip"><div class="mix-lbl">ACID</div><input id="mix-acid" type="range" min="0" max="200" value="100"><div class="vu"><div class="vu-fill" id="vu-acid"></div></div><output id="vu-acid-val">100%</output></div>
+     <div class="mix-strip"><div class="mix-lbl">LEAD</div><input id="mix-lead" type="range" min="0" max="200" value="100"><div class="vu"><div class="vu-fill" id="vu-lead"></div></div><output id="vu-lead-val">100%</output></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+     <div class="f grow"><label class="lbl" for="leadFilt">Filtre lead</label><select id="leadFilt"><option value="lowpass">Passe-bas</option><option value="bandpass">Passe-bande</option><option value="highpass">Passe-haut</option></select></div>
+     <div class="f grow"><label class="lbl" for="leadLfoRate">LFO rate</label><input id="leadLfoRate" type="range" min="0" max="20" step="0.1" value="0"></div>
+     <div class="f grow"><label class="lbl" for="leadLfoDepth">LFO depth</label><input id="leadLfoDepth" type="range" min="0" max="100" step="1" value="0"></div>
+     <div class="f grow"><label class="lbl" for="leadDetune">Détune</label><input id="leadDetune" type="range" min="-50" max="50" step="1" value="0"></div>
+    </div>
+    <div class="row" style="margin-top:8px">
+     <div class="f grow"><label class="lbl">Niveau maître <output id="vuMeter"></output></label><div class="vu"><div class="vu-fill" id="vu-master"></div></div></div>
+     <button id="themeToggle" class="btn sm" type="button" title="Thème clair/sombre">☀/☽</button>
+    </div>
+    <p class="hint">Aperçu de travail uniquement. Le vrai son vient de tes machines.</p>
+   </details>
+  </section>
+</div>
+
+<script src="engine.js"></script>
+<script src="ghi-core.js"></script>
+<script src="synth-engine.js"></script>
+<script src="ui.js"></script>
+<script>
+// === Point d'entrée ===
+document.addEventListener('DOMContentLoaded', () => {
+  // Initialisation de l'application
+  if (typeof initApp === 'function') initApp();
+});
+</script>
+</body>
+</html>

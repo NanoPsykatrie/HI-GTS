@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Analyseur MIDI C1–C7 — GTS V3</title>
+<style>
+:root{--bg:#f6f5f1;--fg:#1d1d1b;--mut:#6b6a63;--card:#fff;--line:#d9d6cc;--acc:#b3261e;--ok:#17653a;--warn:#8a5a00}
+@media (prefers-color-scheme:dark){:root{--bg:#16161a;--fg:#e8e6df;--mut:#9a988f;--card:#1f1f25;--line:#34343c;--acc:#ff7a70;--ok:#6fd49a;--warn:#e8b34a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,Segoe UI,sans-serif;padding:16px;max-width:1100px;margin-inline:auto}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:0 0 8px}p.s{color:var(--mut);margin:0 0 14px}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:0 0 12px}
+label{display:inline-flex;gap:6px;align-items:center;margin:2px 10px 2px 0}select,input,button,textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:4px 8px}
+button{cursor:pointer}button.p{background:var(--acc);color:#fff;border-color:var(--acc)}
+table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px solid var(--line);padding:3px 6px;text-align:left;vertical-align:top}
+pre{white-space:pre-wrap;word-break:break-word;margin:6px 0 0;font:12px/1.4 ui-monospace,Consolas,monospace}
+.warn{color:var(--warn)}.ok{color:var(--ok)}.bad{color:var(--acc)}.box{overflow-x:auto}
+</style></head><body>
+<h1>Analyseur MIDI — essais C1 à C7 de GTS V3</h1>
+<p class="s">Outil de <b>test</b> (aucune fonction GTS). À ouvrir dans <b>Chrome</b> (Web MIDI), à côté de GTS dans un autre onglet ou une autre fenêtre. Branche GTS sur un port <b>virtuel</b> (loopMIDI / IAC), <b>jamais</b> sur une machine pour ces essais. Protocole : <code>docs/25-PROTOCOLE-C-CHROME-REEL.md</code>. Les calculs de cette page sont testés en simulation ; seules vos mesures dans Chrome réel valent niveau C.</p>
+
+<section id="c1"><h2>C1 — Autorisation, ports, branchement à chaud (+ C7a : existence de clear())</h2>
+<button id="bAcc" class="p">Autoriser Web MIDI</button> <span id="accState"></span>
+<div class="box"><table id="tPorts"><thead><tr><th>sens</th><th>nom</th><th>fabricant</th><th>état</th><th>connexion</th><th>id</th></tr></thead><tbody></tbody></table></div>
+<pre id="stLog" aria-live="polite"></pre></section>
+
+<section id="rec"><h2>Enregistreur (C2 intervalles d'horloge · C3 dérive · C4 notes tenues · C6 onglet en arrière-plan)</h2>
+<label>Entrée à écouter <select id="selIn"></select></label>
+<label>Tempo nominal (BPM, facultatif) <input id="nomBpm" type="number" min="30" max="300" step="0.01" style="width:90px"></label>
+<button id="bRec" class="p">Enregistrer</button> <button id="bStop">Arrêter</button> <button id="bAna">Analyser</button> <button id="bClr">Effacer</button>
+<div id="live" class="warn" aria-live="polite">Pas d'enregistrement.</div>
+<pre id="anaOut"></pre></section>
+
+<section id="gen"><h2>Générateur d'horloge (C5 : GTS en esclave)</h2>
+<label>Sortie (vers l'entrée MIDI de GTS) <select id="selOut"></select></label>
+<label>Tempo <input id="genBpm" type="number" value="140" min="30" max="300" step="0.01" style="width:90px"></label>
+<button id="gStart" class="p">Start + horloge</button> <button id="gStop">Stop</button>
+<label>Perte de l'horloge pendant <input id="lossMs" type="number" value="700" min="50" max="5000" style="width:80px"> ms</label><button id="gLoss">Couper l'horloge</button>
+<div id="genState" class="warn">Arrêté.</div>
+<p class="s">Le générateur continue de compter le temps pendant la coupure (la grille du « maître » reste vraie) : après la reprise, la grille mesurée sur les notes de GTS montre le décalage éventuel (docs/22 §6). Pour la mesure de phase, enregistrer la <b>sortie de GTS</b> (ses notes) avec l'enregistreur.</p></section>
+
+<section id="c7"><h2>C7 — clear() : effet réel (port virtuel uniquement)</h2>
+<button id="bClear">Tester clear()</button> <span class="s">envoie un Note-On (canal 16, note 1, vélocité 1) horodaté à +1500 ms, appelle clear() aussitôt, et regarde si l'enregistreur le reçoit (l'enregistreur doit écouter la boucle de la sortie choisie ci-dessus).</span>
+<pre id="clearOut"></pre></section>
+
+<section id="rep"><h2>Rapport</h2><label>Note de l'essai (machine, interface, version GTS…)<input id="note" style="width:420px"></label>
+<button id="bRep" class="p">Générer / télécharger le rapport JSON</button><pre id="repOut"></pre></section>
+
+<script>
+'use strict';
+/* ===== Fonctions d'analyse pures (testées par tests/v3/test-c-harness.js, niveau S) ===== */
+const ANA = (() => {
+  const stats = a => { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y), n = a.length, m = a.reduce((x, y) => x + y, 0) / n,
+    sd = Math.sqrt(a.reduce((x, y) => x + (y - m) * (y - m), 0) / n), q = p => s[Math.min(n - 1, Math.floor(p * (n - 1) + .5))];
+    return { n, mean: m, sd, min: s[0], max: s[n - 1], p50: q(.5), p99: q(.99) }; };
+  const kind = d => { const b = d[0]; if (b === 0xF8) return 'clock'; if (b === 0xFA) return 'start'; if (b === 0xFB) return 'continue'; if (b === 0xFC) return 'stop';
+    const s = b & 0xF0; if (s === 0x90) return d[2] > 0 ? 'noteOn' : 'noteOff'; if (s === 0x80) return 'noteOff'; if (s === 0xB0) return 'cc'; return 'other'; };
+  /* msgs : [{t: horodatage de l'événement (ms), at: instant de distribution JS (ms), d: octets}] dans l'ordre d'arrivée */
+  function analyze(msgs, o) {
+    o = o || {}; const cnt = { clock: 0, start: 0, continue: 0, stop: 0, noteOn: 0, noteOff: 0, cc: 0, other: 0 }; msgs.forEach(m => { cnt[kind(m.d)]++; });
+    const R = { counts: cnt, durationMs: msgs.length ? msgs[msgs.length - 1].t - msgs[0].t : 0 };
+    const clk = msgs.filter(m => m.d[0] === 0xF8).map(m => m.t);
+    if (clk.length > 2) {
+      const iv = clk.slice(1).map((t, i) => t - clk[i]), st = stats(iv), N = clk.length;
+      let sx = 0, sy = 0, sxy = 0, sxx = 0; clk.forEach((y, x) => { sx += x; sy += y; sxy += x * y; sxx += x * x; }); const slope = (N * sxy - sx * sy) / (N * sxx - sx * sx), icpt = (sy - slope * sx) / N;
+      const res = clk.map((y, x) => y - (icpt + slope * x)), k = Math.max(1, Math.floor(N / 10)), avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+      const nominal = o.bpm ? 60000 / o.bpm / 24 : null;
+      R.clock = { n: N, intervalMs: st, bpmMeasured: 60000 / (slope * 24), fitIntervalMs: slope, residualMaxMs: Math.max(...res.map(Math.abs)), residualSdMs: Math.sqrt(avg(res.map(r => r * r))),
+        residualDriftMs: avg(res.slice(-k)) - avg(res.slice(0, k)), bursts: iv.filter(x => x < .5 * st.mean).length, holes: iv.filter(x => x > 1.5 * st.mean).length,
+        ppmVsNominal: nominal ? (slope / nominal - 1) * 1e6 : null, nominalIntervalMs: nominal };
+    }
+    const fa = msgs.findIndex(m => m.d[0] === 0xFA); R.clockBeforeFirstStart = fa > 0 ? msgs.slice(0, fa).filter(m => m.d[0] === 0xF8).length : null;
+    R.transport = msgs.filter(m => ['start', 'continue', 'stop'].includes(kind(m.d))).map(m => ({ type: kind(m.d), t: +(m.t - msgs[0].t).toFixed(3) }));
+    const lag = msgs.filter(m => typeof m.at === 'number').map(m => m.at - m.t); if (lag.length) R.dispatchLagMs = stats(lag);
+    /* notes : ordre = horodatage de l'événement, à égalité ordre d'arrivée */
+    const ev = msgs.map((m, i) => ({ m, i, k: kind(m.d) })).filter(x => x.k === 'noteOn' || x.k === 'noteOff' || x.k === 'stop' || x.k === 'start').sort((a, b) => a.m.t - b.m.t || a.i - b.i);
+    const on = new Map(); let offWithoutOn = 0, retrig = 0, onAfterStop = 0, lastStop = null; const stops = [];
+    const grace = o.graceMs === undefined ? 300 : o.graceMs, snaps = [];
+    const flush = tNow => { while (snaps.length && snaps[0].at <= tNow) { const s = snaps.shift(); stops.push({ tStop: s.t - msgs[0].t, held: [...on.keys()] }); } };
+    ev.forEach(x => { flush(x.m.t);
+      if (x.k === 'noteOn') { const key = (x.m.d[0] & 15) + ':' + x.m.d[1]; if (on.has(key)) retrig++; on.set(key, x.m.t); if (lastStop !== null) onAfterStop++; }
+      else if (x.k === 'noteOff') { const key = (x.m.d[0] & 15) + ':' + x.m.d[1]; if (!on.delete(key)) offWithoutOn++; }
+      else if (x.k === 'stop') { lastStop = x.m.t; snaps.push({ at: x.m.t + grace, t: x.m.t }); }
+      else if (x.k === 'start') lastStop = null; });
+    flush(Infinity);
+    R.notes = { offWithoutOn, retriggerWithoutOff: retrig, noteOnAfterStop: onAfterStop, heldAtEnd: [...on.keys()], stops, stopsWithHeldNotes: stops.filter(s => s.held.length).length };
+    if (o.grid && o.grid.stepMs > 0) {
+      const dl = msgs.filter(m => kind(m.d) === 'noteOn').map(m => { const x = (m.t - o.grid.t0) % o.grid.stepMs, y = (x + o.grid.stepMs) % o.grid.stepMs; return y > o.grid.stepMs / 2 ? y - o.grid.stepMs : y; });
+      if (dl.length) R.phaseVsGrid = { n: dl.length, offsetMs: stats(dl), stepMs: o.grid.stepMs };
+    }
+    return R;
+  }
+  const fmt = x => typeof x === 'number' ? (Math.abs(x) >= 100 ? x.toFixed(1) : x.toFixed(3)) : x;
+  function text(R) { const L = []; L.push('messages : ' + JSON.stringify(R.counts) + ' ; durée ' + (R.durationMs / 1000).toFixed(1) + ' s');
+    if (R.clock) { const c = R.clock; L.push('— Horloge (F8) —', 'impulsions ' + c.n + ' ; tempo mesuré (régression) ' + c.bpmMeasured.toFixed(3) + ' BPM ; intervalle moyen ' + fmt(c.intervalMs.mean) + ' ms (σ ' + fmt(c.intervalMs.sd) + ', min ' + fmt(c.intervalMs.min) + ', max ' + fmt(c.intervalMs.max) + ', p99 ' + fmt(c.intervalMs.p99) + ')',
+      'écart max à la droite ajustée ' + fmt(c.residualMaxMs) + ' ms ; σ ' + fmt(c.residualSdMs) + ' ms ; dérive début→fin ' + fmt(c.residualDriftMs) + ' ms ; rafales ' + c.bursts + ' ; trous ' + c.holes + (c.ppmVsNominal !== null ? ' ; écart au tempo nominal ' + c.ppmVsNominal.toFixed(1) + ' ppm' : '')); }
+    if (R.clockBeforeFirstStart !== null) L.push('impulsions reçues AVANT le premier Start : ' + R.clockBeforeFirstStart + (R.clockBeforeFirstStart ? '  (≠ 0 : à examiner)' : ''));
+    L.push('transport : ' + (R.transport.map(x => x.type + '@' + x.t + 'ms').join(' ') || 'aucun'));
+    if (R.dispatchLagMs) L.push('retard de distribution JS (at − timeStamp) : moyen ' + fmt(R.dispatchLagMs.mean) + ' ms, max ' + fmt(R.dispatchLagMs.max) + ' ms');
+    const n = R.notes; L.push('— Notes —', 'Note-Off sans Note-On ' + n.offWithoutOn + ' ; Note-On sans Note-Off précédent ' + n.retriggerWithoutOff + ' ; Note-On après un Stop ' + n.noteOnAfterStop + ' ; tenues à la fin : ' + (n.heldAtEnd.join(', ') || 'aucune'),
+      'arrêts observés ' + n.stops.length + ', dont avec notes encore tenues 300 ms après : ' + n.stopsWithHeldNotes + (n.stopsWithHeldNotes ? '  ← NOTE BLOQUÉE' : ''));
+    if (R.phaseVsGrid) { const p = R.phaseVsGrid.offsetMs; L.push('— Phase des Note-On par rapport à la grille du générateur —', 'n ' + p.n + ' ; décalage médian ' + fmt(p.p50) + ' ms ; moyen ' + fmt(p.mean) + ' ; σ ' + fmt(p.sd) + ' ; min ' + fmt(p.min) + ' ; max ' + fmt(p.max) + ' (pas = ' + fmt(R.phaseVsGrid.stepMs) + ' ms)'); }
+    return L.join('\n'); }
+  return { stats, kind, analyze, text };
+})();
+
+/* ===== Interface ===== */
+const $ = id => document.getElementById(id); const st = { access: null, rec: false, msgs: [], cap: 600000, input: null, grid: null, log: [], vis: [], gen: null, last: null };
+const tlog = s => { st.log.push((performance.now() / 1000).toFixed(2) + ' s  ' + s); if (st.log.length > 60) st.log.shift(); $('stLog').textContent = st.log.join('\n'); };
+document.addEventListener('visibilitychange', () => { st.vis.push({ t: performance.now(), state: document.visibilityState }); tlog('visibilité de cette page : ' + document.visibilityState); });
+
+function fill() {
+  const a = st.access; if (!a) return; const tb = $('tPorts').tBodies[0]; tb.textContent = '';
+  const add = (dir, p) => { const tr = tb.insertRow(); [dir, p.name, p.manufacturer || '', p.state, p.connection, p.id].forEach(v => { tr.insertCell().textContent = v === undefined ? '' : String(v); }); };
+  [...a.inputs.values()].forEach(p => add('entrée', p)); [...a.outputs.values()].forEach(p => add('sortie', p));
+  const keep = [$('selIn').value, $('selOut').value];
+  $('selIn').textContent = ''; $('selOut').textContent = '';
+  [...a.inputs.values()].forEach(p => $('selIn').add(new Option(p.name + (p.state !== 'connected' ? ' (' + p.state + ')' : ''), p.id)));
+  [...a.outputs.values()].forEach(p => $('selOut').add(new Option(p.name + (p.state !== 'connected' ? ' (' + p.state + ')' : ''), p.id)));
+  if ([...$('selIn').options].some(o => o.value === keep[0])) $('selIn').value = keep[0]; if ([...$('selOut').options].some(o => o.value === keep[1])) $('selOut').value = keep[1];
+}
+$('bAcc').onclick = async () => {
+  try { st.access = await navigator.requestMIDIAccess({ sysex: false }); }
+  catch (e) { $('accState').textContent = 'REFUSÉ / indisponible : ' + e.name + ' ' + e.message; $('accState').className = 'bad'; tlog('requestMIDIAccess a échoué : ' + e.name); return; }
+  $('accState').textContent = 'accordé · clear() ' + (typeof MIDIOutput !== 'undefined' && typeof MIDIOutput.prototype.clear === 'function' ? 'EXISTE' : 'ABSENT') + ' dans ce navigateur'; $('accState').className = 'ok';
+  tlog('accès accordé : ' + st.access.inputs.size + ' entrée(s), ' + st.access.outputs.size + ' sortie(s)');
+  st.access.onstatechange = e => { tlog('statechange ' + e.port.type + ' « ' + e.port.name + ' » → ' + e.port.state + '/' + e.port.connection); fill(); };
+  fill();
+};
+const inPort = () => st.access && st.access.inputs.get($('selIn').value), outPort = () => st.access && st.access.outputs.get($('selOut').value);
+$('bRec').onclick = () => {
+  const p = inPort(); if (!p) { $('live').textContent = 'Choisir une entrée (C1 d\'abord).'; return; }
+  if (st.input) st.input.onmidimessage = null; st.input = p; st.rec = true; st.recStart = performance.now();
+  p.onmidimessage = e => { if (!st.rec) return; if (st.msgs.length >= st.cap) { st.rec = false; $('live').textContent = 'Plafond de ' + st.cap + ' messages atteint : enregistrement arrêté.'; return; } st.msgs.push({ t: e.timeStamp, at: performance.now(), d: Array.from(e.data) }); };
+  tlog('enregistrement sur « ' + p.name + ' »');
+};
+$('bStop').onclick = () => { st.rec = false; if (st.input) st.input.onmidimessage = null; tlog('enregistrement arrêté (' + st.msgs.length + ' messages)'); };
+$('bClr').onclick = () => { st.msgs = []; $('anaOut').textContent = ''; };
+setInterval(() => { $('live').textContent = st.rec ? 'Enregistrement : ' + st.msgs.length + ' messages, ' + ((performance.now() - st.recStart) / 1000).toFixed(0) + ' s' + (document.visibilityState === 'hidden' ? ' (cette page est masquée)' : '') : (st.msgs.length ? st.msgs.length + ' messages en mémoire.' : 'Pas d\'enregistrement.'); }, 500);
+$('bAna').onclick = () => { const o = { bpm: +$('nomBpm').value || null, grid: st.grid }; st.last = ANA.analyze(st.msgs, o); $('anaOut').textContent = ANA.text(st.last); };
+
+/* Générateur : mêmes principes que GTS (file avec avance de 60 ms, horodatages absolus) mais indépendant de GTS */
+function genTick() {
+  const g = st.gen; if (!g) return; const out = outPort(); if (!out) return; const now = performance.now(), lim = now + 60;
+  while (g.t0 + g.k * g.iv <= lim) {
+    const ts = g.t0 + g.k * g.iv, lost = g.lossUntil && ts >= g.lossFrom && ts < g.lossUntil;
+    if (!lost) out.send([0xF8], ts); g.k++;
+  }
+}
+$('gStart').onclick = () => { const out = outPort(); if (!out) { $('genState').textContent = 'Choisir une sortie.'; return; } const bpm = +$('genBpm').value, iv = 60000 / bpm / 24, t0 = performance.now() + 100;
+  st.gen = { t0, iv, k: 0, lossFrom: 0, lossUntil: 0 }; out.send([0xFA], t0); st.grid = { t0, stepMs: iv * 6 }; if (st.gen.timer) clearInterval(st.gen.timer); st.gen.timer = setInterval(genTick, 25);
+  $('genState').textContent = 'Horloge envoyée à ' + bpm + ' BPM (pas = ' + (iv * 6).toFixed(3) + ' ms). Grille mémorisée pour l\'analyse de phase.'; tlog('générateur : Start @' + t0.toFixed(1)); };
+$('gStop').onclick = () => { const g = st.gen; if (!g) return; clearInterval(g.timer); const out = outPort(); if (out) out.send([0xFC]); st.gen = null; $('genState').textContent = 'Arrêté (la grille mémorisée reste utilisable pour l\'analyse).'; tlog('générateur : Stop'); };
+$('gLoss').onclick = () => { const g = st.gen; if (!g) return; const from = performance.now() + 120, ms = +$('lossMs').value || 700; g.lossFrom = from; g.lossUntil = from + ms; tlog('générateur : coupure de l\'horloge pendant ' + ms + ' ms (' + Math.round(ms / g.iv) + ' impulsions non envoyées, à ±1)'); st.lossLog = { from, ms, clocks: Math.round(ms / g.iv) }; };
+
+$('bClear').onclick = async () => {
+  const out = outPort(); if (!out) { $('clearOut').textContent = 'Choisir une sortie.'; return; } const exists = typeof out.clear === 'function', t = performance.now() + 1500, nBefore = st.msgs.length;
+  out.send([0x9F, 1, 1], t); if (exists) out.clear(); out.send([0x8F, 1, 0], t + 5);
+  await new Promise(r => setTimeout(r, 2600)); const got = st.msgs.slice(nBefore).some(m => m.d[0] === 0x9F && m.d[1] === 1 && m.d[2] === 1);
+  st.clearTest = { exists, noteOnReceived: got, recorderActive: st.rec };
+  $('clearOut').textContent = 'clear() ' + (exists ? 'existe' : 'ABSENT') + ' ; Note-On horodaté +1500 ms ' + (st.rec ? (got ? 'REÇU malgré clear() (clear() n\'a rien annulé ici)' : 'NON reçu (clear() l\'a annulé, ou la boucle ne revient pas à l\'enregistreur)') : '— enregistreur inactif : démarrer « Enregistrer » sur la boucle avant ce test') + '.';
+};
+$('bRep').onclick = () => {
+  const o = { bpm: +$('nomBpm').value || null, grid: st.grid }; const R = st.msgs.length ? ANA.analyze(st.msgs, o) : null;
+  const rep = { outil: 'analyseur-midi (GTS V3)', niveau: 'C si exécuté dans Chrome avec Web MIDI réel ; sinon simulation', date: new Date().toISOString(), navigateur: navigator.userAgent, plateforme: navigator.platform, note: $('note').value,
+    clearExiste: typeof MIDIOutput !== 'undefined' && typeof MIDIOutput.prototype.clear === 'function',
+    ports: st.access ? { entrees: [...st.access.inputs.values()].map(p => ({ nom: p.name, fabricant: p.manufacturer, etat: p.state, connexion: p.connection })), sorties: [...st.access.outputs.values()].map(p => ({ nom: p.name, fabricant: p.manufacturer, etat: p.state, connexion: p.connection })) } : null,
+    journalPorts: st.log.slice(), visibilite: st.vis, grilleGenerateur: st.grid, coupure: st.lossLog || null, testClear: st.clearTest || null, analyse: R };
+  const txt = JSON.stringify(rep, null, 1); $('repOut').textContent = (R ? ANA.text(R) + '\n\n' : '') + '(rapport complet : fichier JSON téléchargé)';
+  try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' })); a.download = 'rapport-C-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json'; document.body.appendChild(a); a.click(); a.remove(); } catch (e) { $('repOut').textContent += '\nTéléchargement impossible : ' + e.message; }
+  window.__lastReport = rep;
+};
+</script></body></html>

@@ -1,0 +1,193 @@
+RAPPORT DE TESTS — HIGTS 3.1.0-dev.1-ghi (dérivé de V3.0.0-dev.2) · 2026-12-22 UTC · Node v22.23.5 · Chromium Playwright headless (une version)
+Aucun essai C (Chrome de bureau + vraie sortie audio), M (matériel) ni écoute.
+run-all.sh (≈ 285 s) : sortie ci-dessous ; les 4 tests navigateur finaux relancés à part. Décompte : 31 lignes OK, 0 échec ; relancés : v3-browser-midi 44, v3-c-harness 19, synth5-browser 19, higts-browser 22 ; contre-audit : 12 conformes.
+================ run-all
+== Reconstruction : index.html et dist/ doivent être identiques au dépôt
+OK     build.js reproduit index.html, dist/artifact-fragment.html et dist/gts3-engine.js à l'identique
+== V3 : garde-fou V2, moteur portable, compatibilité, musique (sans navigateur)
+OK     v2-intact                  tout est vert (11)
+OK     v3-portabilite             tout est vert (33)
+OK     v3-unit                    tout est vert (126)
+OK     v3-compat                  tout est vert (59)
+OK     v3-musical                 tout est vert (14)
+OK     v3-transport               tout est vert (55)
+OK     v3-cc                      tout est vert (33)
+OK     v3-audit                   tout est vert (30)
+OK     v3-midi-limites            tout est vert (25)
+== Tests historiques (88 assertions = 41 + 30 + 17)
+OK     test-engine                41/41 tests réussis
+OK     test-v2                    30/30 tests v2 réussis
+OK     test-v21                   17/17 tests v2.1 réussis
+== Non-régression et correctifs v2.2
+OK     test-golden                tout est vert (3)
+OK     test-b1                    tout est vert (7)
+OK     test-b4                    tout est vert (6)
+OK     test-b2-unit               tout est vert (11)
+== Synthés internes améliorés : cœur DSP (comparé au vrai Open303) + branchement simulé
+OK     synth5-core                tout est vert (40)
+OK     synth5-ui                  tout est vert (25)
+== HIGTS : noyau GHI + intégration (OFF identique, ON influent, rythme intact, reproductibilité)
+OK     ghi                        tout est vert (68)
+== Validation indépendante des exports SMF (Python stdlib)
+OK     validate-midi acid         Durées de piste distinctes : [15360] -> OK (identiques)
+OK     validate-midi hardtek      Durées de piste distinctes : [15360] -> OK (identiques)
+OK     validate-midi core         Durées de piste distinctes : [15360] -> OK (identiques)
+OK     validate-midi tribe        Durées de piste distinctes : [15360] -> OK (identiques)
+== Tests navigateur (Playwright + Chromium)
+OK     test-browser               erreurs JS       : aucune
+OK     test-browser-v2            erreurs JS : aucune
+OK     test-browser-b4            tout est vert (35)
+OK     test-browser-b3            tout est vert (27)
+OK     b2 sur v2.1 (référence)  4 échec(s) ATTENDU(S) : la v2.1 ne respecte pas les critères B2 (test rouge) ; sert aussi de mesure de comparaison
+OK     test-browser-b2            tout est vert (9)
+OK     v3-browser                 tout est vert (39)
+================ relancés à part
+---------------- tests/v3/test-browser-midi.js
+ok     MIDI activé : 2 sorties / 2 entrées détectées
+ok     panneaux V3 : aucun « null / undefined / NaN » affiché
+== D0 par défaut : rien d'envoyé
+ok     mode interne sans route : aucun message sur les ports V3 (comportement V2 inchangé)
+== D1 maître
+ok     avertissement : maître sans sortie choisie
+ok     Start (FA) envoyé une seule fois, en premier
+ok     horloge : 97 impulsions en 1,5 s (≥ 60 attendues)
+       écart maximal à l'intervalle théorique : 20.1 µs (pente de l'estimateur ≤ 200 ppm)
+ok     intervalle d'horloge = 15.625 ms à 160 BPM ± 30 µs (régularité indépendante du swing 54 %)
+ok     SynthB (non choisi) ne reçoit ni horloge ni Start
+ok     changement de tempo en lecture : l'horloge suit (20.83 ms ≈ 20.83)
+ok     Stop (FC) envoyé à l'arrêt
+ok     plus aucune impulsion après Stop (programmées non parties annulées)
+ok     maître : horloge + Start entrants IGNORÉS (compteur 12), tempo et lecture inchangés (anti-boucle)
+ok     maître rejoint en cours de lecture : Start (FA) envoyé, et aucune horloge avant lui
+ok     Start attendu jusqu'à la prochaine frontière de mesure (tick au changement : 9, délai 821 ms)
+== D2 routage multi-ports
+ok     KICK → SynthB : notes sur le canal 10 (0x99) uniquement (5)
+ok     ACID → SynthA : notes sur le canal 1 (0x90) (9)
+ok     mode interne : aucun temps réel émis malgré le routage
+ok     chaque Note-On de SynthB a son Note-Off après l'arrêt (5 / 5)
+ok     arrêt : CC123 sur 16 canaux envoyé aux ports qui ont reçu des notes
+ok     arrêt : aucune note bloquée après 10 arrêts à des instants variés (modèle : messages joués dans l'ordre de leur heure effective) ; 54 Note-On confiés avec horodatage futur au total
+ok     piste routée vers un port ABSENT : ses notes ne partent sur aucun autre port
+ok     avertissement « port absent » affiché
+== D3 esclave
+ok     Lecture en mode esclave : armée, pas de démarrage tant que le Start externe n'est pas reçu
+ok     esclave : réglage « Avance (ms) » présent, 30 ms par défaut
+ok     avance réglable (5 ms) et mémorisée dans le projet
+ok     Start externe reçu : la lecture démarre
+ok     pas cadencés par l'horloge externe : 5 pas en 600 ms (attendu ≈ 5.2 à 130 BPM)
+ok     tempo suivi : S.bpm = 130
+ok     esclave : aucune horloge ni transport renvoyés sur les sorties
+ok     Stop externe reçu : lecture arrêtée
+ok     redémarrage par Start externe
+ok     horloge coupée (sans Stop) : après le délai (500 ms), arrêt selon la politique « arrêter »
+ok     politique « continuer » : la lecture continue sur l'horloge interne après la perte (10 pas)
+== D4 Control Change
+ok     curseur de test à 100 % : CC 74 = 127 sur le canal de la piste ACID (176,74,127)
+ok     CC actif avec valeur initiale : envoyé au démarrage
+ok     automation en rampe (1 mesure) : 16 valeurs distinctes de CC envoyées pendant la lecture
+ok     CC d'automation envoyés seulement quand la valeur change (18 messages)
+ok     MIDI learn : CC 21, canal 3 repris depuis l'entrée
+ok     import d'un profil d'appareil créé par l'utilisateur
+ok     CC du profil créés, désactivés par défaut
+== D5 persistance
+ok     autosave : configuration MIDI (routes, CC, profils) restaurée après rechargement
+ok     fichier projet : v3midi inclus
+ok     export compatible V2 : sans v3midi, lisible par V2
+ok     erreurs JS : aucune
+tout est vert (44)
+---------------- tests/v3/test-c-harness.js
+== Calculs (données synthétiques)
+ok     dérive de +100 ppm retrouvée : 100.00 ppm ; tempo 139.9860
+ok     horloge parfaite : 0 rafale, 0 trou, résidu nul
+ok     gigue ±0,3 ms retrouvée (résidu max 0.301 ms)
+ok     un trou de 5 impulsions et une rafale détectés (trous 1, rafales 1)
+ok     impulsion avant le premier Start comptée
+ok     après Stop : notes tenues 300 ms plus tard détectées (0:62,1:64)
+ok     Note-On après Stop : 2 ; Note-Off orphelin : 1 ; tenues à la fin : 0:62,1:64
+ok     Note-On + Note-Off de même horodatage, dans cet ordre d'arrivée : rien de tenu
+ok     phase : Note-On à +12 ms de la grille → médiane 12 ms, σ 0
+ok     phase : une note en avance est ramenée dans ]−pas/2 ; +pas/2] (+88 ms → −12 ms, +95 ms → −5 ms ; obtenu -12 / -5)
+== Interface (faux Web MIDI)
+ok     C1 : accès accordé, 2 ports listés, existence de clear() affichée
+ok     C1 : un branchement/débranchement est journalisé avec son heure
+ok     C2/C4 : l'enregistrement analysé affiche 96 impulsions, 120,000 BPM, l'écart en ppm et signale la note tenue après Stop
+ok     générateur : Start en premier, 37 impulsions exactement sur la grille de 17.8571 ms
+ok     coupure de 300 ms : trou de 321.4 ms et les impulsions reprennent SUR la même grille (le maître simulé garde son temps)
+ok     générateur : Stop (FC) envoyé
+== C7 clear()
+ok     clear() qui annule : le Note-On futur n'est pas reçu → « NON reçu »
+ok     clear() sans effet : « REÇU malgré clear() »
+== Rapport
+ok     rapport JSON complet (ports, test clear, grille, analyse), mention du niveau ; erreurs JS : aucune
+tout est vert (19)
+---------------- tests/synth5/test-browser-synth5.js
+== Interface
+ok     sélecteur présent, mode classique au démarrage
+ok     curseurs Env mod / Decay et zone de message présents
+ok     le réglage n'entre PAS dans le projet (S) : format de projet inchangé
+== Mode classique : le bus V2 reçoit du signal (référence)
+ok     AudioContext en marche (headless)
+ok     classique : signal sur le bus (pic RMS 0.448)
+== Mode amélioré : AudioWorklet réel
+ok     worklet chargé dans Chromium (page file://) : état « ready » ()
+ok     message d'état affiché
+ok     les événements de jeu partent au worklet (80 messages en 2,5 s)
+ok     amélioré : signal sur le bus (pic RMS 0.665) — le rendu passe bien par le worklet, bus V2 compris
+ok     niveau raisonnable après compresseur/saturation du bus
+ok     voix V2 conservée en repli
+ok     après Stop : retour au silence (pic RMS 0.00033)
+== Passage classique → amélioré PENDANT la lecture (worklet pas encore prêt)
+ok     le worklet est devenu prêt en cours de lecture
+ok     transition : 1 kick(s) joué(s) en V2 pendant le chargement, 6 ensuite via le worklet (total 7)
+ok     au moins 4 kicks observés sur 2,5 s : aucun événement perdu
+== Retour au mode classique en cours de route
+ok     classique de nouveau : aucun message au worklet, signal V2 présent (0.448)
+== Rendu réel du worklet, hors temps réel : un 303 sur 4 notes via messages
+ok     OfflineAudioContext + worklet : 88200 échantillons, pic 1.17, aucune valeur NaN
+ok     les notes (RMS 0.079) et le kick à t = 1 s (RMS 0.694) sont rendus
+== Erreurs JS
+ok     erreurs JS : aucune
+tout est vert (19)
+---------------- tests/ghi/test-browser-higts.js
+== Section GHI
+ok     section GHI repliée par défaut et placée en haut de page (sous « Machine »)
+ok     section GHI présente (marche/arrêt, comportement, tonique, structure, intensité, mesures/accord, comparer, état)
+ok     titre HIGTS ; GHI OFF au démarrage
+ok     état affiché : « GHI OFF : génération actuelle de GTS »
+ok     lecture GHI OFF : signal (0.397)
+ok     GHI ON activé PENDANT la lecture (sans redémarrage)
+ok     le séquenceur continue de jouer
+ok     lecture GHI ON : signal (0.457)
+ok     bascule vers TENSION en lecture : le séquenceur continue (signal 0.359)
+ok     bascule vers TRANSFORM en lecture : le séquenceur continue (signal 0.462)
+ok     bascule vers EXPLORE en lecture : le séquenceur continue (signal 0.395)
+ok     bascule vers STABLE en lecture : le séquenceur continue (signal 0.401)
+ok     l'état harmonique courant (région, accord, mesure) s'affiche pendant la lecture
+ok     Comparer OFF/ON : Mêmes conditions, 8 mesures : 27 / 124 notes Acid/Lead modifiées (21.8 %) ; rythme identiq
+ok     le titre de la section et le projet (S.v3ghi) reflètent l'état ON
+ok     GHI OFF de nouveau en cours de lecture
+== Panne du GHI en pleine lecture : isolée
+ok     la lecture continue malgré l'exception du GHI
+ok     message affiché et GHI désactivé
+== Synthé expérimental : secours sans AudioWorklet
+ok     AudioWorklet absent : bascule sur le ScriptProcessor (secours), état « ready »
+ok     message d'état visible : Synthés améliorés actifs en mode de secours (sans AudioWorklet, sans e
+ok     bouton Tester en mode de secours : son sur le bus (0.276)
+== Erreurs JS
+ok     erreurs JS : aucune
+tout est vert (22)
+---------------- tests/audit/contre-audit-higts.js
+CONFORME A1 distances exploitées dans la progression — nextRegion utilise tdist/fdist
+CONFORME A2 gammes du projet reconnues par le GHI — toutes reconnues
+CONFORME A3 base des pistes mélodiques multiple de 12 — toutes les bases Acid/Lead sont des multiples de 12 (la tonique S.root coïncide avec la classe de hauteur)
+CONFORME A4 GHI OFF identique avec évolution — 4096 ticks, évolution activée
+CONFORME A5 la suite teste-t-elle le mode V3 ? — test-ghi.js force genVersion = 3 (OFF identique, ON, rythme intact)
+CONFORME A6 piste verrouillée — verrouillée : 0 note(s) changée(s) ; avec l'option : 285
+CONFORME A7 anticipation de l'accord suivant (pas 13-15) — notes de fin de mesure ∈ accord suivant : OFF 28.2 % · TENSION 52.2 % · STABLE 67.6 %
+CONFORME A8 continuité harmonique au changement de comportement — EXPLORE→STABLE avec ancre : accord d'arrivée à plus de 2 pas de Tonnetz dans 0 % des cas (64 % sans ancre lors du premier audit)
+CONFORME A9 coût du filtre — 70.4 µs/tick avec GHI contre 2.2 µs sans (budget d'un tick à 190 BPM ≈ 79 000 µs)
+CONFORME A10 avis de licence MIT dans le HTML distribué — copyright cité : oui ; texte de permission complet dans le HTML : oui
+CONFORME A11 chiffres de tests dans docs/26 — docs/26 annonce : **40 / 40** ; **25 / 25** ; **19 / 19** — la suite compte désormais 40 (noyau), 25, 19 (navigateur)
+CONFORME A12 réglages hors bornes assainis — amount/beh/root/structure/bpc invalides ramenés à des valeurs sûres, aucune exception
+
+Résumé : CONFORME 12 · ÉCART 0 · LACUNE 0 · LIMITE 0 · FAIBLE 0 · DÉFAUT 0

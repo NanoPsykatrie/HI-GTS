@@ -1,0 +1,9 @@
+Psykatrie Groove Lab
+Style : Hardtek
+Tempo : 178 BPM, swing 54 %
+Tonalité : E Mineur naturel
+Seed : 1313
+Durée : 2 mesures en 4/4 (1 mesure = 16 pas), 480 PPQ
+Boucle : alignée (toutes les pistes retombent en phase)
+Canaux : KICK 10, CLAP 10, HAT 10, PERC 10, ACID 1, LEAD 2
+Notes batterie par défaut (GM) : kick 36, clap 39, hat 42/46, perc 37/41/45/50

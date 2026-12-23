@@ -1,0 +1,10 @@
+Hardtek · 178 BPM · swing 54 % · E Mineur naturel · seed 1313
+
+KICK 16 pas  x.x. x..x x... x.xx
+CLAP 16 pas  xx.x x... .... x.x.
+HAT  16 pas  .xx. ..x. ..xx x.x.
+PERC 16 pas  ..x. .x.. xx.. x..x
+ACID 16 pas  AA.. A..o Ao.o .o.o
+LEAD 32 pas  o.A. ..o. .o.. .oo. o.A. .oo. o..o ooo.
+
+Légende : x frappe · o note · A note accentuée (vélocité 127) · s note avec slide · . silence
