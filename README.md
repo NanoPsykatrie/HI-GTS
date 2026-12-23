@@ -1,46 +1,46 @@
-# HI-GTS — dépôt de travail et archives
+# HI-GTS — Generative Tekno Sequencer
 
-Ce dépôt rassemble les sources, prototypes, audits, rapports, presets et exports produits au fil du développement de GTS / HI-GTS et de ses différents assistants IA.
+This repository gathers the GTS / HI-GTS project: sequencer engine, harmonic intelligence, audio/DSP experiments, plugin/standalone architecture, historical versions and collaborator contributions.
 
-## Point de départ
+## Start here
 
-**Le dépôt n'est pas encore un monorepo propre ni une version de production.** Plusieurs branches de développement coexistent. Les fichiers de documentation contiennent parfois des affirmations de tests qui doivent être reproduites avant d'être considérées comme validées.
+**New collaborators: read [00-START-HERE](00-START-HERE/README.md) first.**
 
-### Carte des contenus
-
-| Chemin | Contenu | Statut prudent |
+| Area | Purpose | Entry point |
 |---|---|---|
-| `GTS psykatrie groove lab/higts-v3.1.0-dev.1-ghi/` | Paquet HI-GTS dev.1 avec GHI, sources, tests, exemples et HTML | Snapshot de référence HI-GTS à auditer ; ne pas supposer que tous les tests documentés sont rejoués ici |
-| `GTS psykatrie groove lab/psykatrie-groove-lab-v3.0.0-dev.2-synth-exp/` | Base GTS V3 dev.2 + expérimentation synth5 | Branche expérimentale distincte ; utile pour DSP et architecture, ne pas confondre avec le paquet gelé/audité |
-| `GTS psykatrie groove lab/psykatrie-groove-lab-v3.0.0-dev.3/` | Itération V3 dev.3 | Snapshot historique ; conserver pour comparaison |
-| `GTS psykatrie groove lab/higts-v3.1.0-dev.0-ghi/` | HI-GTS dev.0 avec GHI | Snapshot historique antérieur à dev.1 |
-| `GTS psykatrie groove lab/hi-gts-passport/` | Tentative de modularisation OpenCode : moteur, GHI, synthèse et UI séparés | Prototype de migration incomplet ; ne pas utiliser comme build de production sans correction et tests |
-| `GTS psykatrie groove lab/GTS-GHI-geometrie-harmonique.html` | Banc autonome d'expérimentation GHI | Référence expérimentale GHI |
-| `presets GTS3 dev3/` | Preset(s) GTS3 | Données utilisateur/projet à préserver |
+| CORE | Stable GTS sequencing engine and musical generation | [01-CORE](01-CORE/README.md) |
+| HI-GTS | GHI harmonic-intelligence layer | [02-HI-GTS](02-HI-GTS/README.md) |
+| SYNTH | Audio engine, synthesis and DSP | [03-SYNTH](03-SYNTH/README.md) |
+| PLUGIN | VST3 / standalone architecture and host integration | [04-PLUGIN](04-PLUGIN/README.md) |
+| ARCHIVES | Historical snapshots, reports, experiments and exports | [90-ARCHIVES](90-ARCHIVES/README.md) |
 
-## Règles de conservation
+## Working together
 
-1. **Ne pas supprimer les snapshots de versions** tant que leurs différences fonctionnelles et leurs tests n'ont pas été comparés.
-2. Les copies binaires identiques entre dev.0, dev.1, dev.2 et dev.3 sont souvent intentionnelles : elles rendent chaque paquet autonome et reproductible. Un SHA identique ne suffit donc pas à justifier leur suppression.
-3. Garder les fichiers MIDI, JSON, WAV, rendus de référence, tests, manifests, rapports d'audit et documents de validation matérielle.
-4. Distinguer systématiquement : **implémenté**, **testé automatiquement**, **simulé**, **écouté**, **validé sur matériel**, **proposé**.
-5. Le dossier `hi-gts-passport/` est une migration exploratoire, pas la preuve que l'architecture modulaire est déjà fonctionnelle.
+- [Contribution guide](CONTRIBUTING.md)
+- [Project status and confidence](PROJECT-STATUS.md)
+- [Architecture decision log](DECISIONS.md)
+- [Pull request template](.github/PULL_REQUEST_TEMPLATE.md)
 
-## Ordre de lecture conseillé
+## Important project status
 
-1. Le README et le guide auditeur du snapshot concerné.
-2. Le document de limites / non-testé.
-3. Les rapports de tests et manifests de hashes.
-4. Le code source et le script de build.
-5. Les prototypes et propositions d'architecture, en les traitant comme des propositions tant qu'ils ne sont pas implémentés.
+The folders above establish a shared navigation and collaboration structure. They do **not** imply that every component is production-ready or that a canonical source tree has already been selected.
 
-## État du nettoyage
+Current cautious assessment:
+- **CORE:** GTS V2.2 is a candidate baseline; reproduce its tests and compatibility before freezing it as canonical.
+- **HI-GTS:** GHI prototypes and dev.0/dev.1 integration snapshots exist; canonical integration needs to be selected and verified.
+- **SYNTH:** experimental DSP work exists; code correctness, real-time performance and listening validation remain necessary.
+- **PLUGIN:** architecture/specification work exists; a working native VST3/AU build is not established by this repository map.
+- **ARCHIVES:** historical packages and user project data are preserved.
 
-- [x] Sauvegarde de l'état initial créée sur la branche `backup/pre-cleanup-2026-12-23`.
-- [x] Index de navigation ajouté à la racine.
-- [ ] Audit des différences entre snapshots et sélection d'une base de développement active.
-- [ ] Vérification des archives ZIP et de leur contenu avant toute suppression.
-- [ ] Déduplication ciblée des seuls fichiers réellement redondants et non nécessaires à l'autonomie des paquets.
-- [ ] Mise en place d'une structure de travail claire séparée des archives historiques.
+## Repository organization policy
 
-Aucune version historique ni aucun export n'est supprimé dans cette première passe. C'est volontaire : les paquets sont imbriqués et plusieurs sont des livrables autonomes ; supprimer des fichiers uniquement parce que leur hash est identique pourrait casser leur reproductibilité.
+Original self-contained version packages currently remain under `GTS psykatrie groove lab/`. They are not flattened or moved yet because their relative paths, build scripts, examples and test harnesses must first be mapped. The new component folders provide clear entry points while that dependency-aware migration is prepared.
+
+A backup of the repository state before the initial cleanup is available in branch:
+`backup/pre-cleanup-2026-12-23`.
+
+## Quality and evidence
+
+Use precise evidence labels: proposed, implemented, unit-tested, integration-tested, browser-tested, listened, hardware-validated, simulated. A report written by an AI agent is not automatically a reproduced test result.
+
+Never commit credentials or private data. Work on feature branches and submit focused pull requests.
