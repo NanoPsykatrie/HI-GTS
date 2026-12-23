@@ -1,9 +1,6 @@
 name: HI-GTS integration candidate
 
 on:
-  push:
-    branches:
-      - integration/higts-dev3-ghi
   pull_request:
     branches:
       - main
