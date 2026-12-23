@@ -46,7 +46,7 @@ No CORE/GHI result is accepted solely from a test-count summary or an agent's ve
 
 ## 3. Pull request map
 
-Status snapshot: 2026-12-23, after PR #6 was merged. Re-check live GitHub status before acting.
+Status snapshot: 2026-12-23, after PRs #6 and #8 were merged. Re-check live GitHub status before acting.
 
 | PR | Topic | Review / next action |
 |---|---|---|
@@ -57,17 +57,17 @@ Status snapshot: 2026-12-23, after PR #6 was merged. Re-check live GitHub status
 | [#5](https://github.com/NanoPsykatrie/HI-GTS/pull/5) | Live Chromium audio CI diagnostics | Diagnostic-only; inspect logs before drawing audio conclusions |
 | [#6](https://github.com/NanoPsykatrie/HI-GTS/pull/6) | Latest document organization and QUALITY area | **Merged into `main`**; documentation/archive changes only, no application source change |
 | [#7](https://github.com/NanoPsykatrie/HI-GTS/pull/7) | Browser audio measurement-point correction | Test-only; green CI proves signal measurement at the selected node, not listening quality |
-| [#8](https://github.com/NanoPsykatrie/HI-GTS/pull/8) | Architecture contracts and QA findings | Reconciled on top of the PR #6 merge; documentation/proposal only, pending final review |
+| [#8](https://github.com/NanoPsykatrie/HI-GTS/pull/8) | Architecture contracts and QA findings | **Merged into `main`** after reconciliation with PR #6; architecture contracts remain proposals, not implemented APIs |
 
 ### Safe PR sequencing
 
-1. PR #6 has been merged as the document-organization foundation.
-2. PR #8 has been reconciled against that new `main`; its architecture contract, QA report, status and decision-log contributions are retained alongside the PR #6 navigation and QUALITY material.
-3. Review PR #8 independently; its contents remain documentation/proposal only.
+1. PR #6 was merged first as the document-organization foundation.
+2. PR #8 was reconciled on top of that exact `main` state and then merged separately. Its architecture contract, QA report, status and decision-log contributions are retained alongside the PR #6 navigation, work queue and QUALITY material.
+3. The architecture contract and decision entry remain proposals; merging their documentation did not approve or implement those APIs.
 4. Review technical PRs #2, #4, #5 and #7 on their own evidence.
 5. Keep all technical changes separate from documentation cleanup where practical.
 
-PR #6 and PR #8 were not merged concurrently. No technical PR is implicitly approved by this documentation sequence.
+PRs #6 and #8 were merged sequentially, not concurrently. No technical PR is implicitly approved by this documentation sequence.
 
 ## 4. Test-build evidence and user validation
 
