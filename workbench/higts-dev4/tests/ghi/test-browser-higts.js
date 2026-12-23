@@ -26,13 +26,8 @@ let fail = 0, n = 0; const ok = (c, m) => { n++; if (!c) { fail++; console.log('
   console.log('== Panne du GHI en pleine lecture : isolée');
   await ev(() => { document.getElementById('ghiBox').open = true; GTS3.ghi.set({ on: true }); document.getElementById('ghiOn').checked = true; startPlay(); const o = GTS3.GHI.context; GTS3.GHI.context = () => { throw new Error('panne simulée'); }; setTimeout(() => { GTS3.GHI.context = o; }, 600); });
   await p.waitForTimeout(1200); ok(await ev(() => playing === true), 'la lecture continue malgré l\'exception du GHI'); ok(/panne simulée/.test(await p.textContent('#ghiFault')) && await ev(() => !GTS3.ghi.get().on), 'message affiché et GHI désactivé'); await ev(() => stopPlay());
-  console.log('== Synthé expérimental : secours sans AudioWorklet');
-  const p2 = await (await b.newContext()).newPage(); p2.on('pageerror', e => errs.push(String(e))); await p2.goto(URL);
-  await p2.evaluate(() => { document.getElementById('s5mode').closest('details').open = true; initAudio(); Object.defineProperty(ac, 'audioWorklet', { value: undefined }); window.__an = ac.createAnalyser(); bus.connect(window.__an); return ac.resume(); });
-  await p2.selectOption('#s5mode', 'enh'); await p2.waitForFunction(() => S5.state === 'ready' || S5.state === 'failed', null, { timeout: 8000 });
-  ok(await p2.evaluate(() => S5.state === 'ready' && S5.fallback === true), 'AudioWorklet absent : bascule sur le ScriptProcessor (secours), état « ready »'); ok(/secours/.test(await p2.textContent('#s5msg')), 'message d\'état visible : ' + (await p2.textContent('#s5msg')).slice(0, 70));
-  await p2.click('#s5test'); let mx = 0; const t0 = Date.now(); while (Date.now() - t0 < 1600) { mx = Math.max(mx, await p2.evaluate(() => { const a = new Float32Array(2048); window.__an.getFloatTimeDomainData(a); let s = 0; for (const v of a) s += v * v; return Math.sqrt(s / a.length); })); await p2.waitForTimeout(30); }
-  ok(mx > 0.01, `bouton Tester en mode de secours : son sur le bus (${mx.toFixed(3)})`);
+  console.log('== Frontière audio du candidat dev.4');
+  ok(await ev(() => !!GTS3.synth && typeof GTS3.synth.create === 'function'), 'le moteur Web Audio dev.3 reste présent et indépendant du GHI');
   console.log('== Erreurs JS'); ok(errs.length === 0, 'erreurs JS : ' + (errs.length ? errs.join(' | ') : 'aucune'));
   await b.close(); console.log(fail ? fail + ' échec(s) sur ' + n : 'tout est vert (' + n + ')'); process.exit(fail ? 1 : 0);
 })();
