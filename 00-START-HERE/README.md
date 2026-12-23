@@ -9,6 +9,7 @@ Welcome. This repository contains the GTS / HI-GTS sequencer project and its dev
 - [SYNTH](../03-SYNTH/README.md) — audio engines, DSP and sound design.
 - [PLUGIN](../04-PLUGIN/README.md) — plugin and standalone architecture.
 - [ARCHIVES](../90-ARCHIVES/README.md) — historical versions, experiments and audit material.
+- [Convergence plan](CONVERGENCE-PLAN.md) — current source map, evidence, and safe integration sequence.
 - [Collaboration guide](../CONTRIBUTING.md) — how to contribute safely.
 - [Project status](../PROJECT-STATUS.md) — current confidence and open questions.
 

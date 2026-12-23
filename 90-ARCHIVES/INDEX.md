@@ -12,6 +12,12 @@ The following package roots are preserved in the original upload area. Treat eac
 | `GTS psykatrie groove lab/GTS-GHI-geometrie-harmonique.html` | GHI geometry sandbox | Standalone experimental reference |
 | `presets GTS3 dev3/` | Preset data | Preserve as project data |
 
+## Newly organized reference material
+- [Convergence plan](../00-START-HERE/CONVERGENCE-PLAN.md) — source map and proposed integration sequence; not an approved baseline decision.
+- [Passport audit](audits/30-AVIS-ET-AUDIT-PASSEPORT-HIGTS.md) — audit of the modular passport package.
+- [Received dev.1 HTML snapshot](received-snapshots/HIGTS-V3.1.0-dev.1-ghi-upload-20261223.html) — byte-identical to the dev.1 HTML already preserved in the historical package.
+- [DSP prototype](../03-SYNTH/prototypes/synth-engine-v2.js) and its [tests](../03-SYNTH/prototypes/tests/test-synth-engine-v2.js).
+
 ## Root-level reports and specifications
 
 Other useful material in the upload area includes:
