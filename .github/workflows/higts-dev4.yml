@@ -4,8 +4,12 @@ on:
   pull_request:
     branches:
       - main
+      - integration/higts-dev3-ghi
+      - architecture/core-ghi-foundation-2026-12-23
     paths:
       - 'workbench/higts-dev4/**'
+      - 'build.js'
+      - 'tests/**'
       - '.github/workflows/higts-dev4.yml'
   workflow_dispatch:
 
