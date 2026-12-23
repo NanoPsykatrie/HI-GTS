@@ -20,6 +20,7 @@ echo "== V3 : garde-fou V2, moteur portable, compatibilité, musique (sans navig
 run v2-intact       node tests/v3/test-v2-intact.js
 run v3-portabilite  node tests/v3/test-portabilite.js
 run v3-unit         node tests/v3/test-v3-unit.js
+run event-pipeline  node tests/v3/test-event-pipeline.js
 run v3-compat       node tests/v3/test-v3-compat.js
 run v3-musical      node tests/v3/test-v3-musical.js
 run v3-transport    node tests/v3/test-v3-transport.js
