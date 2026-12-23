@@ -73,6 +73,8 @@ const fs = require('fs'), fresh3 = (st, sd) => { const S = mk(st, sd); S.genVers
   const S3 = fresh3('acid', 8); S3.v3ghi = G.get(); const b3 = GTS3.sanitizeProject(JSON.parse(J(GTS3.toProject(S3)))); ok(b3.ok && b3.state.v3ghi && b3.state.v3ghi.amount === 42, 'aller-retour en mode V3');
   ok(!('v3ghi' in GTS3.exportV2(S3)), 'export compatible V2 : v3ghi supprimé'); const old = GTS3.sanitizeProject(JSON.parse(J(GTS3.exportV2(S3)))); ok(old.ok && !old.state.v3ghi, 'projet sans v3ghi : chargé normalement');
   const hostile = JSON.parse(J(GTS3.toProject(S3))); hostile.v3ghi = { on: true, beh: 'EXPLORE', structure: '__proto__', amount: 1e9, bpc: 'x', anchor: { bar: -1 } }; const h = GTS3.sanitizeProject(hostile); ok(h.ok && h.state.v3ghi.structure === null && h.state.v3ghi.amount === 100 && h.state.v3ghi.anchor === null, 'v3ghi hostile assaini au chargement'); G.set(G.DEF); }
-{ /* F6 : avis MIT complet dans les artefacts */
-  for (const f of ['src/v3/synth5-core.js', 'index.html', 'dist/gts3-engine.js']) { const t = fs.readFileSync(f, 'utf8'); if (f === 'dist/gts3-engine.js') continue; ok(/Permission is hereby granted/.test(t) && /Robin Schmidt/.test(t), f + ' : avis MIT complet d\'Open303 présent'); } }
+{ /* F6 : frontière runtime / DSP pure */
+  const build = fs.readFileSync('build.js', 'utf8');
+  ok(!fs.existsSync('src/v3/synth5-core.js') && !/synth5-core\\.js/.test(build), 'DSP pure synth5 absente du runtime dev.4 (branche expérimentale séparée)');
+}
 G.set({ on: false }); fin();
