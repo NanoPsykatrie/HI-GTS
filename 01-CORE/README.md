@@ -1,5 +1,8 @@
 # CORE — GTS sequencing engine
 
+## Source inventory
+See [INVENTORY.md](INVENTORY.md) for the mapped candidate source files and promotion rules.
+
 ## Mission
 The CORE is the deterministic sequencing and musical-generation foundation: tracks, patterns, styles, timing, project compatibility, transport and MIDI behavior.
 
