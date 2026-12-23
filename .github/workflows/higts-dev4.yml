@@ -48,3 +48,14 @@ jobs:
 
       - name: Rebuild and run integrated regression suite
         run: bash tests/run-all.sh
+
+      - name: Upload validated standalone build
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hi-gts-dev4-standalone-preview
+          path: |
+            workbench/higts-dev4/index.html
+            workbench/higts-dev4/dist/artifact-fragment.html
+            workbench/higts-dev4/dist/gts3-engine.js
+          retention-days: 14
