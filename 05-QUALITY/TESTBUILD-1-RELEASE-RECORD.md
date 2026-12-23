@@ -31,14 +31,17 @@ No real listening, physical audio-device test, real Web MIDI port, Ableton Live 
 
 Human protocol remains required: startup, CORE/audio, GHI listening comparison (all four behaviors), save/load, MIDI export/import, real Web MIDI, DAW and hardware, then experimental synth listening.
 
-## Packaging issue found during review
+## Independent audit — corrected launcher finding
 
-The Windows launcher chooses a free port starting at 8080. When Node.js is present, it invokes `node serve.js` but does not pass the selected `PORT` environment variable. `serve.js` defaults to port 8080. Therefore, if 8080 is occupied and the launcher selects (for example) 8081, the browser is directed to 8081 while the Node server still binds to 8080. The PowerShell fallback receives the selected port explicitly and does not have this mismatch.
+A first independent audit pass could not access the named ZIP and withheld a distribution verdict. In a subsequent verification pass, the auditor obtained the artifact and verified the declared ZIP and HTML fingerprints. The initial access failure is retained as audit history, not as the final status.
 
-**Impact:** conditional launcher failure when port 8080 is occupied and Node.js is installed.  
-**Disposition:** fix in a new numbered test build; do not silently modify TEST BUILD 1. Retest the full launcher path with 8080 deliberately occupied.
+The earlier claim that the Windows launcher necessarily loses the selected port was **overstated**. The launcher sets `PORT` before starting Node, and the child process inherits that environment variable; `serve.js` reads `process.env.PORT`. The current evidence does not establish a reproducible port mismatch in TEST BUILD 1. `serveur-local.ps1` also receives its selected port explicitly.
 
-The Node server's startup message also mentions `/dev.html`, although this package launches `/index.html`. This is a misleading message, not the port-binding defect.
+A real, confirmed but non-fatal defect remains: the Node server startup message points to `/dev.html`, although the package opens `/index.html`.
+
+**Disposition:** do not label the port-selection behavior as a proven TEST BUILD 1 failure. Make the port contract explicit and test it end-to-end in TEST BUILD 2, without modifying TEST BUILD 1.
+
+See [Independent TEST BUILD 1 audit](TESTBUILD-1-INDEPENDENT-AUDIT.md) for access chronology, verified fingerprints, evidence boundaries, verdict and TEST BUILD 2 requirements.
 
 ## Documentation caveat
 
