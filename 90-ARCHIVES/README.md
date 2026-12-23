@@ -4,6 +4,9 @@ This area is the navigation point for preserved historical versions, experiments
 
 The original packages currently remain in `GTS psykatrie groove lab/` to avoid breaking relative paths, build scripts and self-contained deliveries. They are not deleted or flattened during this organization pass.
 
+## Source inventory
+See [INVENTORY.md](INVENTORY.md) for the package map and preservation rules.
+
 ## Preserved families
 - GTS V2.x and its compatibility / test / validation reports.
 - GTS V3 dev.2-synth-exp and dev.3 snapshots.
