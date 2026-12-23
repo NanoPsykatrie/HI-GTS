@@ -11,6 +11,7 @@ Welcome. This repository contains the GTS / HI-GTS sequencer project and its dev
 - [QUALITY](../05-QUALITY/README.md) — test evidence, release records and validation gates.
 - [ARCHIVES](../90-ARCHIVES/README.md) — historical versions, experiments and audit material.
 - [Convergence plan](CONVERGENCE-PLAN.md) — current source map, evidence, and safe integration sequence.
+- [Collaborator work queue](WORK-QUEUE.md) — active assignments, PR map, hand-off requirements and safe sequencing.
 - [Collaboration guide](../CONTRIBUTING.md) — how to contribute safely.
 - [Project status](../PROJECT-STATUS.md) — current confidence and open questions.
 
