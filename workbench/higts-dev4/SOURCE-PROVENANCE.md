@@ -54,3 +54,20 @@ The copied HIGTS browser test was adapted because the dev.4 workbench keeps the 
 ## Change control
 
 Any change to a source file above should update this table with the new blob SHA and include a brief reason. Keep the parent package snapshots immutable.
+
+
+## Independent audit follow-up — 2026-12-23
+
+The original SHA values above are **Git blob IDs (SHA-1)**, not local SHA-256 file digests. They were independently checked against the parent snapshots through GitHub's file API at integration base commit `3b25cccc7d27571dd6c78f83f2cd6e5116b20e6f`. The listed unchanged copies matched their source blob IDs exactly. Therefore a comparison between `sha256sum` output and these Git blob IDs is not a valid integrity test.
+
+The following workbench-only files have since been amended in response to the audit. Their source column records the original source blob when applicable; the workbench column records the current Git blob after the patch:
+
+| Workbench path | Original source blob | Current workbench blob | Reason |
+|---|---|---|---|
+| `src/v3/ghi-adapter.js` | `c8a4ec6b17b574b3c1ae5b6a68fd66907838af0c` | `05f2e09fe285ef4c34dccad42befd3842487cbf3` | Corrected project-persistence header |
+| `src/ui6.js` | `af6e7cc39007fa5188b103ddc7f0e62b2be32ff4` | `0e354d30cf90d86b34a52980718ec1deee1a84ef` | Trigger autosave when GHI settings change |
+| `tests/ghi/test-ghi.js` | `db59576336ad62fc30125f32d25dbf6b417dd8c6` | `cdccabd87e3e317f45c2491ef7cc1a622671e50b` | Test the actual dev.4 runtime boundary; synth5 DSP is not part of this runtime |
+| `tests/ghi/test-browser-higts.js` | adapted from dev.1 | `bef5d8629434c5d91745c765b35bf5719c854c1d` | Add a browser assertion for GHI autosave |
+| `tests/run-all.sh` | adapted from dev.3 | `216142d03539763e7fb6fce5f440327c8b55a551` | Print useful failure detail in CI |
+
+These changes are confined to the integration workbench. Historical parent snapshots remain unchanged.
