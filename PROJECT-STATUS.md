@@ -1,6 +1,6 @@
 # HI-GTS — Project status
 
-Last reviewed: 2026-12-23. This is a conservative evidence ledger, not a declaration of production readiness.
+Last reviewed: 2026-12-23 (after the PR #6 documentation merge). This is a conservative evidence ledger, not a declaration of production readiness.
 
 ## Component status
 
@@ -11,6 +11,7 @@ Last reviewed: 2026-12-23. This is a conservative evidence ledger, not a declara
 | Event Pipeline | PR #4 is a lab prototype only | Grok found mutation/rollback, mid-chain failure, context, oracle and double-application gaps. Not accepted for CORE/live/export integration. |
 | SYNTH | Experimental DSP and browser synth work | PR #7 fixes an audio-test measurement-point error; it does not validate sound quality, latency, CPU, long-run stability or hardware. |
 | PLUGIN | Architecture/specification stage | No native VST3/AU build or standalone product is established by this status. |
+| QUALITY / documentation | Repository navigation, work queue and QA records are now grouped in `00-START-HERE/`, `05-QUALITY/` and `90-ARCHIVES/audits/` | PR #6 is merged. PR #8 contributes proposed architecture contracts and consolidated audit notes; those remain proposals, not implemented APIs. |
 | ARCHIVES | Historical snapshots preserved | No destructive cleanup or source-tree flattening authorized. |
 
 ## Recent validated findings

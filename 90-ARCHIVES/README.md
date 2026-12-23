@@ -11,6 +11,7 @@ The original packages currently remain in `GTS psykatrie groove lab/` to avoid b
 - GHI standalone geometry experiments.
 - OpenCode passport / modular migration prototype.
 - MIDI presets, JSON projects, WAV demos, ZIP deliveries and audit documents.
+- [Audit reports](audits/) and [received snapshots](received-snapshots/).
 
 ## Archive policy
 - Never delete a version only because files have identical hashes.

@@ -7,6 +7,7 @@ HI-GTS adds the GHI harmonic-intelligence layer to the GTS engine. GHI should re
 - GHI geometry sandbox: `GTS psykatrie groove lab/GTS-GHI-geometrie-harmonique.html`.
 - HI-GTS dev.0 and dev.1 packages: `GTS psykatrie groove lab/`.
 - The modular OpenCode passport prototype is in `GTS psykatrie groove lab/hi-gts-passport/` and its ZIP archive.
+- A separately filed dev.1 HTML snapshot is preserved at `90-ARCHIVES/received-snapshots/`; its Git blob is identical to the dev.1 HTML already inside the historical package. It is not evidence of a distinct OneDrive modification.
 
 ## Status
 **GHI prototype and integration snapshots exist; canonical integration is not yet frozen here.**
