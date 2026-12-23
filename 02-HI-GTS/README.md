@@ -1,5 +1,8 @@
 # HI-GTS — Harmonic Intelligence
 
+## Source inventory
+See [INVENTORY.md](INVENTORY.md) for the GHI core, adapter, evidence and integration contract.
+
 ## Mission
 HI-GTS adds the GHI harmonic-intelligence layer to the GTS engine. GHI should remain a separable, optional layer and must not silently change the legacy engine when disabled.
 
