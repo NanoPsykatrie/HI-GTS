@@ -18,6 +18,10 @@ The following package roots are preserved in the original upload area. Treat eac
 - [Received dev.1 HTML snapshot](received-snapshots/HIGTS-V3.1.0-dev.1-ghi-upload-20261223.html) — byte-identical to the dev.1 HTML already preserved in the historical package.
 - [DSP prototype](../03-SYNTH/prototypes/synth-engine-v2.js) and its [tests](../03-SYNTH/prototypes/tests/test-synth-engine-v2.js).
 
+## Test and release evidence
+- [QUALITY](../05-QUALITY/README.md) — cross-component QA policy.
+- [TEST BUILD 1 release record](../05-QUALITY/TESTBUILD-1-RELEASE-RECORD.md) — external ZIP identity, verified checksums, reported tests, human validation gaps and packaging defect. The ZIP itself is not stored in this repository.
+
 ## Root-level reports and specifications
 
 Other useful material in the upload area includes:
