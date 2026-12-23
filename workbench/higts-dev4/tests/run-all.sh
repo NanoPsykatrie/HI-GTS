@@ -9,7 +9,7 @@ run(){ # nom, commande...
   local name="$1"; shift
   local out; out=$("$@" 2>&1); local rc=$?
   local last; last=$(printf '%s\n' "$out" | grep -v 'agent-proxy\|fonts.googleapis\|If you need\|Allowed domains\|Use the Read\|^$' | tail -1)
-  if [ $rc -eq 0 ]; then printf 'OK     %-26s %s\n' "$name" "$last"; else printf 'ECHEC  %-26s %s\n' "$name" "$last"; FAIL=$((FAIL+1)); fi
+  if [ $rc -eq 0 ]; then printf 'OK     %-26s %s\n' "$name" "$last"; else printf 'ECHEC  %-26s %s\n' "$name" "$last"; printf '%s\\n' "$out" | tail -40; FAIL=$((FAIL+1)); fi
 }
 echo "== Reconstruction déterministe des artefacts générés"
 node build.js >/dev/null || { echo "ECHEC  première reconstruction par build.js"; FAIL=$((FAIL+1)); }
