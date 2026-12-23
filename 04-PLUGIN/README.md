@@ -1,5 +1,8 @@
 # PLUGIN — VST3 / standalone
 
+## Source inventory
+See [INVENTORY.md](INVENTORY.md) for the native plugin proposal and implementation gates.
+
 ## Mission
 Deliver the native plugin and standalone product architecture, parameter automation, preset handling, MIDI input/output and host integration.
 
