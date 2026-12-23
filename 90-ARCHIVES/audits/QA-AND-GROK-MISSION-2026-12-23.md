@@ -6,7 +6,7 @@
 
 ## 1. Confirmed repository/PR status at time of writing
 
-At the time of this audit snapshot, all PRs listed below were open drafts; this report did not authorize a merge. Subsequent repository update: PR #6 was merged into `main` on 2026-12-23 as a documentation/archive-only change. PR #8 was then reconciled against that new `main` on its existing branch before final review; its architecture and QA additions remain proposals, not implemented product behavior.
+At the time of this audit snapshot, all PRs listed below were open drafts; this report did not authorize a merge. Subsequent repository update: PR #6 was merged into `main` on 2026-12-23 as a documentation/archive-only change. PR #8 was then reconciled against that new `main` on its existing branch and merged separately; its architecture and QA additions remain proposals, not implemented product behavior.
 
 | PR | Subject | Current interpretation |
 |---|---|---|
@@ -17,7 +17,7 @@ At the time of this audit snapshot, all PRs listed below were open drafts; this 
 | #5 | Audio CI diagnostic probe | Diagnostic instrumentation; no application audio changes |
 | #6 | Organize latest uploaded documents | Merged into `main` on 2026-12-23; documentation/archive organization. The separately filed dev.1 HTML was a duplicate snapshot, not evidence of a distinct OneDrive modification. |
 | #7 | Correct browser audio measurement | Test-only fix; CI run 51338176093 green, 25 browser tests |
-| #8 | Architecture contracts and QA findings | Documentation/proposal contribution; reconciled against the PR #6 merge before final review |
+| #8 | Architecture contracts and QA findings | Merged into `main` after reconciliation with PR #6; architecture contracts remain proposals, not implemented APIs |
 
 The CI baseline for historical dev.3 and HIGTS dev.1 is separate evidence; it does not prove combined dev.4 integration.
 
