@@ -15,7 +15,28 @@ let fail = 0, n = 0; const ok = (c, m) => { n++; if (!c) { fail++; console.log('
   ok(await ev(() => document.title.startsWith('HIGTS') && /HIGTS/.test(document.querySelector('h1').textContent) && !GTS3.ghi.get().on), 'titre HIGTS ; GHI OFF au démarrage');
   ok(/GHI OFF/.test(await p.textContent('#ghiState')), 'état affiché : « GHI OFF : génération actuelle de GTS »');
   await ev(() => { initAudio(); window.__an = ac.createAnalyser(); window.__an.fftSize = 2048; bus.connect(window.__an); return ac.resume(); });
-  await ev(() => { S.bpm = 150; startPlay(); }); const off = await meas(1500); ok(off > 0.02, `lecture GHI OFF : signal (${off.toFixed(3)})`);
+  // Diagnostic CI : séparer progression du contexte, graphe bus/analyser et scheduling réel des voix.
+  const before = await ev(() => ({ state: ac.state, time: ac.currentTime, gain: bus.gain.value, channels: ac.destination.channelCount }));
+  await p.waitForTimeout(500);
+  const after = await ev(() => ({ state: ac.state, time: ac.currentTime, gain: bus.gain.value, channels: ac.destination.channelCount }));
+  console.log('AUDIO_DIAG_CONTEXT ' + JSON.stringify({ before, after, delta: after.time - before.time }));
+  const probe = await ev(() => {
+    const o = ac.createOscillator(), g = ac.createGain(); g.gain.value = 0.2;
+    o.frequency.value = 440; o.connect(g); g.connect(bus); o.start(); o.stop(ac.currentTime + 0.25);
+    return { startedAt: ac.currentTime, state: ac.state };
+  });
+  const probeRms = await meas(350);
+  console.log('AUDIO_DIAG_BUS_PROBE ' + JSON.stringify({ probe, rms: probeRms }));
+  await ev(() => {
+    window.__voiceCount = 0;
+    window.__originalVoice = voice;
+    window.voice = function(...args) { window.__voiceCount++; return window.__originalVoice.apply(this, args); };
+    S.bpm = 150; startPlay();
+  });
+  await p.waitForTimeout(500);
+  const liveDiag = await ev(() => ({ state: ac.state, time: ac.currentTime, playing, tick, voiceCalls: window.__voiceCount, gain: bus.gain.value }));
+  console.log('AUDIO_DIAG_LIVE ' + JSON.stringify(liveDiag));
+  const off = await meas(1500); ok(off > 0.02, `lecture GHI OFF : signal (${off.toFixed(3)})`);
   await p.check('#ghiOn'); await p.waitForTimeout(300); ok(await ev(() => GTS3.ghi.get().on === true), 'GHI ON activé PENDANT la lecture (sans redémarrage)');
   ok(await ev(() => playing === true), 'le séquenceur continue de jouer'); const on = await meas(1500); ok(on > 0.02, `lecture GHI ON : signal (${on.toFixed(3)})`);
   for (const beh of ['TENSION', 'TRANSFORM', 'EXPLORE', 'STABLE']) { await p.selectOption('#ghiBeh', beh); await p.fill('#ghiAmt', '85'); await p.dispatchEvent('#ghiAmt', 'input'); const m = await meas(700); ok(m > 0.02 && await ev(() => playing), `bascule vers ${beh} en lecture : le séquenceur continue (signal ${m.toFixed(3)})`); }
