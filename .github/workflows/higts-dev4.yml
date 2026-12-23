@@ -1,0 +1,62 @@
+name: HI-GTS integration candidate
+
+on:
+  pull_request:
+    branches:
+      - main
+      - integration/higts-dev3-ghi
+      - architecture/core-ghi-foundation-2026-12-23
+    paths:
+      - 'workbench/higts-dev4/**'
+      - 'build.js'
+      - 'tests/**'
+      - '.github/workflows/higts-dev4.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  integration-regression:
+    name: GTS dev.3 + HIGTS dev.1 GHI integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: workbench/higts-dev4
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+
+      - name: Rebuild and run integrated regression suite
+        run: bash tests/run-all.sh
+
+      - name: Upload validated standalone build
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hi-gts-dev4-standalone-preview
+          path: |
+            workbench/higts-dev4/index.html
+            workbench/higts-dev4/dist/artifact-fragment.html
+            workbench/higts-dev4/dist/gts3-engine.js
+          retention-days: 14
