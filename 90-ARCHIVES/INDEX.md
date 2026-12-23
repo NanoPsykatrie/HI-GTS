@@ -25,7 +25,7 @@ Other useful material in the upload area includes:
 - JSON project, MIDI patterns, WAV demonstrations and original ZIP deliveries.
 
 ## Next archive-audit actions
-- [ ] Compare dev.0 and dev.1 source trees and identify actual changes.
+- [x] Compare dev.0 and dev.1 source trees and identify actual changes.
 - [x] Compare dev.2-synth-exp and dev.3 at source-file / blob level.
 - [ ] Inspect each ZIP manifest and verify it against the extracted folder.
 - [ ] Identify which reports correspond to which exact source hashes.
