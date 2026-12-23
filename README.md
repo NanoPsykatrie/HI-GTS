@@ -6,8 +6,9 @@ This repository gathers the GTS / HI-GTS project: sequencer engine, harmonic int
 
 **New collaborators: read [00-START-HERE](00-START-HERE/README.md) first.**
 
+- [Source-of-truth map](00-START-HERE/SOURCE-OF-TRUTH-MAP.md) — preserved CORE/GHI origins, current workbench and promotion gates.
 - [Convergence plan](00-START-HERE/CONVERGENCE-PLAN.md) — candidate development base, source inventories and integration sequence.
-- [Collaborator work queue](00-START-HERE/WORK-QUEUE.md) — active assignments for Claude, OpenCode and Grok, acceptance gates, PR map and hand-off requirements.
+- [Collaborator work queue](00-START-HERE/WORK-QUEUE.md) — active assignments, evidence and QA gates.
 
 | Area | Purpose | Entry point |
 |---|---|---|
@@ -29,8 +30,9 @@ This repository gathers the GTS / HI-GTS project: sequencer engine, harmonic int
 
 ## Current evidence snapshot (2026-12-23)
 
-- **CORE:** V2.2 remains a candidate compatibility baseline. V3 evolution is stateful; `tickEvents()` must not be treated as pure.
-- **HI-GTS:** GHI algorithmic tests are strong (67/67 reproduced in Grok's audit), but adapter singleton/context concerns remain under active review.
+- **CORE:** V2.2 is a compatibility candidate; the exact candidate source package still needs reproduction. V3/dev.4 is experimental.
+- **HI-GTS:** dev.1 preserves the GHI mathematical reference. DEV.4 integrates it with a singleton/global adapter that needs per-instance redesign.
+- **DEV.4:** the combined dev.3 CORE + dev.1 GHI workbench is not promoted; its latest known integration CI run failed.
 - **Event Pipeline:** PR #4 is an isolated prototype, not accepted for live/export integration.
 - **SYNTH:** experimental; PR #7 corrects the browser test's signal measurement point, not audio-engine quality.
 - **PLUGIN:** architecture stage; native VST3/AU build is not established.
