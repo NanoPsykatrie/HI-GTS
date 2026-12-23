@@ -11,6 +11,14 @@ on:
       - 'build.js'
       - 'tests/**'
       - '.github/workflows/higts-dev4.yml'
+  push:
+    branches:
+      - integration/higts-dev3-ghi
+    paths:
+      - 'workbench/higts-dev4/**'
+      - 'build.js'
+      - 'tests/**'
+      - '.github/workflows/higts-dev4.yml'
   workflow_dispatch:
 
 concurrency:
