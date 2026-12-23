@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Relance TOUS les tests (v2.2 + V3) : `bash tests/run-all.sh` depuis la racine du projet (extraction propre du ZIP).
+# Prérequis : node ≥ 18, python3 ; pour les tests navigateur : Playwright + Chromium (NODE_PATH vers les modules globaux, voir docs/18).
+# Sortie : une ligne de résumé par test + code de sortie ≠ 0 si un test échoue. Les avertissements « fonts.googleapis.com » (réseau
+# restreint de l'environnement de test) sont sans effet : la page se rabat sur les polices système.
+cd "$(dirname "$0")/.." || exit 2
+FAIL=0; SKIP=0
+run(){ # nom, commande...
+  local name="$1"; shift
+  local out; out=$("$@" 2>&1); local rc=$?
+  local last; last=$(printf '%s\n' "$out" | grep -v 'agent-proxy\|fonts.googleapis\|If you need\|Allowed domains\|Use the Read\|^$' | tail -1)
+  if [ $rc -eq 0 ]; then printf 'OK     %-26s %s\n' "$name" "$last"; else printf 'ECHEC  %-26s %s\n' "$name" "$last"; FAIL=$((FAIL+1)); fi
+}
+echo "== Reconstruction : index.html et dist/ doivent être identiques au dépôt"
+cp index.html /tmp/_idx.before; cp dist/artifact-fragment.html /tmp/_frag.before; cp dist/gts3-engine.js /tmp/_eng.before
+node build.js >/dev/null && cmp -s index.html /tmp/_idx.before && cmp -s dist/artifact-fragment.html /tmp/_frag.before && cmp -s dist/gts3-engine.js /tmp/_eng.before \
+  && echo "OK     build.js reproduit index.html, dist/artifact-fragment.html et dist/gts3-engine.js à l'identique" || { echo "ECHEC  build.js ne reproduit pas les fichiers livrés"; FAIL=$((FAIL+1)); }
+echo "== V3 : garde-fou V2, moteur portable, compatibilité, musique (sans navigateur)"
+run v2-intact       node tests/v3/test-v2-intact.js
+run v3-portabilite  node tests/v3/test-portabilite.js
+run v3-unit         node tests/v3/test-v3-unit.js
+run v3-compat       node tests/v3/test-v3-compat.js
+run v3-musical      node tests/v3/test-v3-musical.js
+run v3-transport    node tests/v3/test-v3-transport.js
+run v3-cc           node tests/v3/test-v3-cc.js
+run v3-audit        node tests/v3/test-v3-audit.js
+run v3-midi-limites node tests/v3/test-v3-midi-limites.js
+echo "== HI-GTS : GHI optionnel, intégration et continuité"
+run ghi-integration node tests/ghi/test-ghi.js
+echo "== Tests historiques (88 assertions = 41 + 30 + 17)"
+run test-engine node tests/test-engine.js
+run test-v2     node tests/test-v2.js
+run test-v21    node tests/test-v21.js
+echo "== Non-régression et correctifs v2.2"
+run test-golden   node tests/test-golden.js
+run test-b1       node tests/test-b1.js
+run test-b4       node tests/test-b4.js
+run test-b2-unit  node tests/test-b2-unit.js
+echo "== Validation indépendante des exports SMF (Python stdlib)"
+node -e "
+const E=require('./src/engine.js'),fs=require('fs');
+for(const [st,sw] of [['acid',50],['hardtek',54],['core',60],['tribe',75]]){const S=E.newState();S.seed=303;E.applyStyle(S,st);E.generateAll(S);S.swing=sw;
+ fs.writeFileSync('/tmp/_exp_'+st+'.zip',Buffer.concat(E.makeZip(E.exportFiles(S,8,false)).map(x=>Buffer.from(x))));}"
+for st in acid hardtek core tribe; do run "validate-midi $st" python3 tests/validate-midi.py /tmp/_exp_$st.zip; done
+echo "== Tests navigateur (Playwright + Chromium)"
+if node -e "require('playwright')" 2>/dev/null; then
+  # tests de fumée : réussite = code 0 ET la ligne « erreurs JS : aucune »
+  smoke(){ local name="$1"; shift; local out; out=$("$@" 2>&1); local rc=$?; local l; l=$(printf '%s\n' "$out" | grep 'erreurs JS' | head -1)
+    if [ $rc -eq 0 ] && printf '%s' "$l" | grep -q 'aucune'; then printf 'OK     %-26s %s\n' "$name" "$l"; else printf 'ECHEC  %-26s %s\n' "$name" "${l:-pas de ligne « erreurs JS »}"; FAIL=$((FAIL+1)); fi; }
+  smoke test-browser    node tests/test-browser.js
+  smoke test-browser-v2 node tests/test-browser-v2.js
+  run test-browser-b4  node tests/test-browser-b4.js
+  run test-browser-b3  node tests/test-browser-b3.js
+  # B2 navigateur : d'abord la référence v2.1 (fournit la mesure de comparaison), puis v2.2
+  REFOUT=$(node tests/test-browser-b2.js tests/ref-v21/index.html 2>&1); NREF=$(printf '%s\n' "$REFOUT" | grep -c '^ÉCHEC')
+  if [ "$NREF" -gt 0 ]; then printf 'OK     %-26s %s\n' "b2 sur v2.1 (référence)" "$NREF échec(s) ATTENDU(S) : la v2.1 ne respecte pas les critères B2 (test rouge) ; sert aussi de mesure de comparaison"; else printf 'ECHEC  %-26s %s\n' "b2 sur v2.1 (référence)" "aucun échec : le test ne distingue plus la v2.1"; FAIL=$((FAIL+1)); fi
+  run test-browser-b2  node tests/test-browser-b2.js
+  run v3-browser       node tests/v3/test-browser-v3.js
+  run v3-browser-midi  node tests/v3/test-browser-midi.js
+  run v3-browser-synth node tests/v3/test-browser-synth.js
+  run v3-browser-dev3  node tests/v3/test-browser-dev3.js
+  run v3-c-harness     node tests/v3/test-c-harness.js
+  run higts-browser node tests/ghi/test-browser-higts.js
+else
+  echo "NON RELANCÉ  tests navigateur : Playwright introuvable (voir docs/18, NODE_PATH)"; SKIP=1
+fi
+echo "== Résumé : $FAIL échec(s)$([ $SKIP -eq 1 ] && echo ', tests navigateur non relancés')"
+exit $FAIL

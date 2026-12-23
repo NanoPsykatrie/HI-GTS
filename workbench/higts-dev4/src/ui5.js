@@ -1,0 +1,180 @@
+/* ---------- GTS 3.0.0-dev.3 : synthé interne, mode INSTRUMENT (phrases MIDI d'un DAW), skins (interface) ----------
+   Fichier NOUVEAU. Le moteur V2 (audio.js) n'est pas modifié : `voice` est ENVELOPPÉE (comme ui4.js enveloppe scheduleTick). Les réglages de son, d'instrument et de skin
+   sont des préférences d'ordinateur (localStorage, jamais le projet) : le format de projet V3 est inchangé.
+   STATUT : synthé mesuré en rendu hors-ligne ; mode instrument testé avec un FAUX Web MIDI. Rien n'a été écouté ni essayé avec un vrai DAW (niveaux S/mesure, pas C/M). */
+const I5 = { snd: 'gts', eng: null, params: {}, inst: null, learn: null, log: [], tab: 'kick', meterOk: false };
+const I5_SKIN_KEY = 'gts3-skin', I5_SND_KEY = 'gts3-sound', I5_INST_KEY = 'gts3-inst';
+const i5Load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+const i5Store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
+
+/* ---------------- skins : variables CSS + quelques retouches de forme ---------------- */
+const I5_SKINS = {
+  atelier: { name: 'Atelier (par défaut)', vars: null, css: '' },
+  freeparty: { name: 'Free Party', vars: '--bg:#08090a;--panel:#111315;--panel2:#191c1f;--cell:#202428;--cell2:#2a2f34;--line:#2e3a22;--fg:#eaffd0;--mute:#8aa070;--accent:#b6ff00;--accent-ink:#0a1200;--on-ink:#0a1200;--t-kick:#ff3b8b;--t-clap:#ffe600;--t-hat:#00f0ff;--t-perc:#c77dff;--t-acid:#b6ff00;--t-lead:#ff7a00;--display:"Arial Narrow",Impact,sans-serif;color-scheme:dark', css: 'h1,.tn{text-transform:uppercase;letter-spacing:.14em}.panel{border-radius:0;border-color:var(--line);box-shadow:inset 0 0 0 1px #000}.btn{border-radius:0}' },
+  darkpsy: { name: 'Darkpsy', vars: '--bg:#0b0820;--panel:#140f33;--panel2:#1c1646;--cell:#251d58;--cell2:#31276f;--line:#3a2f86;--fg:#e8e4ff;--mute:#9a92d6;--accent:#4af2c2;--accent-ink:#021a14;--on-ink:#021a14;--t-kick:#ff5ea8;--t-clap:#ffd166;--t-hat:#4af2c2;--t-perc:#b79cff;--t-acid:#9dff5e;--t-lead:#ff8be8;color-scheme:dark', css: 'body{background:radial-gradient(1200px 600px at 20% -10%,#241a66 0,transparent 60%),var(--bg)}.panel{border-radius:10px}.btn{border-radius:8px}' },
+  industriel: { name: 'Industriel', vars: '--bg:#161412;--panel:#221f1c;--panel2:#2b2723;--cell:#332e29;--cell2:#3d3731;--line:#4a423a;--fg:#e6dfd5;--mute:#a1968a;--accent:#e0701a;--accent-ink:#1a0c02;--on-ink:#1a0c02;--t-kick:#e0701a;--t-clap:#d8b04a;--t-hat:#8fb5a8;--t-perc:#b08fb0;--t-acid:#a8c04a;--t-lead:#d86a6a;--display:"Courier New",monospace;color-scheme:dark', css: '.panel{border-radius:0;border-width:2px}.btn{border-radius:0;font-family:var(--display)}h1,h2,.lbl,.tn{font-family:var(--display)}' },
+  labo: { name: 'Labo (clair, façade de machine)', vars: '--bg:#cfcbbd;--panel:#ddd9ca;--panel2:#d2cebf;--cell:#c4c0b0;--cell2:#b9b5a5;--line:#9d998a;--fg:#1d1c19;--mute:#5e5b52;--accent:#d8281e;--accent-ink:#fff;--on-ink:#fff;--t-kick:#c4361a;--t-clap:#9a7000;--t-hat:#0b7a70;--t-perc:#5b3fb0;--t-acid:#4f7800;--t-lead:#b42868;color-scheme:light', css: '.panel{border-radius:4px;box-shadow:0 1px 0 #fff8 inset,0 2px 0 #0002}' },
+  lcd: { name: 'LCD vert', vars: '--bg:#0a140a;--panel:#0f1e0f;--panel2:#142614;--cell:#1a301a;--cell2:#214021;--line:#2f5a2f;--fg:#b8f58a;--mute:#6fa254;--accent:#d4ff5a;--accent-ink:#0a1a00;--on-ink:#0a1a00;--t-kick:#d4ff5a;--t-clap:#b8f58a;--t-hat:#8fe6a8;--t-perc:#a8d870;--t-acid:#e6ff7a;--t-lead:#9ad06a;--display:"Courier New",monospace;--body:"Courier New",monospace;color-scheme:dark', css: '.panel{border-radius:2px}.btn{border-radius:0}body{letter-spacing:.02em}' }
+};
+function i5Skin(id) {
+  if (!I5_SKINS[id]) id = 'atelier';
+  let st = document.getElementById('i5skin'); if (!st) { st = document.createElement('style'); st.id = 'i5skin'; document.head.append(st); }
+  const s = I5_SKINS[id];
+  st.textContent = s.vars ? ':root[data-skin="' + id + '"]{' + s.vars + '}' + s.css.replace(/(^|\})([^{}]+)\{/g, (m, a, sel) => a + sel.split(',').map(x => ':root[data-skin="' + id + '"] ' + x.trim()).join(',') + '{') : '';
+  if (id === 'atelier') document.documentElement.removeAttribute('data-skin'); else document.documentElement.setAttribute('data-skin', id);
+  i5Store(I5_SKIN_KEY, id);
+}
+
+/* ---------------- moteur son : création paresseuse, enveloppe de `voice` ---------------- */
+const I5D = { late: 0, maxLateMs: 0, events: 0, cpuAvg: null, cpuPeak: null, underrun: null };
+function i5Diag() {                                                                      // diagnostic réel de la machine : charge CPU audio (renderCapacity, Chrome 126+), retard d'ordonnancement, latences
+  const r = [];
+  if (ac) r.push('tampon ' + (ac.baseLatency * 1000).toFixed(0) + ' ms · sortie ' + (ac.outputLatency ? (ac.outputLatency * 1000).toFixed(0) + ' ms' : 'n/d') + ' · ' + ac.sampleRate + ' Hz');
+  r.push(I5D.cpuAvg === null ? 'charge audio : n/d (renderCapacity absent)' : 'charge audio moy ' + (I5D.cpuAvg * 100).toFixed(0) + ' % · pic ' + (I5D.cpuPeak * 100).toFixed(0) + ' % · coupures ' + (I5D.underrun * 100).toFixed(1) + ' %');
+  r.push('notes envoyées en retard : ' + I5D.late + ' / ' + I5D.events + (I5D.late ? ' (retard max ' + I5D.maxLateMs.toFixed(0) + ' ms)' : ''));
+  return r.join('  |  ');
+}
+function i5Engine() {
+  if (!ac) initAudio();
+  if (!I5.eng) { I5.eng = GTS3.synth.create(ac, { params: I5.params, ccMap: I5.inst.ccMap }); I5.eng.out.connect(ac.destination);
+    try { if (ac.renderCapacity) { ac.renderCapacity.addEventListener('update', e => { I5D.cpuAvg = e.averageLoad; I5D.cpuPeak = e.peakLoad; I5D.underrun = e.underrunRatio; }); ac.renderCapacity.start({ updateInterval: 1 }); } } catch (e) { } }
+  return I5.eng;
+}
+const i5Targets = () => { const t = new Set(); if (I5.inst && I5.inst.enabled && I5.inst.takeover) Object.keys(I5.inst.map).forEach(c => { const v = I5.inst.map[c]; if (v === 'drums') ['kick', 'clap', 'hat', 'perc'].forEach(x => t.add(x)); else if (v) t.add(v); }); return t; };
+const i5_voice = voice;
+voice = function (e, when, sd) {
+  if (!internal || !ac) return;
+  if (I5.snd !== 'gts') return i5_voice(e, when, sd);
+  if (i5Targets().has(e.id)) return;                                         // piste « reprise » par l'entrée MIDI instrument : le séquenceur se tait (MIDI et export continuent)
+  I5D.events++; { const late = (ac.currentTime - when) * 1000; if (late > 0) { I5D.late++; if (late > I5D.maxLateMs) I5D.maxLateMs = late; } }
+  i5Engine().trigger(e, when, sd);
+};
+
+/* ---------------- potards ---------------- */
+function i5Fmt(s, v) { const a = Math.abs(v), d = s.unit === 'Hz' || s.unit === 'ct' || s.unit === 'ms' || s.unit === 'pas' ? (s.unit === 'pas' ? 0 : a < 100 ? 1 : 0) : a >= 10 ? 1 : 2; return v.toFixed(d) + (s.unit ? ' ' + s.unit : ''); }
+function i5Knob(s) {
+  const val = () => (I5.eng ? I5.eng.P[s.id] : (I5.params[s.id] !== undefined ? I5.params[s.id] : s.def));
+  const el = h('div', { class: 'i5k', role: 'slider', tabindex: '0', 'aria-label': s.groupName + ' ' + s.label, 'aria-valuemin': s.min, 'aria-valuemax': s.max, 'data-id': s.id });
+  const dial = h('div', { class: 'i5d' }), out = h('output', { class: 'i5v' }), lab = h('span', { class: 'i5l', text: s.label });
+  el.append(dial, lab, out);
+  const paint = () => { const v = val(); el.style.setProperty('--p', GTS3.synth.toNorm(s, v)); el.setAttribute('aria-valuenow', v); out.textContent = i5Fmt(s, v); };
+  const set = v => { v = Math.max(s.min, Math.min(s.max, v)); I5.params[s.id] = v; if (I5.eng) I5.eng.setParam(s.id, v); i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params }); paint(); };
+  const nudge = d => set(GTS3.synth.fromNorm(s, GTS3.synth.toNorm(s, val()) + d));
+  let y0 = null, n0 = 0;
+  el.addEventListener('pointerdown', e => { y0 = e.clientY; n0 = GTS3.synth.toNorm(s, val()); el.setPointerCapture(e.pointerId); e.preventDefault(); });
+  el.addEventListener('pointermove', e => { if (y0 === null) return; set(GTS3.synth.fromNorm(s, n0 + (y0 - e.clientY) / (e.shiftKey ? 600 : 150))); });
+  el.addEventListener('pointerup', () => { y0 = null; });
+  el.addEventListener('dblclick', () => set(s.def));
+  el.addEventListener('wheel', e => { e.preventDefault(); nudge(e.deltaY < 0 ? .02 : -.02); }, { passive: false });
+  el.addEventListener('keydown', e => { const k = { ArrowUp: .02, ArrowRight: .02, ArrowDown: -.02, ArrowLeft: -.02, PageUp: .1, PageDown: -.1 }[e.key]; if (k) { e.preventDefault(); nudge(k * (e.shiftKey ? .25 : 1)); } else if (e.key === 'Home') set(s.min); else if (e.key === 'End') set(s.max); });
+  el._paint = paint; el._set = set; paint(); return el;
+}
+
+/* ---------------- panneau « Synthé GTS » ---------------- */
+const I5_CSS = '#i5panel .i5g{display:flex;flex-wrap:wrap;gap:12px 8px;padding:10px 0}#i5panel .i5k{display:grid;justify-items:center;gap:3px;width:78px;cursor:ns-resize;touch-action:none;user-select:none;border-radius:4px}' +
+  '#i5panel .i5d{--p:0;width:46px;height:46px;border-radius:50%;background:conic-gradient(from 225deg,var(--accent) calc(var(--p)*270deg),var(--cell2) 0 270deg,transparent 0);position:relative}' +
+  '#i5panel .i5k{--p:0}#i5panel .i5d::after{content:"";position:absolute;inset:6px;border-radius:50%;background:var(--panel2);box-shadow:0 0 0 1px var(--line)}' +
+  '#i5panel .i5d::before{content:"";position:absolute;left:50%;top:50%;width:2px;height:15px;margin-left:-1px;background:var(--fg);transform-origin:50% 0;transform:rotate(calc(var(--p)*270deg - 135deg + 180deg));z-index:1}' +
+  '#i5panel .i5l{font:600 11px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);text-align:center;line-height:1.1}#i5panel .i5v{font:11px var(--mono);color:var(--fg)}' +
+  '#i5panel .i5tabs{display:flex;flex-wrap:wrap;gap:4px}#i5panel .i5tabs .btn{min-height:28px;padding:2px 9px}#i5panel .i5m{height:8px;background:var(--cell);border:1px solid var(--line);border-radius:2px;overflow:hidden;min-width:120px;flex:1 1 120px}#i5panel .i5m>i{display:block;height:100%;width:0;background:var(--accent)}' +
+  '#i5panel pre{white-space:pre-wrap;font-size:11px;margin:6px 0 0;color:var(--mute);max-height:130px;overflow:auto}#i5panel .i5cc{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px 10px}#i5panel .i5cc input{width:100%}#i5panel .v3tag{font:600 11px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}';
+const I5_GROUPS = ['kick', 'clap', 'hat', 'perc', 'acid', 'lead', 'fx', 'master'];
+function i5Panel() {
+  const sec = $('i5panel'); if (!sec) return; sec.textContent = '';
+  const fld = (label, el) => h('div', { class: 'f' }, h('span', { class: 'lbl', text: label }), el);
+  const groups = {}; GTS3.synth.SCHEMA.forEach(s => (groups[s.group] = groups[s.group] || []).push(s));
+  const tabs = h('div', { class: 'i5tabs', role: 'tablist' }, I5_GROUPS.map(g => h('button', { class: 'btn sm', type: 'button', role: 'tab', 'aria-pressed': String(I5.tab === g), 'data-tab': g, text: groups[g][0].groupName, onclick: () => { I5.tab = g; i5Panel(); } })));
+  const knobs = h('div', { class: 'i5g' }, groups[I5.tab].map(i5Knob));
+  const skinSel = h('select', { id: 'i5skin-sel', 'aria-label': 'Skin de l\'interface', onchange: e => i5Skin(e.target.value) }, Object.keys(I5_SKINS).map(k => h('option', { value: k, text: I5_SKINS[k].name, selected: (document.documentElement.getAttribute('data-skin') || 'atelier') === k ? '' : null })));
+  const sndSel = h('select', { id: 'i5snd', 'aria-label': 'Moteur son', onchange: e => { I5.snd = e.target.value; i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params }); } }, [['gts', 'GTS Synth (synthèse pure)'], ['v2', 'Simple (V2, comme avant)']].map(([v, t]) => h('option', { value: v, text: t, selected: I5.snd === v ? '' : null })));
+  const pad = (txt, fn) => h('button', { class: 'btn sm', type: 'button', text: txt, onclick: () => { initAudio(); ac.resume(); const e = i5Engine(); fn(e, ac.currentTime + .02); } });
+  const ev = o => Object.assign({ vel: 110, dur: 4, n: 0 }, o);
+  sec.append(
+    h('h2', {}, 'Synthé GTS ', h('span', { class: 'v3tag', text: 'dev.3 · synthèse pure · mesuré hors-ligne, pas écouté' })),
+    h('div', { class: 'row' }, fld('Moteur son', sndSel), fld('Skin', skinSel), h('div', { class: 'f grow' }, h('span', { class: 'lbl', text: 'Niveau de sortie' }), h('div', { class: 'i5m' }, h('i', { id: 'i5meter' })))),
+    h('div', { class: 'row' }, h('span', { id: 'i5diag', class: 'v3tag', text: '…' }), h('button', { class: 'btn sm', type: 'button', text: 'Remettre à zéro', onclick: () => { I5D.late = 0; I5D.maxLateMs = 0; I5D.events = 0; } })),
+    h('div', { class: 'row', style: 'margin-top:8px' }, pad('Kick', (e, t) => e.trigger(ev({ id: 'kick' }), t, stepSec(S.bpm))), pad('Clap', (e, t) => e.trigger(ev({ id: 'clap' }), t, stepSec(S.bpm))), pad('Hat', (e, t) => e.trigger(ev({ id: 'hat' }), t, stepSec(S.bpm))),
+      pad('Hat ouvert', (e, t) => e.trigger(ev({ id: 'hat', n: 1 }), t, stepSec(S.bpm))), pad('Perc', (e, t) => e.trigger(ev({ id: 'perc', n: 1 }), t, stepSec(S.bpm))),
+      pad('Acid La2', (e, t) => e.trigger(ev({ id: 'acid', note: 45, dur: 3 }), t, stepSec(S.bpm))), pad('Acid accent', (e, t) => e.trigger(ev({ id: 'acid', note: 45, acc: true, dur: 3 }), t, stepSec(S.bpm))),
+      pad('Lead La3', (e, t) => e.trigger(ev({ id: 'lead', note: 57, dur: 6 }), t, stepSec(S.bpm)))),
+    tabs, knobs,
+    h('div', { class: 'row' },
+      h('button', { class: 'btn sm', type: 'button', text: 'Réinitialiser ce groupe', onclick: () => { groups[I5.tab].forEach(s => { I5.params[s.id] = s.def; if (I5.eng) I5.eng.setParam(s.id, s.def); }); i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params }); i5Panel(); } }),
+      h('button', { class: 'btn sm', type: 'button', text: 'Exporter le preset', onclick: () => saveFile('preset-gts-synth.json', JSON.stringify({ gtsSynth: 1, params: Object.assign({}, I5.eng ? I5.eng.getParams() : I5.params), ccMap: I5.inst.ccMap }, null, 1), 'preset du synthé') }),
+      h('div', { class: 'f' }, h('span', { class: 'lbl', text: 'Importer un preset (.json)' }), h('input', { type: 'file', accept: '.json,application/json', id: 'i5impre', onchange: e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { const n = i5Import(r.result); msg(n < 0 ? 'Preset refusé (JSON invalide).' : 'Preset importé : ' + n + ' paramètre(s) valide(s).'); i5Panel(); }; r.readAsText(f); e.target.value = ''; } }))),
+    h('p', { class: 'hint', text: 'Glisser un potard (Maj = précis), molette, flèches, double-clic = valeur par défaut. Les valeurs par défaut sont des hypothèses à régler à l\'oreille : aucune écoute n\'a été faite pour les valider.' }),
+    i5InstUi(fld));
+}
+function i5Import(text) {
+  let o; try { o = JSON.parse(text); } catch (e) { return -1; }
+  if (!o || typeof o !== 'object' || !o.params || typeof o.params !== 'object' || Array.isArray(o.params)) return -1;
+  let n = 0; Object.keys(o.params).forEach(k => { if (Object.prototype.hasOwnProperty.call(GTS3.synth.BYID, k) && Number.isFinite(+o.params[k])) { const s = GTS3.synth.BYID[k], v = Math.max(s.min, Math.min(s.max, +o.params[k])); I5.params[k] = v; if (I5.eng) I5.eng.setParam(k, v); n++; } });
+  if (o.ccMap && typeof o.ccMap === 'object') Object.keys(o.ccMap).forEach(k => { if (Object.prototype.hasOwnProperty.call(GTS3.synth.DEFAULT_CCMAP, k) && Number.isInteger(+o.ccMap[k]) && +o.ccMap[k] >= 0 && +o.ccMap[k] <= 127) { I5.inst.ccMap[k] = +o.ccMap[k]; if (I5.eng) I5.eng.ccMap[k] = +o.ccMap[k]; } });
+  i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params }); i5Store(I5_INST_KEY, I5.inst); return n;
+}
+
+/* ---------------- mode instrument : notes/CC/pitch bend d'un DAW ---------------- */
+const I5_TARGETS = [['', '— rien —'], ['acid', 'ACID (mono, glissé si legato, accent = vélocité forte)'], ['lead', 'LEAD (polyphonique)'], ['drums', 'Batterie (notes GM : 36 kick, 38 clap, 42/44 hat, 46 hat ouvert, 37/41/43/45 perc)']];
+function i5InstDefault() { return { enabled: false, input: '', map: { 1: 'acid', 2: 'lead', 10: 'drums' }, accentVel: 100, bend: 2, takeover: true, ccMap: Object.assign({}, GTS3.synth.DEFAULT_CCMAP) }; }
+function i5InstSanitize(o) {
+  const d = i5InstDefault(); if (!o || typeof o !== 'object') return d;
+  const r = { enabled: !!o.enabled, input: typeof o.input === 'string' && o.input.length <= 120 ? o.input : '', map: {}, accentVel: Math.max(1, Math.min(127, Math.round(+o.accentVel) || 100)), bend: Math.max(0, Math.min(24, +o.bend || 2)), takeover: o.takeover !== false, ccMap: Object.assign({}, d.ccMap) };
+  if (o.map && typeof o.map === 'object') for (let c = 1; c <= 16; c++) { const v = o.map[c]; if (v === 'acid' || v === 'lead' || v === 'drums') r.map[c] = v; } else r.map = d.map;
+  if (o.ccMap && typeof o.ccMap === 'object') Object.keys(d.ccMap).forEach(k => { const n = Math.round(+o.ccMap[k]); if (Number.isInteger(n) && n >= 0 && n <= 127) r.ccMap[k] = n; });
+  return r;
+}
+/* Les messages arrivent par le gestionnaire d'entrée de ui4.js (v4Ports) qui appelle i5OnMidi(nomDuPort, octets) : un seul gestionnaire par entrée, aucune concurrence. */
+function i5OnMidi(port, b) { const I = I5.inst; if (I && I.enabled && I.input && port === I.input) i5Msg(b); }
+const i5Resub = () => { };
+function i5Msg(b) {
+  const I = I5.inst; if (!I.enabled || b[0] >= 0xF0) return;
+  const st = b[0] & 0xF0, ch = (b[0] & 15) + 1, tg = I.map[ch];
+  I5.log.push(b.map(x => x.toString(16).toUpperCase().padStart(2, '0')).join(' ') + '  ch' + ch + ' → ' + (tg || '—')); if (I5.log.length > 40) I5.log.shift();
+  if (I5.learn && st === 0xB0) { const k = I5.learn; I5.learn = null; I.ccMap[k] = b[1]; if (I5.eng) I5.eng.ccMap[k] = b[1]; i5Store(I5_INST_KEY, I); i5Panel(); return; }
+  if (!tg) return;
+  if (!ac) initAudio(); if (ac.state === 'suspended') ac.resume();
+  const e = i5Engine();
+  if (st === 0x90 && b[2] > 0) e.noteOn(tg, b[1], b[2], undefined, { accentVel: I.accentVel });
+  else if (st === 0x80 || (st === 0x90 && b[2] === 0)) e.noteOff(tg, b[1]);
+  else if (st === 0xB0) { if (b[1] === 123 || b[1] === 120) e.allNotesOff(); else e.cc(tg, b[1], b[2]); }
+  else if (st === 0xE0) e.pitchBend(tg, (((b[2] << 7) | b[1]) - 8192) / 8192 * I.bend);
+}
+function i5InstUi(fld) {
+  const I = I5.inst, ins = typeof V4 !== 'undefined' && V4.ins ? [...V4.ins.keys()] : [];
+  const save = () => { i5Store(I5_INST_KEY, I); i5Resub(); };
+  const chRow = c => h('div', { class: 'f' }, h('span', { class: 'lbl', text: 'Canal ' + c }), h('select', { 'aria-label': 'Cible du canal ' + c, 'data-ch': c, onchange: e => { if (e.target.value) I.map[c] = e.target.value; else delete I.map[c]; save(); } },
+    I5_TARGETS.map(([v, t]) => h('option', { value: v, text: t.split(' (')[0], selected: (I.map[c] || '') === v ? '' : null }))));
+  const chans = Array.from(new Set([1, 2, 3, 4, 10].concat(Object.keys(I.map).map(Number)))).sort((a, b) => a - b);
+  const ccKeys = ['cut', 'res', 'envmod', 'decay', 'slide', 'drive', 'wave', 'atk', 'rel', 'sus', 'detune', 'sub', 'chorus', 'level', 'pan', 'dly', 'rev'];
+  return h('div', { id: 'i5inst', style: 'margin-top:14px' },
+    h('h2', {}, 'Instrument (phrases MIDI d\'un DAW) ', h('span', { class: 'v3tag', text: 'testé avec un faux Web MIDI, pas avec un vrai DAW' })),
+    h('div', { class: 'row' },
+      h('label', { class: 'chk' }, h('input', { type: 'checkbox', id: 'i5on', checked: I.enabled ? '' : null, onchange: e => { I.enabled = e.target.checked; if (!I.enabled && I5.eng) I5.eng.allNotesOff(); save(); i5Panel(); } }), ' Mode instrument actif'),
+      h('button', { class: 'btn', type: 'button', id: 'i5midi', text: typeof V4 !== 'undefined' && V4.access ? 'MIDI activé (rafraîchir les entrées)' : 'Activer MIDI', onclick: async () => { if (typeof V4 !== 'undefined' && !V4.access) await v4Connect(); else if (typeof v4Ports === 'function') v4Ports(); i5Resub(); i5Panel(); } }),
+      fld('Entrée MIDI (le DAW)', h('select', { id: 'i5in', 'aria-label': 'Entrée MIDI du mode instrument', onchange: e => { I.input = e.target.value; save(); } }, [['', '— choisir —']].concat(ins.concat(I.input && !ins.includes(I.input) ? [I.input] : []).map(n => [n, n])).map(([v, t]) => h('option', { value: v, text: t + (v && !ins.includes(v) ? ' (absente)' : ''), selected: I.input === v ? '' : null })))),
+      fld('Accent si vélocité ≥', h('input', { type: 'number', min: 1, max: 127, value: I.accentVel, id: 'i5acc', onchange: e => { I.accentVel = Math.max(1, Math.min(127, Math.round(+e.target.value) || 100)); save(); } })),
+      fld('Pitch bend (± demi-tons)', h('input', { type: 'number', min: 0, max: 24, step: .5, value: I.bend, id: 'i5bend', onchange: e => { I.bend = Math.max(0, Math.min(24, +e.target.value || 0)); save(); } })),
+      h('label', { class: 'chk' }, h('input', { type: 'checkbox', id: 'i5take', checked: I.takeover ? '' : null, onchange: e => { I.takeover = e.target.checked; save(); } }), ' Le séquenceur se tait sur les pistes pilotées')),
+    h('div', { class: 'row', style: 'margin-top:8px' }, chans.map(chRow)),
+    h('p', { class: 'hint', text: 'Chaque canal MIDI pilote une voix du synthé : Note-On/Off (hauteur, vélocité), accent (vélocité forte), slide (notes qui se chevauchent = legato glissé), pitch bend, molette (CC1 = ouverture du filtre), CC des enveloppes et du filtre (table ci-dessous). Dans un DAW, cela se pilote avec des clips MIDI vers un port virtuel (loopMIDI sous Windows) — non essayé ici.' }),
+    h('details', {}, h('summary', { text: 'Table des CC du synthé (numéros à toi ; Learn = bouge un potard du DAW)' }),
+      h('div', { class: 'i5cc' }, ccKeys.map(k => h('div', { class: 'f' }, h('span', { class: 'lbl', text: k }),
+        h('div', { class: 'row' }, h('input', { type: 'number', min: 0, max: 127, value: I.ccMap[k], 'aria-label': 'CC de ' + k, onchange: e => { const n = Math.round(+e.target.value); if (n >= 0 && n <= 127) { I.ccMap[k] = n; if (I5.eng) I5.eng.ccMap[k] = n; i5Store(I5_INST_KEY, I); } } }),
+          h('button', { class: 'btn sm', type: 'button', text: 'Learn', onclick: () => { I5.learn = k; msg('Learn : envoie un CC depuis le DAW pour « ' + k + ' ».'); } })))))),
+    h('details', {}, h('summary', { text: 'Moniteur des messages reçus' }), h('pre', { id: 'i5mon', text: '…' })));
+}
+
+function i5Init() {
+  const saved = i5Load(I5_SND_KEY, {}); I5.snd = saved.snd === 'v2' ? 'v2' : 'gts'; I5.params = {};
+  if (saved.params && typeof saved.params === 'object') Object.keys(saved.params).forEach(k => { if (Object.prototype.hasOwnProperty.call(GTS3.synth.BYID, k) && Number.isFinite(+saved.params[k])) { const s = GTS3.synth.BYID[k]; I5.params[k] = Math.max(s.min, Math.min(s.max, +saved.params[k])); } });
+  I5.inst = i5InstSanitize(i5Load(I5_INST_KEY, null));
+  i5Skin(i5Load(I5_SKIN_KEY, 'atelier'));
+  const st = document.createElement('style'); st.id = 'i5css'; st.textContent = I5_CSS; document.head.append(st);
+  const sec = document.createElement('section'); sec.className = 'panel'; sec.id = 'i5panel';
+  const after = $('v4panel') || $('v3panel'); if (after) after.after(sec); else document.body.append(sec);
+  i5Panel(); i5Resub();
+  setInterval(() => { const dg = $('i5diag'); if (dg && dg.offsetParent !== null) dg.textContent = i5Diag(); }, 1000);
+  setInterval(() => { const m = $('i5mon'); if (m && m.offsetParent !== null) m.textContent = I5.log.slice(-14).join('\n') || '…'; const a = I5.eng && I5.eng.analyser, bar = $('i5meter');
+    if (a && bar && bar.offsetParent !== null) { const d = new Float32Array(a.fftSize); a.getFloatTimeDomainData(d); let p = 0; for (const x of d) p = Math.max(p, Math.abs(x)); bar.style.width = Math.min(100, p * 100) + '%'; } }, 100);
+}
+setTimeout(i5Init, 0);                                                                   // après le démarrage de l'application (ui2.js, dernière ligne) : v3panel et v4panel existent

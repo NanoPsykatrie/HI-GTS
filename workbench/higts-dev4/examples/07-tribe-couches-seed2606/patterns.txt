@@ -1,0 +1,10 @@
+Mental / Tribe · 168 BPM · swing 54 % · E Phrygien dominant · seed 2606
+
+KICK 16 pas  x..x ..x. x..x ....
+CLAP 16 pas  .... ..x. .... x...
+HAT  16 pas  xxxx .xxx x.xx .xx.
+PERC 24 pas  x..x .x.x x.x. xx.x x..x .xxx
+ACID 16 pas  A... .... ...o ..o.
+LEAD 20 pas  o..o .... .... .... ....
+
+Légende : x frappe · o note · A note accentuée (vélocité 127) · s note avec slide · . silence
