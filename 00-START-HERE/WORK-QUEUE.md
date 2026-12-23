@@ -1,13 +1,15 @@
 # HI-GTS — Collaboration work queue
 
 **Last updated:** 2026-12-23  
-**Purpose:** one shared hand-off point for Claude, OpenCode, Grok and project coordination.  
-**Status rule:** this page tracks assignments and evidence; it does not certify code. Merge decisions remain with the project owner.
+**Main reviewed:** `69ef215d1bc72fcda668857e08f9f26c2cfe8047`  
+**Purpose:** shared hand-off point for project owner, ChatGPT, Claude, OpenCode and Grok.  
+**Status rule:** assignments and evidence are tracked here; this page does not certify code. Merge and baseline decisions remain with the project owner.
 
 ## Document references
 
+- [Source-of-truth map](SOURCE-OF-TRUTH-MAP.md) — preserved CORE/GHI origins, current workbench and promotion gates.
 - [Architecture contracts V1 — proposal](ARCHITECTURE-CONTRACTS-V1.md)
-- [QA findings and Grok's next audit mission](../90-ARCHIVES/audits/QA-AND-GROK-MISSION-2026-12-23.md)
+- [QA findings and Grok's audit mission](../90-ARCHIVES/audits/QA-AND-GROK-MISSION-2026-12-23.md)
 - [Quality and release evidence](../05-QUALITY/README.md)
 
 ## 1. Roles
@@ -15,84 +17,81 @@
 | Collaborator | Responsibility | Boundary |
 |---|---|---|
 | Project owner | Musical direction, priorities and final acceptance | Owns release and merge decisions |
-| ChatGPT | Architecture, repository organization, cross-review and QA coordination | Does not overwrite concurrent agent work; no merge without owner approval |
-| Claude | Primary implementation and integration | Must report exact branch, commit SHA, diff and reproducible test commands |
-| OpenCode | Build-mode implementation and test execution for assigned tasks | Work on a dedicated branch; preserve Claude's unpushed/local work; no merge |
+| ChatGPT | Architecture, repository organization, cross-review and QA coordination | No overwrite of concurrent agent work; no merge without owner approval |
+| Claude | Primary implementation and integration | Small scoped tasks; exact branch, SHA, diff, tests and limitations required |
+| OpenCode | Build-mode implementation and test execution | Dedicated branch; preserve other agents' work; no merge |
 | Grok | Independent adversarial audit | Read-only; audit exact SHAs and attempt to falsify claims |
 
-## 2. Active work
+## 2. Current CORE/GHI situation
 
-### CORE/GHI hardening — highest priority
+### Findings confirmed by source inspection
+
+- The current published DEV.4 integration candidate is `workbench/higts-dev4/` on `integration/higts-dev3-ghi`, head `811ebbae8e0d914851bfef4a313d20c0928bd0d5`.
+- Its source provenance is documented in `workbench/higts-dev4/SOURCE-PROVENANCE.md`.
+- `createGhiFilter()` and `ghi-filter.js` do **not** exist in the inspected published branches. They are proposed target names, not an available unfinished implementation.
+- The current DEV.4 adapter is a singleton, installs a global `tickEvents` wrapper at load time, overwrites `GTS3.onFault`, and uses a module-level GHI cache. This is a demonstrated architectural limitation for multi-instance/plugin use.
+- The combined integration CI run `51238067216` on `811ebba` failed. DEV.4 is experimental and not promoted.
+
+### Active assignments
 
 | Agent | Assignment | Current status | Required hand-off |
 |---|---|---|---|
-| Claude | Finish the started `createGhiFilter()` / `ghi-filter.js` integration and verify build order, loader, legacy tests, contract tests and CI wiring | **Incomplete; completion evidence not yet received** | Branch + commit SHA(s), diff, exact test commands, CI run IDs/logs, known limitations |
-| OpenCode | Execute the CORE/GHI hardening mission in Build mode, beginning with a read-only inspection; make minimal fixes on a dedicated branch | **Assigned; implementation evidence not yet received** | Same evidence package, plus draft PR; do not merge |
-| Grok | Independently challenge the OpenCode result using the CORE/GHI counter-audit checklist | **Checklist received; final audit waiting for exact commits and CI evidence** | Finding-by-finding verdict with file/symbol/test evidence; overall PASS / PASS WITH CONDITIONS / FAIL |
+| Claude | **No pending instruction to finish `createGhiFilter()`.** When available, ask for a short read-only review of the source map and a proposed small implementation plan for a side-effect-free, per-instance GHI filter factory. Do not code until the plan and exact API are agreed. | Waiting; previous task was blocked because the named code was not published in the available environment. | Findings against exact branch/SHA; identify reusable code, new files, migration risk and tests. |
+| OpenCode | Continue the assigned CORE/GHI hardening only on a dedicated branch after checking the latest integration head. First reproduce the current CI failure; then implement the smallest independently testable step toward an explicit event-filter pipeline and per-instance GHI. | Assigned; no accepted implementation evidence recorded here. | Branch + SHA, changed files, commands/logs, CI run IDs, limitations; draft PR only. |
+| Grok | Independently audit the exact OpenCode SHA after implementation is available. | Waiting for implementation SHA and CI evidence. | Finding-by-finding verdict with file/symbol/test evidence; PASS / PASS WITH CONDITIONS / FAIL. |
+| ChatGPT | Maintain source map, inspect integration architecture, coordinate QA and keep documentation consistent. | Source map and branch review in progress. | Exact evidence and non-destructive documentation updates. |
 
-### Mandatory CORE/GHI acceptance gates
+## 3. Mandatory CORE/GHI acceptance gates
 
-- `createGhiFilter(config)` creates independent instances; configuration, caches and disposal are instance-scoped.
+- A factory such as `createGhiFilter(config)` creates independent instances; config, caches, faults and disposal are instance-scoped.
 - Importing GHI has no hidden global initialization, `tickEvents` patch or global fault-handler overwrite.
-- Build and browser loader include the modules in an explicit, verified order.
-- GHI OFF / amount 0 preserves the raw legacy result exactly, including evolution and clone-related data.
+- CORE exposes a stable raw event source; optional filters are applied through an explicit, ordered, versioned pipeline.
+- GHI OFF / amount 0 preserves raw legacy output exactly, including evolution and clone-related data.
 - GHI ON changes only permitted pitch fields on eligible Acid/Lead events; timing, event order/count, duration, velocity, accents, slides and drums remain unchanged.
 - No double GHI pass across live playback, MIDI or export.
 - Filter failure cannot contaminate the raw batch or another instance.
-- Tests are replayed against the exact audited SHA; CI status is correlated to that SHA.
+- Tests run against the exact audited SHA; CI status is correlated to that SHA.
 - The final built HTML is inspected/tested, not only isolated Node modules.
 
-No CORE/GHI result is accepted solely from a test-count summary or an agent's verbal claim.
+No result is accepted solely from a test-count summary or an agent's verbal claim.
 
-## 3. Pull request map
+## 4. Pull request map
 
-Status snapshot: 2026-12-23, after PRs #6 and #8 were merged. Re-check live GitHub status before acting.
+Live status must be rechecked before action.
 
-| PR | Topic | Review / next action |
+| PR | Topic | Current handling |
 |---|---|---|
-| [#1](https://github.com/NanoPsykatrie/HI-GTS/pull/1) | Component inventory and historical CI baseline | Documentation reference; preserve as evidence, review for accuracy |
-| [#2](https://github.com/NanoPsykatrie/HI-GTS/pull/2) | DEV.3 CORE + dev.1 GHI workbench integration | Do not treat as release; requires full integrated review and CI |
-| [#3](https://github.com/NanoPsykatrie/HI-GTS/pull/3) | CORE/GHI architecture audit | Documentation-only; reconcile findings with later implementation |
-| [#4](https://github.com/NanoPsykatrie/HI-GTS/pull/4) | Event Pipeline foundation | Prototype only; not yet the production path for live/MIDI/export |
-| [#5](https://github.com/NanoPsykatrie/HI-GTS/pull/5) | Live Chromium audio CI diagnostics | Diagnostic-only; inspect logs before drawing audio conclusions |
-| [#6](https://github.com/NanoPsykatrie/HI-GTS/pull/6) | Latest document organization and QUALITY area | **Merged into `main`**; documentation/archive changes only, no application source change |
-| [#7](https://github.com/NanoPsykatrie/HI-GTS/pull/7) | Browser audio measurement-point correction | Test-only; green CI proves signal measurement at the selected node, not listening quality |
-| [#8](https://github.com/NanoPsykatrie/HI-GTS/pull/8) | Architecture contracts and QA findings | **Merged into `main`** after reconciliation with PR #6; architecture contracts remain proposals, not implemented APIs |
+| #1 | Component inventory / historical CI baseline | Open draft; documentation evidence |
+| #2 | DEV.3 CORE + dev.1 GHI workbench | Open draft; experimental candidate; latest known integrated CI failed |
+| #3 | CORE/GHI architecture audit | Open draft; docs/workflow only, based on integration branch |
+| #4 | Event Pipeline foundation | Open draft; lab prototype only |
+| #5 | Live Chromium audio CI diagnostics | Open draft; diagnostic-only |
+| #6 | Document organization / QUALITY | Merged |
+| #7 | Browser audio measurement-point correction | Open draft; test-only; green signal check is not audio-quality validation |
+| #8 | Architecture contracts / QA findings | Merged |
+| #9 | Documentation closeout after #6/#8 | Merged |
 
-### Safe PR sequencing
+Merging documentation PRs #6/#8/#9 did not approve any runtime API or technical PR.
 
-1. PR #6 was merged first as the document-organization foundation.
-2. PR #8 was reconciled on top of that exact `main` state and then merged separately. Its architecture contract, QA report, status and decision-log contributions are retained alongside the PR #6 navigation, work queue and QUALITY material.
-3. The architecture contract and decision entry remain proposals; merging their documentation did not approve or implement those APIs.
-4. Review technical PRs #2, #4, #5 and #7 on their own evidence.
-5. Keep all technical changes separate from documentation cleanup where practical.
+## 5. Safe sequence
 
-PRs #6 and #8 were merged sequentially, not concurrently. No technical PR is implicitly approved by this documentation sequence.
-
-## 4. Test-build evidence and user validation
-
-- TEST BUILD 2 ZIP SHA-256: `15de35b39b3786929797bf3bf91fbfb5bd7f28d2d8564865f1f6305f2dc3569d`.
-- Grok independently checked the ZIP identity and 19/19 manifest entries; its verdict was **PASS WITH CONDITIONS** for controlled testing, not production certification.
-- The project owner tested TEST BUILD 2 on Windows 11: double-click launch, PowerShell fallback (Node.js unavailable), browser opening and application loading all worked.
-- This confirms that specific launcher path on that machine. Node.js launch, physical window-close cleanup, real MIDI hardware, DAW sync and audio-quality/listening validation remain separate checks.
-- The earlier MPC X noise/grit report was corrected by the owner: it was a local MIDI setting and is resolved. It is not an established product defect.
-
-## 5. Component roadmap after CORE/GHI
-
-1. Stabilize and validate CORE/GHI contracts and integration.
-2. Select and harden the pure-DSP SYNTH architecture; keep specialized engines where musically appropriate.
-3. Restore and validate per-track sound controls, modulation, mixer and effects.
-4. Define the shared real-time/offline DSP boundary.
-5. Progress VST3 and standalone only after CORE and DSP interfaces are stable.
-6. Revisit UI skins and broader UX once the engine contracts are dependable.
+1. Reproduce and diagnose the current DEV.4 integration CI failure on its exact SHA.
+2. Agree the raw-event and filter contracts before implementing a new GHI factory.
+3. Build the factory in isolation with multi-instance, cache, fault, import-side-effect and disposal tests.
+4. Integrate it behind an explicit pipeline while retaining the legacy raw path as oracle.
+5. Re-run historical, integration, browser and deterministic-build suites.
+6. Perform listening, Ableton Live 12 and real MIDI hardware checks separately.
+7. Only then decide whether to promote DEV.4 or establish a new canonical source tree.
+8. After CORE/GHI stabilizes, resume SYNTH, mixer/modulation/FX and plugin work.
 
 ## 6. Repository safety rules
 
 - Never rewrite `main` history or delete historical packages to make the tree look cleaner.
-- Do not move source folders until their relative paths, build scripts and test harness dependencies are mapped.
-- Every implementation hand-off identifies branch, full commit SHA, changed files, commands, results and limitations.
-- Separate unit tests, integration tests, browser tests, listening tests, DAW tests and hardware validation.
+- Do not move source folders until relative paths, build scripts, examples and test dependencies are mapped.
+- Do not copy a workbench patch back into a historical parent snapshot.
+- Every implementation hand-off identifies branch, full SHA, changed files, commands, results and limitations.
+- Separate unit, integration, browser, listening, DAW and hardware validation.
 - A CI pass is valid only for the exact commit/build it ran against.
-- Preserve parallel agent work. Avoid concurrent edits to the same files.
+- Preserve parallel agent work; avoid concurrent edits to the same files.
 - Keep PRs focused and draft until review is complete.
 - The project owner retains final acceptance and merge authority.
