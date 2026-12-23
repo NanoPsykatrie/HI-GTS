@@ -1,0 +1,80 @@
+name: Historical reference tests
+
+on:
+  push:
+    branches:
+      - main
+      - 'integration/**'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'GTS psykatrie groove lab/**'
+      - '.github/workflows/reference-tests.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  gts-dev3-reference:
+    name: GTS V3 dev.3 — CORE / MIDI / transport / Web Audio
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: GTS psykatrie groove lab/psykatrie-groove-lab-v3.0.0-dev.3/psykatrie-groove-lab-v3.0.0-dev.3
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Install Playwright
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+
+      - name: Rebuild and run complete dev.3 regression suite
+        run: bash tests/run-all.sh
+
+  higts-dev1-reference:
+    name: HIGTS dev.1 — GHI / portable DSP / integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: GTS psykatrie groove lab/higts-v3.1.0-dev.1-ghi/higts-v3.1.0-dev.1-ghi
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Install Playwright
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+
+      - name: Rebuild and run complete HIGTS dev.1 regression suite
+        run: bash tests/run-all.sh
