@@ -15,32 +15,24 @@ This repository gathers the GTS / HI-GTS project: sequencer engine, harmonic int
 | ARCHIVES | Historical snapshots, reports, experiments and exports | [90-ARCHIVES](90-ARCHIVES/README.md) |
 
 ## Working together
-
 - [Contribution guide](CONTRIBUTING.md)
 - [Project status and confidence](PROJECT-STATUS.md)
 - [Architecture decision log](DECISIONS.md)
+- [Architecture contracts V1 — proposal](00-START-HERE/ARCHITECTURE-CONTRACTS-V1.md)
+- [QA findings and Grok's next audit mission](90-ARCHIVES/audits/QA-AND-GROK-MISSION-2026-12-23.md)
 - [Pull request template](.github/PULL_REQUEST_TEMPLATE.md)
 
-## Important project status
-
-The folders above establish a shared navigation and collaboration structure. They do **not** imply that every component is production-ready or that a canonical source tree has already been selected.
-
-Current cautious assessment:
-- **CORE:** GTS V2.2 is a candidate baseline; reproduce its tests and compatibility before freezing it as canonical.
-- **HI-GTS:** GHI prototypes and dev.0/dev.1 integration snapshots exist; canonical integration needs to be selected and verified.
-- **SYNTH:** experimental DSP work exists; code correctness, real-time performance and listening validation remain necessary.
-- **PLUGIN:** architecture/specification work exists; a working native VST3/AU build is not established by this repository map.
-- **ARCHIVES:** historical packages and user project data are preserved.
+## Current evidence snapshot (2026-12-23)
+- **CORE:** V2.2 remains a candidate compatibility baseline. V3 evolution is stateful; `tickEvents()` must not be treated as pure.
+- **HI-GTS:** GHI algorithmic tests are strong (67/67 reported reproduced), but adapter singleton/context concerns remain under active review.
+- **Event Pipeline:** PR #4 is an isolated prototype, not accepted for live/export integration.
+- **SYNTH:** experimental; PR #7 corrects the browser test's signal measurement point, not audio-engine quality.
+- **PLUGIN:** architecture stage; native VST3/AU build is not established.
 
 ## Repository organization policy
-
-Original self-contained version packages currently remain under `GTS psykatrie groove lab/`. They are not flattened or moved yet because their relative paths, build scripts, examples and test harnesses must first be mapped. The new component folders provide clear entry points while that dependency-aware migration is prepared.
-
-A backup of the repository state before the initial cleanup is available in branch:
-`backup/pre-cleanup-2026-12-23`.
+Original self-contained version packages remain under `GTS psykatrie groove lab/`. They are not flattened or moved until relative paths, build scripts, examples and test harnesses have been mapped. The backup branch before the initial cleanup is `backup/pre-cleanup-2026-12-23`.
 
 ## Quality and evidence
+Use precise evidence labels: proposed, implemented, unit-tested, integration-tested, browser-tested, listened, hardware-validated, simulated. An AI report is not automatically a reproduced test result. Green CI does not by itself establish product readiness.
 
-Use precise evidence labels: proposed, implemented, unit-tested, integration-tested, browser-tested, listened, hardware-validated, simulated. A report written by an AI agent is not automatically a reproduced test result.
-
-Never commit credentials or private data. Work on feature branches and submit focused pull requests.
+Never commit credentials or private data. Work on feature branches and submit focused pull requests. No merge or baseline promotion without explicit project-owner approval.
