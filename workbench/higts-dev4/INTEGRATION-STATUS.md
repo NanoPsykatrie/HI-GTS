@@ -24,6 +24,8 @@ bash tests/run-all.sh
 ```
 The build order includes GHI after the portable V3 modules and `ui6.js` after the existing UI modules but before `ui2.js` starts the app.
 
+The checked-in `index.html` and `dist/` files are inherited generated snapshots; they are not yet regenerated for this integration. Always run `node build.js` after checkout before opening the app. CI rebuilds twice and checks that both generated outputs are byte-identical; a successful CI run also uploads the rebuilt standalone preview.
+
 ## Validation gates
 1. Exact build reproduction (generated HTML and portable bundle).
 2. Existing dev.3 V2/V3, MIDI, transport and synth test suites.
