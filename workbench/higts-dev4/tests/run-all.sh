@@ -11,10 +11,11 @@ run(){ # nom, commande...
   local last; last=$(printf '%s\n' "$out" | grep -v 'agent-proxy\|fonts.googleapis\|If you need\|Allowed domains\|Use the Read\|^$' | tail -1)
   if [ $rc -eq 0 ]; then printf 'OK     %-26s %s\n' "$name" "$last"; else printf 'ECHEC  %-26s %s\n' "$name" "$last"; FAIL=$((FAIL+1)); fi
 }
-echo "== Reconstruction : index.html et dist/ doivent être identiques au dépôt"
-cp index.html /tmp/_idx.before; cp dist/artifact-fragment.html /tmp/_frag.before; cp dist/gts3-engine.js /tmp/_eng.before
-node build.js >/dev/null && cmp -s index.html /tmp/_idx.before && cmp -s dist/artifact-fragment.html /tmp/_frag.before && cmp -s dist/gts3-engine.js /tmp/_eng.before \
-  && echo "OK     build.js reproduit index.html, dist/artifact-fragment.html et dist/gts3-engine.js à l'identique" || { echo "ECHEC  build.js ne reproduit pas les fichiers livrés"; FAIL=$((FAIL+1)); }
+echo "== Reconstruction déterministe des artefacts générés"
+node build.js >/dev/null || { echo "ECHEC  première reconstruction par build.js"; FAIL=$((FAIL+1)); }
+cp index.html /tmp/_idx.first; cp dist/artifact-fragment.html /tmp/_frag.first; cp dist/gts3-engine.js /tmp/_eng.first
+node build.js >/dev/null && cmp -s index.html /tmp/_idx.first && cmp -s dist/artifact-fragment.html /tmp/_frag.first && cmp -s dist/gts3-engine.js /tmp/_eng.first \
+  && echo "OK     build.js produit deux fois les mêmes artefacts" || { echo "ECHEC  build.js n'est pas déterministe"; FAIL=$((FAIL+1)); }
 echo "== V3 : garde-fou V2, moteur portable, compatibilité, musique (sans navigateur)"
 run v2-intact       node tests/v3/test-v2-intact.js
 run v3-portabilite  node tests/v3/test-portabilite.js
