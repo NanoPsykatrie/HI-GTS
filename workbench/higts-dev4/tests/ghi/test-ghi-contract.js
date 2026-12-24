@@ -192,6 +192,13 @@ console.log('== 5. Isolation adversarial : aucune référence mutable ne sort du
   ok(disposedFilterBlocked, 'un filtre détruit refuse aussi les traitements ultérieurs');
   b.dispose();
   ok(b.disposed && b.cacheSize === 0, 'dispose() libère aussi le cache de la seconde instance');
+  const coreRuntime = GTS3.GHI.createContext(), coreParams = { beh: 'STABLE', en: .85, root: 0, scale: 'mineure', bpc: 1 };
+  coreRuntime.context(coreParams, 303, 1); const coreSize = coreRuntime.size;
+  coreRuntime.clear(); const clearedSize = coreRuntime.size;
+  coreRuntime.context(coreParams, 303, 1); const refilledSize = coreRuntime.size;
+  coreRuntime.dispose();
+  ok(coreSize === 1 && clearedSize === 0 && refilledSize === 1 && coreRuntime.disposed && coreRuntime.size === 0,
+    'FilterContext.clear() vide son cache sans destruction ; le contexte reste réutilisable puis dispose() le ferme');
 }
 
 fin();
