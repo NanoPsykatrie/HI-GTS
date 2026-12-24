@@ -99,3 +99,16 @@ Précision : la plupart de ces assertions agrègent de nombreux appels (le nombr
 - **Régression trouvée et corrigée avant publication :** variable `raw` masquée dans `compare()` (`const raw = raw(...)`) → `ghi-integration` plantait et `higts-browser` échouait 2 fois. Renommée `rawTick`. Une assertion tautologique (`|| true`) a aussi été remplacée par une vraie comparaison.
 - **Ce commit documentaire ne modifie aucun fichier de code** (`ghi-core.js`, `ghi-filter.js`, `ghi-adapter.js` inchangés).
 - **Statut :** expérimental, non validé, non accepté. Reste à faire (hors périmètre de ce prototype) : isolation du cache `MEMO`, suppression de l'effet de bord à l'import de l'adaptateur, couverture de `compare()`/`rebase()`, audit indépendant, écoute et validation matérielle.
+
+## 11. Extraction de configuration et injection UI (chantier séparé)
+
+La suite du prototype introduit un module pur `src/v3/ghi-config.js` :
+- `GTS3.GHIConfig.DEF` : valeurs par défaut gelées ;
+- `GTS3.GHIConfig.sane()` : normalisation indépendante du filtre ;
+- `copy()` / `copyAnchor()` : snapshots défensifs de la configuration.
+
+`ghi-filter.js` consomme ce schéma partagé. `serialize.js` valide désormais `S.v3ghi` via `GTS3.GHIConfig.sane()`, sans exiger que `GTS3.ghi` ait été créé par l'adaptateur historique.
+
+L'interface `ui6.js` expose maintenant `GTS3.initGhiUI(filterInstance)` au lieu de capturer le singleton à l'import. Le bootstrap applicatif `ui2.js` lui injecte explicitement l'instance legacy après `v3Init()`. Le test navigateur HIGTS vérifie cette injection ; le contrat GHI vérifie la sérialisation d'un projet avec GHI sans adaptateur.
+
+**Limites restantes :** le build portable inclut encore `ghi-adapter.js`, le bootstrap web conserve donc son instance legacy globale ; le cache `MEMO` reste global ; `FilterContext`, EventPipeline, `dispose()` et la séparation des builds restent à réaliser dans des étapes dédiées. Cette extraction ne constitue pas encore une architecture plugin ni une preuve de multi-instance instrumentale.
