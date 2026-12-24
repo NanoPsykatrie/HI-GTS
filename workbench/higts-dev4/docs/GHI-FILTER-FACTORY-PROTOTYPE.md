@@ -127,3 +127,16 @@ Le correctif d'aliasing et le schéma de configuration ne suffisent pas à garan
 Les nouveaux contrats vérifient que consulter ou vider le cache de A n'affecte pas B, que les deux instances produisent le même contexte déterministe avec les mêmes paramètres, et que la destruction de A laisse B opérationnel.
 
 **Limites restantes :** le runtime de filtre possède maintenant son cache, mais l'adaptateur historique installe toujours un seul filtre global via `installTickFilter`. Il n'existe pas encore de pipeline événementiel multi-instance, d'identifiants stables de pistes/instruments, ni de remplacement du state global `S` par un `FilterContext` complet. La séparation des bundles portable/application/plugin reste également à faire. Cette étape ne prouve donc pas encore le multi-instrument ni une architecture plugin finalisée.
+
+## 13. FilterContext portable, sans dépendance V2
+
+Le filtre possède maintenant deux chemins explicites :
+
+- **API portable :** `filterWithContext(FilterContext, evs, tk)`, `ctxAtContext(FilterContext, tk)`, `rebaseContext(FilterContext, tk)`. Elles reçoivent un snapshot hôte immuable construit par `GTS3.GHI.createFilterContext()` : graine, tonique, structure, verrous Acid/Lead et fonction de hash déterministe.
+- **API de compatibilité :** `filter(S, evs, tk)`, `ctxAt(S, tk)`, `rebase(S, tk)`, `params(S, cfg)`. Elles traduisent l'ancien état V2 en FilterContext dans la fonction privée `contextFromState()`, puis délèguent au chemin portable.
+
+Le cœur de filtrage et les calculs harmoniques ne lisent donc plus directement `S` ni `GTS3.v2`. La dépendance V2 est confinée au pont legacy. `GHIConfig.sane()` utilise maintenant son propre clamp et ne requiert plus `GTS3.v2`.
+
+Un contrat dédié charge uniquement `ghi-core.js`, `ghi-config.js` et `ghi-filter.js` dans un VM sans `GTS3.v2`, `tickEvents`, DOM ou adaptateur. Il vérifie la création du contexte immuable, la re-harmonisation, l'absence de mutation des événements, les verrous, le rebase et la configuration.
+
+**Limites restantes :** le wrapper global `installTickFilter` et l'adaptateur singleton restent en place pour l'application historique. Le pipeline événementiel multi-instance, les identifiants stables d'instruments/pistes, le remplacement complet de `S` dans les autres sous-systèmes et la séparation des bundles portable/application restent à concevoir et valider.
