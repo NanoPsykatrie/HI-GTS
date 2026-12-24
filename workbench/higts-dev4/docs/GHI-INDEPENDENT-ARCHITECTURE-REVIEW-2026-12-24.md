@@ -164,6 +164,25 @@ Chaque étape doit être livrée séparément et rester réversible. Ne pas comb
 | UI/serialization | charger/sauver projet avec `v3ghi` sans singleton global | round-trip valide et mêmes valeurs normalisées |
 | Host | deux instances dans un hôte simulé puis DAW | paramètres, cache, transport et teardown indépendants ; mesures CPU/mémoire documentées |
 
+
+## 6.1 Vérification des runs CI publiés pour la PR #12
+
+Contrôle indépendant via l'API GitHub Actions le 24 décembre 2026. Ces runs valident le workflow déclenché par la PR #12 vers `integration/higts-dev3-ghi` ; ils ne sont **pas** des tests nouvellement exécutés par cette revue et ne valident pas la présente PR #13.
+
+| Run | SHA réellement testé par le run | PR associée | Résultat GitHub | Étapes du job |
+|---|---|---|---|---|
+| [51470740607](https://github.com/NanoPsykatrie/HI-GTS/actions/runs/51470740607) (run #30) | `fc75b12245971e84877bbca52516b84464d71c0e` | #12 | `completed / success` | checkout, Node, Python, installation Playwright/Chromium, suite intégrée, upload artefact : toutes `completed / success` |
+| [51471834216](https://github.com/NanoPsykatrie/HI-GTS/actions/runs/51471834216) (run #31) | `ceb34c9bfab4876b83e70be9706fcaf32cb3e0b4` | #12 | `completed / success` | mêmes étapes : toutes `completed / success` |
+
+Environnement déclaré par le workflow : runner `ubuntu-latest`, Node 22, Python 3.13, Playwright et Chromium installés. Le job est nommé `GTS dev.3 + HIGTS dev.1 GHI integration`.
+
+**Ce qui est démontré :** GitHub Actions a exécuté sans échec le job d'intégration défini pour chacun de ces deux SHA, et toutes les étapes déclarées du job ont réussi.
+
+**Ce qui ne l'est pas à partir des métadonnées API seules :** le détail de chaque assertion et les nombres précis (67/67, 23/23, 25/25, 35 OK/0 échec). Ceux-ci restent rapportés par le journal/compte rendu tant qu'ils ne sont pas extraits des logs bruts. Le succès du job ne transforme pas automatiquement le comptage local annoncé en résultat CI certifié.
+
+Pour le SHA de la revue indépendante initiale PR #13 (`99a78935b15fc94e295ea452297dfccd36b921c5`), aucun run `pull_request` n'est retourné. C'est cohérent avec le fait que sa PR cible la branche `feat/ghi-filter-factory-prototype`, qui n'est pas une branche cible listée dans le filtre `on.pull_request.branches` du workflow. Cela ne constitue pas un échec du code ; cela signifie simplement qu'aucun run de ce workflow n'est attaché à ce SHA.
+
+
 ## 7. Risques et limites de cette revue
 
 - Analyse statique du code publié sur le SHA indiqué ; aucun test n'a été exécuté dans cette mission.
