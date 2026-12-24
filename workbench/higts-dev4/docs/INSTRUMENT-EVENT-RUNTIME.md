@@ -32,3 +32,9 @@ Le runtime est un point d'entrée explicite utilisable par un futur scheduler, m
 La branche applicative suivante (#41) remplace, uniquement lorsque le moteur `GTS Synth` est actif, le dispatch audio direct de `scheduleTick()` par `I5.runtime.processEvents()`. Les six rôles V2 sont enregistrés avec des IDs legacy distincts et pointent provisoirement vers la même instance GTS Synth ; le MIDI séquenceur continue d'utiliser `midiSend()`. Le mode Simple/V2 conserve le scheduler historique.
 
 Cela prouve le branchement du runtime au scheduler applicatif pour le moteur GTS Synth actuel, mais **pas** encore plusieurs moteurs audio indépendants par rôle ou plusieurs pistes du même rôle. Le modèle V2 ne génère toujours qu'un événement par rôle. Le registre permet plusieurs instances, mais le générateur et l'UI n'offrent pas encore leur création/édition/sauvegarde.
+
+## Source multi-pistes V3
+
+`processTrackTick(S, tracks, tick, when, stepDuration, seed)` lit désormais `TrackModel.eventsAtTick()`, puis passe par la même chaîne identité → pipeline → registre. Les offsets d'événement sont convertis en temps audio `when + offset × stepDuration`, ce qui conserve le microtiming des patterns et permet les ratchets produits comme événements séparés.
+
+Cette voie est utilisable avec plusieurs patterns de même rôle et des IDs d'instruments distincts. Elle reste une API V3 explicite : l'UI et le scheduler principal ne l'utilisent pas encore. Le générateur style/algorithmique/IA et les instruments/mixers par instance restent à connecter.
