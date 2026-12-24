@@ -69,8 +69,11 @@ GTS3.createEventPipeline = function (options) {
 
 /* Explicit, opt-in generation path. It reads raw V2 events through the single adapter seam,
    then applies only the caller-supplied pipeline. It never changes global tickEvents. */
-GTS3.tickEventsWithPipeline = function (S, P, B, tick, pipeline) {
+GTS3.tickEventsWithPipeline = function (S, P, B, tick, pipeline, identityResolver) {
   if (!pipeline || typeof pipeline.process !== 'function') throw new TypeError('an EventPipeline instance is required');
   const raw = GTS3.v2.rawTickEvents(S, P, B, tick);
-  return pipeline.process(S, raw, tick);
+  /* Identity enrichment is explicit and opt-in so an empty pipeline without a resolver
+     remains deeply identical to the legacy generator output. */
+  const events = identityResolver == null ? raw : GTS3.eventIdentity.normalize(raw, identityResolver);
+  return pipeline.process(S, events, tick);
 };
