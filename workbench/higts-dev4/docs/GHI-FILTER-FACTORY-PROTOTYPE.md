@@ -169,3 +169,18 @@ Un premier pont opt-in est ajouté sans modifier le chemin historique :
 Tests : pipeline vide = égalité profonde avec le chemin historique GHI OFF sur 128 ticks ; deux pipelines contenant des filtres GHI TENSION et TRANSFORM appliquent leurs sorties indépendantes au même projet ; la référence de `E.tickEvents` et le singleton historique restent inchangés.
 
 **Limite :** ce helper est un point d'entrée explicite pour un futur scheduler/runtime par instance. L'interface audio actuelle et le transport ne l'appellent pas encore. Le séquenceur principal continue d'utiliser son chemin historique tant que l'intégration et les tests de non-régression ne sont pas terminés.
+
+## 14. Routage GHI multi-instance par IDs stables
+
+Le FilterContext peut maintenant inclure `instrumentId` et `trackId` facultatifs. Lorsqu'ils sont fournis, `filterWithContext()` ne traite que les événements dont les deux identifiants correspondent exactement. Les contextes legacy, qui ne renseignent pas ces IDs, conservent le filtrage historique par rôle Acid/Lead.
+
+La primitive `EventPipeline` de la PR #30 accepte des fonctions de filtre. Un hôte peut donc enregistrer chaque instance GHI avec une fermeture sur son FilterContext :
+
+```js
+pipeline.add('acid-A', (S, events, tick) =>
+  filterA.filterWithContext(contextA, events, tick));
+pipeline.add('acid-B', (S, events, tick) =>
+  filterB.filterWithContext(contextB, events, tick));
+```
+
+Le test `tests/v3/test-event-pipeline.js` vérifie deux instances Acid routées vers des IDs d'instrument et de piste différents, ainsi qu'un événement de même instrument mais d'une autre piste qui doit rester inchangé. Cela prouve le routage de la primitive sur des événements synthétiques, pas encore l'émission de ces IDs par le générateur réel ni leur branchement dans le scheduler audio/UI.
