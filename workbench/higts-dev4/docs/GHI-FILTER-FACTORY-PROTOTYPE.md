@@ -141,3 +141,20 @@ Sur le SHA `d459dade837ddb25acf4f700f95bfdd34b8d49b1`, GitHub Actions run #49 (`
 Les cinq assertions ajoutées couvrent : destruction idempotente et cache vidé ; refus des appels runtime après destruction ; indépendance du cache B après destruction de A ; destruction séparée de B ; `clear()` suivi d'une réutilisation puis `dispose()`.
 
 Une première exécution de cette branche a échoué sur deux tests de panne qui injectaient encore l'erreur dans l'ancien point d'entrée global `GTS3.GHI.context()`. Le filtre factory utilisant maintenant un contexte privé, les tests ont été corrigés pour injecter la panne sur le chemin V2 effectivement appelé par `params()`. Le run final #49 passe. Cette validation automatisée ne remplace ni écoute, ni DAW, ni essai MIDI matériel.
+
+## 14. Primitive EventPipeline indépendant (non branché au transport)
+
+Un module portable `src/v3/event-pipeline.js` expose `GTS3.createEventPipeline()`. Il ne patch pas `tickEvents`, ne crée pas de singleton et ne dépend ni du DOM, ni de l'audio, ni du MIDI. Chaque pipeline possède son propre registre.
+
+Contrat :
+- `add(id, filter, {priority, enabled})` : ajoute une fonction ou une instance exposant `filter()` ; ID et référence de filtre uniques dans le pipeline ;
+- ordre stable : priorité numérique croissante, puis ordre d'enregistrement ;
+- `remove()`, `setEnabled()`, `clear()`, `list()` : gestion explicite du registre ;
+- `process(S, events, tick)` : chaîne séquentiellement les filtres ; sans filtre actif, renvoie le tableau d'origine ;
+- erreur ou valeur de retour non-tableau : filtre fautif désactivé, événements précédents conservés, notification `onError`, filtres suivants continués ;
+- changements d'inscriptions pendant un traitement visibles au traitement suivant (snapshot par tick) ;
+- `dispose()` vide le registre et bloque les traitements ultérieurs, sans appeler implicitement `dispose()` sur les filtres : leur propriétaire les détruit explicitement.
+
+Une suite dédiée `tests/v3/test-event-pipeline.js` couvre priorités, ordre stable, instances GHI réelles, absence de modification du singleton, doublons, erreurs, réentrance, modifications pendant le traitement, isolation de deux pipelines et cycle de vie.
+
+**Limite importante :** ce primitive n'est pas encore connecté à `tickEvents`, au transport, aux pistes ou au mixer. Il prouve l'existence d'une chaîne multi-filtre isolée, pas encore l'exécution simultanée de plusieurs instruments GHI dans le séquenceur. Le branchement au chemin de génération doit rester un chantier distinct avec preuve GHI OFF byte-identique.
