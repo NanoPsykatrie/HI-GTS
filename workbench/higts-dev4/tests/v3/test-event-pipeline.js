@@ -40,6 +40,11 @@ ok(p.setEnabled('same-b', false) && !p.setEnabled('absent', true), 'setEnabled()
 ok(p.process(S, input, 0).map(e => e.id).join('|') === 'source|early|late',
   'un filtre désactivé ne participe plus au traitement');
 ok(throws(() => p.add('late', () => input), /already registered/), 'les identifiants dupliqués sont refusés');
+const uniqueFilter = (state, evs) => evs;
+p.add('unique-once', uniqueFilter);
+ok(throws(() => p.add('unique-twice', uniqueFilter), /instance already registered/),
+  'une même instance de filtre ne peut pas être enregistrée deux fois sous des IDs différents');
+p.remove('unique-once');
 ok(throws(() => p.add('bad-priority', () => input, { priority: Infinity }), /finite/), 'les priorités non finies sont refusées');
 ok(throws(() => p.add('bad-filter', null), /function/), 'les filtres invalides sont refusés');
 
