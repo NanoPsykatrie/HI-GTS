@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 /* Contrat de séparation : le bundle embarquable ne doit pas auto-installer l'adaptateur UI/singleton GHI. */
-const fs = require('fs'), path = require('path');
+const fs = require('fs'), path = require('path'), vm = require('vm');
 const root = path.join(__dirname, '../..');
 const portablePath = path.join(root, 'dist/gts3-engine.js');
 const appPath = path.join(root, 'index.html');
@@ -19,9 +19,9 @@ ok(app.includes('GTS3.ghi = (() =>') && app.includes('GTS3.v2.installTickFilter(
   'le bundle application conserve l’adaptateur historique et son branchement tickEvents');
 
 try {
-  delete global.GTS3;
-  require(portablePath);
-  const G = global.GTS3;
+  const sandbox = { console };
+  vm.runInNewContext(portable, sandbox, { filename: 'gts3-engine.js' });
+  const G = sandbox.GTS3;
   ok(!!G && typeof G.createGhiFilter === 'function' && typeof G.GHI.createFilterContext === 'function' &&
     typeof G.createEventPipeline === 'function' && typeof G.tickEventsWithPipeline === 'function',
     'le bundle portable s’évalue sous Node sans navigateur et expose les API explicites');
