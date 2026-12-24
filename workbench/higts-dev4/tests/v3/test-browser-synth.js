@@ -162,14 +162,19 @@ const hfRatio = (x, a, b) => { a = Math.floor(a * SR); b = Math.floor(b * SR); l
     let rejectsTrigger = false, rejectsParam = false;
     try { a.trigger({ id: 'kick', vel: 100, dur: 1 }, .1, .125); } catch (e) { rejectsTrigger = /disposed/.test(e.message); }
     try { a.setParam('acid.cut', .2); } catch (e) { rejectsParam = /disposed/.test(e.message); }
+    const rejectsLifecycleApi = [
+      () => a.noteOn('acid', 60, 100), () => a.noteOff('acid', 60), () => a.allNotesOff(),
+      () => a.pitchBend('acid', 1), () => a.modWheel('acid', .5), () => a.cc('acid', 74, 64),
+      () => a.setStep(.2)
+    ].every(fn => { try { fn(); return false; } catch (e) { return /disposed/.test(e.message); } });
     let bStillUsable = false;
     try { b.trigger({ id: 'kick', vel: 100, dur: 1 }, .2, .125); bStillUsable = true; } catch (e) { }
     const state = [a.disposed, b.disposed];
     b.dispose();
-    return { hasDispose, independent, rejectsTrigger, rejectsParam, bStillUsable, state, finalB: b.disposed };
+    return { hasDispose, independent, rejectsTrigger, rejectsParam, rejectsLifecycleApi, bStillUsable, state, finalB: b.disposed };
   });
   console.log('diag  synth lifecycle : ' + JSON.stringify(life));
-  ok(life.hasDispose && life.independent && life.rejectsTrigger && life.rejectsParam && life.bStillUsable &&
+  ok(life.hasDispose && life.independent && life.rejectsTrigger && life.rejectsParam && life.rejectsLifecycleApi && life.bStillUsable &&
     life.state[0] === true && life.state[1] === false && life.finalB === true,
     'instances synth : paramètres isolés, dispose idempotent, sources arrêtées et API fermée après destruction');
   await browser.close(); fin();
