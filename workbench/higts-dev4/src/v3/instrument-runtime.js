@@ -25,7 +25,9 @@ GTS3.createInstrumentRuntime = function (options) {
     const filtered = pipeline.process(S, identified, tick);
     GTS3.eventIdentity.assert(filtered);
     const dispatches = filtered.map(event => {
-      const result = registry.dispatch(event, when, stepDuration);
+      const eventOffset = Number.isFinite(+event.offset) ? +event.offset : 0;
+      const eventWhen = when + eventOffset * stepDuration;
+      const result = registry.dispatch(event, eventWhen, stepDuration);
       if (!result.audio.routed && !result.midi.routed) {
         try { onUnrouted({ event, result, tick }); } catch (ignored) { /* observateur non fiable */ }
       }
@@ -43,6 +45,15 @@ GTS3.createInstrumentRuntime = function (options) {
     return processEvents(S, raw, tick, when, stepDuration);
   }
 
+  function processTrackTick(S, tracks, tick, when, stepDuration, seed) {
+    assertActive();
+    if (!GTS3.TrackModel || typeof GTS3.TrackModel.eventsAtTick !== 'function') {
+      throw new Error('V3 TrackModel event source is unavailable');
+    }
+    const raw = GTS3.TrackModel.eventsAtTick(tracks, tick, seed);
+    return processEvents(S, raw, tick, when, stepDuration);
+  }
+
   function dispose() {
     if (disposed) return;
     if (ownsPipeline && typeof pipeline.dispose === 'function') pipeline.dispose();
@@ -51,7 +62,7 @@ GTS3.createInstrumentRuntime = function (options) {
   }
 
   return {
-    processEvents, processTick, dispose,
+    processEvents, processTick, processTrackTick, dispose,
     pipeline, registry,
     get disposed() { return disposed; }
   };
