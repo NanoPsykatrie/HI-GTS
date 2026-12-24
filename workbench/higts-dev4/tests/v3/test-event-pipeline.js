@@ -92,6 +92,32 @@ ok(lifecycle.disposed && lifecycle.size === 0 && throws(() => lifecycle.process(
   throws(() => lifecycle.add('after', () => input), /disposed/),
   'dispose() est idempotent, vide le registre et interdit les opérations ultérieures');
 
+const globalTickEvents = E.tickEvents;
+const explicitOff = GTS3.createEventPipeline();
+let offSame = true;
+for (let tk = 0; tk < 128; tk++) {
+  if (JSON.stringify(GTS3.tickEventsWithPipeline(S, null, null, tk, explicitOff)) !==
+      JSON.stringify(E.tickEvents(S, null, null, tk))) offSame = false;
+}
+ok(offSame && E.tickEvents === globalTickEvents,
+  'tickEventsWithPipeline avec pipeline vide est strictement égal au chemin historique GHI OFF et ne remplace pas tickEvents');
+
+const filterA = GTS3.createGhiFilter({ on: true, beh: 'TENSION', amount: 100 });
+const filterB = GTS3.createGhiFilter({ on: true, beh: 'TRANSFORM', amount: 100 });
+const pipelineA = GTS3.createEventPipeline(), pipelineB = GTS3.createEventPipeline();
+pipelineA.add('ghi', filterA); pipelineB.add('ghi', filterB);
+let independentOutputs = false;
+for (let tk = 0; tk < 256; tk++) {
+  const a = GTS3.tickEventsWithPipeline(S, null, null, tk, pipelineA);
+  const b = GTS3.tickEventsWithPipeline(S, null, null, tk, pipelineB);
+  if (JSON.stringify(a) !== JSON.stringify(b)) { independentOutputs = true; break; }
+}
+ok(independentOutputs && filterA.cacheSize > 0 && filterB.cacheSize > 0,
+  'deux pipelines explicites appliquent deux filtres GHI indépendants au même projet/tick');
+ok(E.tickEvents === globalTickEvents && GTS3.ghi.get().on === false,
+  'le chemin explicite n’active ni ne remplace le singleton GHI legacy');
+pipelineA.dispose(); pipelineB.dispose(); filterA.dispose(); filterB.dispose(); explicitOff.dispose();
+
 const after = E.tickEvents(S, null, null, 0);
 ok(JSON.stringify(after) === JSON.stringify(before), 'créer et utiliser des pipelines ne modifie pas tickEvents ni le runtime V2/V3');
 
