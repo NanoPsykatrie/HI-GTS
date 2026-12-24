@@ -129,19 +129,19 @@ function i5ReleaseAll() {
 }
 function i5Resub() {
   const I = I5.inst;
-  let found = null;
+  let found = null, migrated = false;
   if (I && I.inputId && typeof V4 !== 'undefined' && V4.ins) {
     for (const [name, port] of V4.ins) if (port.id === I.inputId) { found = [name, port]; break; }
   } else if (I && I.input && typeof V4 !== 'undefined' && V4.ins) {
     // Migration des préférences antérieures : résolution unique du nom vers l'ID stable.
     const port = V4.ins.get(I.input);
-    if (port) { I.inputId = port.id; found = [I.input, port]; }
+    if (port) { I.inputId = port.id; found = [I.input, port]; migrated = true; }
   }
   if (!I || !I.enabled) found = null;
   const nextId = found ? found[1].id : null;
   if (I5.routeId && I5.routeId !== nextId) i5ReleaseAll();
   I5.routeId = nextId;
-  if (found && I.input !== found[0]) {
+  if (found && (I.input !== found[0] || migrated)) {
     I.input = found[0];
     i5Store(I5_INST_KEY, I);
   }
