@@ -35,6 +35,26 @@ ok(Array.isArray(melodicOutput) && ghiPipeline.size === 2 && ghiA.cacheSize > 0 
 ok(GTS3.ghi.get().on === false, 'l’usage du pipeline GHI ne modifie pas le singleton historique');
 ghiPipeline.dispose(); ghiA.dispose(); ghiB.dispose();
 
+const routedA = GTS3.createGhiFilter({ on: true, beh: 'STABLE', amount: 100, root: 0, structure: 'mineure' });
+const routedB = GTS3.createGhiFilter({ on: true, beh: 'TENSION', amount: 100, root: 0, structure: 'mineure' });
+const fcA = GTS3.GHI.createFilterContext({ seed: 303, root: 0, scale: 'mineure', instrumentId: 'acid-instance-A', trackId: 'track-A', hash01: () => 0 });
+const fcB = GTS3.GHI.createFilterContext({ seed: 303, root: 0, scale: 'mineure', instrumentId: 'acid-instance-B', trackId: 'track-B', hash01: () => 0 });
+const routedEvents = [
+  { id: 'acid', instrumentId: 'acid-instance-A', trackId: 'track-A', note: 61, prev: 61 },
+  { id: 'acid', instrumentId: 'acid-instance-B', trackId: 'track-B', note: 61, prev: 61 },
+  { id: 'acid', instrumentId: 'acid-instance-A', trackId: 'other-track', note: 61, prev: 61 }
+];
+const routedPipeline = GTS3.createEventPipeline();
+routedPipeline.add('acid-A', (state, evs, tick) => routedA.filterWithContext(fcA, evs, tick), { priority: 10 });
+routedPipeline.add('acid-B', (state, evs, tick) => routedB.filterWithContext(fcB, evs, tick), { priority: 20 });
+const routedOutput = routedPipeline.process(S, routedEvents, 0);
+ok(routedOutput[0].note !== 61 && routedOutput[1].note !== 61 && routedOutput[2] === routedEvents[2],
+  'FilterContext instrumentId + trackId : le pipeline route chaque instance GHI à son instrument/track, sans toucher les autres');
+ok(routedEvents.every(e => e.note === 61) && routedOutput[0].instrumentId === 'acid-instance-A' &&
+  routedOutput[1].instrumentId === 'acid-instance-B',
+  'le routage multi-instance conserve les événements source et leurs identifiants stables');
+routedPipeline.dispose(); routedA.dispose(); routedB.dispose();
+
 ok(p.remove('same-a') && !p.remove('absent'), 'remove() retire une inscription existante et signale une ID absente');
 ok(p.setEnabled('same-b', false) && !p.setEnabled('absent', true), 'setEnabled() contrôle explicitement une inscription');
 ok(p.process(S, input, 0).map(e => e.id).join('|') === 'source|early|late',
