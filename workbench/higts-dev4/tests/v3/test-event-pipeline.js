@@ -23,9 +23,21 @@ ok(ordered.join('|') === 'source|early|same-a|same-b|late', 'ordre déterministe
 ok(input.length === 1 && input[0].id === 'source', 'le pipeline ne modifie pas le tableau source si les filtres respectent le contrat');
 ok(other.process(S, input, 0) === input && other.size === 0, 'le pipeline B reste indépendant du registre et de la sortie de A');
 
+const ghiA = GTS3.createGhiFilter({ on: true, beh: 'TENSION', amount: 100 });
+const ghiB = GTS3.createGhiFilter({ on: true, beh: 'TRANSFORM', amount: 100 });
+const ghiPipeline = GTS3.createEventPipeline();
+ghiPipeline.add('ghi-a', ghiA, { priority: 10 });
+ghiPipeline.add('ghi-b', ghiB, { priority: 20 });
+const melodicInput = [{ id: 'acid', note: 60, prev: 59, acc: true }, { id: 'lead', note: 64, prev: 62, acc: false }];
+const melodicOutput = ghiPipeline.process(S, melodicInput, 16);
+ok(Array.isArray(melodicOutput) && ghiPipeline.size === 2 && ghiA.cacheSize > 0 && ghiB.cacheSize > 0,
+  'le pipeline accepte des instances GHI réelles et chacune peuple son FilterContext privé');
+ok(GTS3.ghi.get().on === false, 'l’usage du pipeline GHI ne modifie pas le singleton historique');
+ghiPipeline.dispose(); ghiA.dispose(); ghiB.dispose();
+
 ok(p.remove('same-a') && !p.remove('absent'), 'remove() retire une inscription existante et signale une ID absente');
 ok(p.setEnabled('same-b', false) && !p.setEnabled('absent', true), 'setEnabled() contrôle explicitement une inscription');
-ok(p.process(S, input, 0).map(e => e.id).join('|') === 'source|early|same-b'.replace('|same-b', '') + '|late',
+ok(p.process(S, input, 0).map(e => e.id).join('|') === 'source|early|late',
   'un filtre désactivé ne participe plus au traitement');
 ok(throws(() => p.add('late', () => input), /already registered/), 'les identifiants dupliqués sont refusés');
 ok(throws(() => p.add('bad-priority', () => input, { priority: Infinity }), /finite/), 'les priorités non finies sont refusées');
