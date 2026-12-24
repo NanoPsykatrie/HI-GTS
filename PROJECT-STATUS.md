@@ -45,7 +45,7 @@ This is a conservative status ledger. It distinguishes what exists from what has
 
 ### Historical evidence
 
-- The original dev.3 and HIGTS dev.1 package baselines are separately recorded in [the archived CI baseline report](90-ARCHIVES/CI-BASELINE-2026-12-23.md).
+- The preserved dev.3 and HIGTS dev.1 packages, historical reports and audit records are indexed in the [archive index](90-ARCHIVES/INDEX.md).
 - PR #7 is merged into integration/higts-dev3-ghi only, not main. It corrected the browser test measurement point; it did not change synth engine code.
 
 ## Manual validation still required
