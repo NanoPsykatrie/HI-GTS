@@ -158,3 +158,14 @@ Contrat :
 Une suite dédiée `tests/v3/test-event-pipeline.js` couvre priorités, ordre stable, instances GHI réelles, absence de modification du singleton, doublons, erreurs, réentrance, modifications pendant le traitement, isolation de deux pipelines et cycle de vie.
 
 **Limite importante :** ce primitive n'est pas encore connecté à `tickEvents`, au transport, aux pistes ou au mixer. Il prouve l'existence d'une chaîne multi-filtre isolée, pas encore l'exécution simultanée de plusieurs instruments GHI dans le séquenceur. Le branchement au chemin de génération doit rester un chantier distinct avec preuve GHI OFF byte-identique.
+
+## 15. Source de tick explicite pour pipeline par instance
+
+Un premier pont opt-in est ajouté sans modifier le chemin historique :
+- `GTS3.v2.rawTickEvents(S, P, B, tick)` est le point d'accès unique au générateur brut ; il contourne le wrapper GHI global s'il est installé ;
+- `GTS3.tickEventsWithPipeline(S, P, B, tick, pipeline)` produit les événements bruts puis les passe au pipeline explicitement fourni ;
+- le helper ne remplace ni ne modifie `tickEvents`, ne change pas `GTS3.ghi` et ne choisit aucun pipeline global.
+
+Tests : pipeline vide = égalité profonde avec le chemin historique GHI OFF sur 128 ticks ; deux pipelines contenant des filtres GHI TENSION et TRANSFORM appliquent leurs sorties indépendantes au même projet ; la référence de `E.tickEvents` et le singleton historique restent inchangés.
+
+**Limite :** ce helper est un point d'entrée explicite pour un futur scheduler/runtime par instance. L'interface audio actuelle et le transport ne l'appellent pas encore. Le séquenceur principal continue d'utiliser son chemin historique tant que l'intégration et les tests de non-régression ne sont pas terminés.
