@@ -21,7 +21,8 @@ GTS3.createInstrumentRegistry = function (options) {
     if (!spec || typeof spec !== 'object') throw new TypeError('instrument registration must be an object');
     const instrumentId = spec.instrumentId, trackId = spec.trackId;
     if (!valid(instrumentId) || !valid(trackId)) throw new TypeError('instrumentId and trackId are required');
-    if (entries.has(instrumentId)) throw new Error('instrument already registered: ' + instrumentId);
+    const instrumentKey = instrumentId.trim(), trackKey = trackId.trim();
+    if (entries.has(instrumentKey)) throw new Error('instrument already registered: ' + instrumentKey);
     const roles = rolesOf(spec.roles);
     const audio = spec.audio || null, midi = spec.midi || null;
     if (audio && (typeof audio !== 'object' || typeof audio.trigger !== 'function')) {
@@ -31,11 +32,11 @@ GTS3.createInstrumentRegistry = function (options) {
       throw new TypeError('MIDI route must expose send(event, when, stepDuration)');
     }
     if (!audio && !midi) throw new TypeError('instrument requires an audio engine or MIDI route');
-    entries.set(instrumentId, {
-      instrumentId: instrumentId.trim(), trackId: trackId.trim(), roles: new Set(roles),
+    entries.set(instrumentKey, {
+      instrumentId: instrumentKey, trackId: trackKey, roles: new Set(roles),
       audio, midi, enabled: spec.enabled !== false, owned: spec.owned === true, dispatches: 0
     });
-    return instrumentId.trim();
+    return instrumentKey;
   }
 
   function match(event) {
