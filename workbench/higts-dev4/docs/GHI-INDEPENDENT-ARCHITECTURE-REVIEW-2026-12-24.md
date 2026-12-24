@@ -60,6 +60,8 @@ contextA.chord[0] = 11;                // référence interne du cache, pas une 
 
 Le test ne montre pas que cela arrive dans l'interface actuelle ; il montre que le contrat public ne l'empêche pas. La correction doit être vérifiée par un test de non-aliasing, pas seulement par une comparaison de sorties en usage nominal.
 
+Précision sur le chemin UI actuel : `src/ui6.js` appelle bien `G.ctxAt(S, tk, c)` dans `paintInner()` (ligne 42 environ), puis lit `x.root`, `x.scale`, `x.chord`, `x.chordSet`, `x.scaleSet` pour dessiner l'interface et composer un libellé. Dans le code inspecté, l'UI ne mute pas ces tableaux. La fuite est donc une faiblesse de l'API publique et un risque pour les futurs consommateurs/hosts, pas la preuve que l'interface actuelle corrompt déjà le cache en fonctionnement normal.
+
 #### Reproduction exécutée sur les sources publiées
 
 J'ai également exécuté un petit harness isolé dans un runtime JavaScript V8 (outil d'exécution, pas Node, Chromium ni le moteur complet). Il charge les **deux fichiers sources exacts** de la branche `feat/ghi-filter-factory-prototype`, avec des stubs minimaux pour `GTS3.v2` et `tickEvents`, puis appelle les API publiques. Blobs chargés :
