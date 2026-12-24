@@ -109,6 +109,6 @@ La suite du prototype introduit un module pur `src/v3/ghi-config.js` :
 
 `ghi-filter.js` consomme ce schéma partagé. `serialize.js` valide désormais `S.v3ghi` via `GTS3.GHIConfig.sane()`, sans exiger que `GTS3.ghi` ait été créé par l'adaptateur historique.
 
-L'interface `ui6.js` expose maintenant `GTS3.initGhiUI(filterInstance)` au lieu de capturer le singleton à l'import. Le bootstrap applicatif `ui2.js` lui injecte explicitement l'instance legacy après `v3Init()`. Le test navigateur HIGTS vérifie cette injection ; le contrat GHI vérifie la sérialisation d'un projet avec GHI sans adaptateur.
+L'interface `ui6.js` expose maintenant `GTS3.initGhiUI(filterInstance)` au lieu de capturer le singleton à l'import. Le fichier applicatif dédié `ui6-bootstrap.js`, chargé après `ui6.js` et avant `ui2.js`, lui injecte explicitement l'instance legacy. `ui2.js` reste strictement inchangé (contrat SHA V2). Le test navigateur HIGTS vérifie cette injection ; le contrat GHI vérifie la sérialisation d'un projet avec GHI sans adaptateur.
 
 **Limites restantes :** le build portable inclut encore `ghi-adapter.js`, le bootstrap web conserve donc son instance legacy globale ; le cache `MEMO` reste global ; `FilterContext`, EventPipeline, `dispose()` et la séparation des builds restent à réaliser dans des étapes dédiées. Cette extraction ne constitue pas encore une architecture plugin ni une preuve de multi-instance instrumentale.
