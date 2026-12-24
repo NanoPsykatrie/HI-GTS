@@ -139,10 +139,8 @@ function i5Resub() {
   }
   if (!I || !I.enabled) found = null;
   const nextId = found ? found[1].id : null;
-  if (I5.routeId !== nextId) {
-    i5ReleaseAll();
-    I5.routeId = nextId;
-  }
+  if (I5.routeId && I5.routeId !== nextId) i5ReleaseAll();
+  I5.routeId = nextId;
   if (found && I.input !== found[0]) {
     I.input = found[0];
     i5Store(I5_INST_KEY, I);
