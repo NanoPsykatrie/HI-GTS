@@ -1,21 +1,27 @@
 # CORE — GTS sequencing engine
 
 ## Mission
-The CORE is the deterministic sequencing and musical-generation foundation: tracks, patterns, styles, timing, project compatibility, transport and MIDI behavior.
 
-## Reference material currently in the repository
-- GTS V2.2 technical reports and compatibility documents are preserved inside the historical GTS package under `GTS psykatrie groove lab/`.
-- V3 dev.2-synth-exp and dev.3 snapshots are also preserved there.
-- The V2.2 candidate and its reported replay/test results are documented in the project history. Treat the reports as evidence to reproduce, not as a substitute for running the tests.
+CORE owns musical generation and event timing: tracks, patterns, styles, project compatibility, playback evolution, transport and MIDI behavior.
+
+## Source locations
+
+- Historical GTS V2.2/V3 packages and their reports are preserved under GTS psykatrie groove lab/.
+- The V3 dev.3 package is the preserved origin for the later V3 MIDI/transport modules used in the current dev.4 workbench.
+- The integrated candidate copy is workbench/higts-dev4/src/ on branch integration/higts-dev3-ghi, head 3221f2a6f39712ae3b6ab8d013f8777765ec0b20.
+
+See the [source-of-truth map](../00-START-HERE/SOURCE-OF-TRUTH-MAP.md) and the workbench's SOURCE-PROVENANCE.md before copying or changing code.
 
 ## Status
-**Candidate baseline: GTS V2.2. Not yet designated as the sole active source tree.**
 
-Do not copy an arbitrary `engine.js` from a later snapshot into this folder. Before extracting a canonical CORE, compare source hashes, dependencies, tests, serialization and MIDI behavior across the candidate snapshots.
+**V2.2 remains a compatibility candidate; no single production CORE source tree has been promoted.** The current integrated workbench is experimental and lives off main.
+
+V3 playback evolution is stateful: do not treat tickEvents() as a pure function. Preserve and test playback state, seek behavior and event ordering.
 
 ## Acceptance checklist
-- [ ] Reproduce the V2.2 test suite from a clean checkout.
-- [ ] Verify project load/save compatibility.
+
+- [ ] Reproduce the pinned workbench build and tests.
+- [ ] Preserve the V2 compatibility oracle and project load/save behavior.
 - [ ] Verify timing, transport and MIDI ordering in a real browser.
-- [ ] Record real hardware MIDI validation separately.
-- [ ] Establish a single canonical source directory and build command.
+- [ ] Record physical MIDI hardware validation separately.
+- [ ] Complete source-convergence review before promoting a canonical source tree.
