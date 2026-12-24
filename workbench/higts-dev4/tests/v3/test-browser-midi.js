@@ -39,6 +39,8 @@ const FAKE = () => {
   });
   await ev(() => window.__ins['Knobs'].emit([0x90, 45, 100]));
   ok(await ev(() => window.__noteOnCount === 1), 'Note-On ACID reçu sur l’entrée instrument sélectionnée');
+  await ev(() => window.__ins['Knobs'].emit([0x91, 60, 100]));
+  ok(await ev(() => window.__noteOnCount === 2), 'Note-On LEAD reçu sur le même port instrument');
   const rel0 = await ev(() => window.__releaseCount);
   await ev(() => { window.__oldKnobs = window.__ins['Knobs']; window.__replaceInputs([window.__ins['Clock In']]); });
   ok(await ev(n => window.__releaseCount === n, rel0 + 1), 'déconnexion de l’entrée active : allNotesOff appelé une fois');
@@ -65,7 +67,7 @@ const FAKE = () => {
   ok(rel4 === rel3 + 1, 'remappage de canal : notes de l’ancienne affectation libérées');
   await ev(() => { v4Ports(); v4Ports(); v4Ports(); });
   await ev(() => window.__ins['Clock In'].emit([0x90, 60, 100]));
-  ok(await ev(() => window.__noteOnCount === 2), 'trois rafraîchissements successifs : un seul gestionnaire MIDI effectif');
+  ok(await ev(() => window.__noteOnCount === 3), 'trois rafraîchissements successifs : un seul gestionnaire MIDI effectif');
   await p.locator('#i5on').uncheck();
   ok(await ev(() => I5.routeId === null), 'désactivation du mode instrument : route désabonnée et notes libérées');
   await p.waitForTimeout(50);
