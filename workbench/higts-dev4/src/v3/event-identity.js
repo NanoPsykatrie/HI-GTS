@@ -44,11 +44,10 @@ GTS3.eventIdentity = (() => {
         throw new TypeError('identity resolver must return non-empty trackId and instrumentId');
       }
       const trackId = identity.trackId.trim(), instrumentId = identity.instrumentId.trim();
-      const next = Object.assign({}, event, { id: roleId, roleId, trackId, instrumentId });
-      if (event.id !== next.id || event.roleId !== next.roleId ||
-          event.trackId !== next.trackId || event.instrumentId !== next.instrumentId) changed = true;
-      return changed || event.id !== next.id || event.roleId !== next.roleId ||
-        event.trackId !== next.trackId || event.instrumentId !== next.instrumentId ? next : event;
+      const eventChanged = event.id !== roleId || event.roleId !== roleId ||
+        event.trackId !== trackId || event.instrumentId !== instrumentId;
+      if (eventChanged) changed = true;
+      return eventChanged ? Object.assign({}, event, { id: roleId, roleId, trackId, instrumentId }) : event;
     });
     return changed ? out : events;
   }
