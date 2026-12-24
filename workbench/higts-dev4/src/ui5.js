@@ -65,18 +65,22 @@ voice = function (e, when, sd) {
 const i5_scheduleTick = scheduleTick;
 scheduleTick = function (tk, t0) {
   if (!internal || !ac || I5.snd !== 'gts') return i5_scheduleTick(tk, t0);
-  const sd = stepSec(S.bpm), when = t0 + swingOff(S, tk) * sd;
-  const events = tickEvents(S, PS.P, PS.B, tk);
-  const audioEvents = events.filter(e => !i5Targets().has(e.id));
-  if (audioEvents.length) {
-    I5D.events += audioEvents.length;
-    const late = (ac.currentTime - when) * 1000;
-    if (late > 0) { I5D.late += audioEvents.length; if (late > I5D.maxLateMs) I5D.maxLateMs = late; }
-    i5Engine();
-    I5.runtime.processEvents(S, audioEvents, tk, when, sd);
-  }
-  events.forEach(e => midiSend(e, when, sd)); // MIDI séquenceur/export conservent les événements, même en takeover audio
-  if (PS.P && tk > 0 && tk % 16 === 0) uiDirty = true;
+  const runTick = () => {
+    const sd = stepSec(S.bpm), when = t0 + swingOff(S, tk) * sd;
+    const events = tickEvents(S, PS.P, PS.B, tk);
+    const audioEvents = events.filter(e => !i5Targets().has(e.id));
+    if (audioEvents.length) {
+      I5D.events += audioEvents.length;
+      const late = (ac.currentTime - when) * 1000;
+      if (late > 0) { I5D.late += audioEvents.length; if (late > I5D.maxLateMs) I5D.maxLateMs = late; }
+      i5Engine();
+      I5.runtime.processEvents(S, audioEvents, tk, when, sd);
+    }
+    events.forEach(e => midiSend(e, when, sd)); // MIDI séquenceur/export conservent les événements, même en takeover audio
+    if (typeof v4Tick === 'function') v4Tick(tk, t0); // conserve Start/Clock/CC du wrapper V3 MIDI
+    if (PS.P && tk > 0 && tk % 16 === 0) uiDirty = true;
+  };
+  if (typeof v4WithBpm === 'function') v4WithBpm(runTick); else runTick();
 };
 
 /* ---------------- potards ---------------- */
