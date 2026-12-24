@@ -178,4 +178,31 @@ console.log('== 5. Isolation adversarial : aucune référence mutable ne sort du
     'DEF : les valeurs par défaut exposées sont gelées et ne peuvent pas contaminer replace({})');
 }
 
+console.log('== 6. Runtime GHI par instance : cache isolé et cycle de vie');
+{
+  const S = mk(E, 'acid', 303);
+  const config = { on: true, beh: 'STABLE', amount: 85, root: 0, structure: 'mineure' };
+  const a = GTS3.createGhiFilter(config), b = GTS3.createGhiFilter(config);
+  const ca = a.ctxAt(S, 32);
+  ok(a.cacheSize === 1 && b.cacheSize === 0,
+    'runtime : consulter A ne peuple pas le cache harmonique de B');
+  const cb = b.ctxAt(S, 32);
+  ok(deepEq(ca, cb) && a.cacheSize === 1 && b.cacheSize === 1,
+    'runtime : deux instances indépendantes gardent des contextes déterministes identiques');
+  a.clearCache();
+  ok(a.cacheSize === 0 && b.cacheSize === 1 && deepEq(b.ctxAt(S, 32), cb),
+    'clearCache() : vider A ne purge ni ne modifie le cache de B');
+  const raw = GTS3._rawTick(S, null, null, 32);
+  const activeOutput = a.filter(S, raw, 32);
+  a.dispose(); a.dispose();
+  ok(a.disposed && a.cacheSize === 0 && a.filter(S, raw, 32) === raw,
+    'dispose() : idempotent, libère le cache et rend le filtre inactif sans muter les événements');
+  let rejected = false; try { a.ctxAt(S, 32); } catch (e) { rejected = /disposed/.test(String(e)); }
+  ok(rejected && !b.disposed && b.cacheSize === 1 && deepEq(b.filter(S, raw, 32), b.filter(S, raw, 32)),
+    'dispose() : les accès contextuels à A sont rejetés, B reste opérationnel et isolé');
+  b.dispose();
+  ok(b.disposed && b.cacheSize === 0,
+    'dispose() : le cycle de vie du second runtime est indépendant');
+}
+
 fin();
