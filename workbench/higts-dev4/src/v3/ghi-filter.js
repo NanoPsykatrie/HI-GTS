@@ -5,18 +5,12 @@
    (copie superficielle des seuls événements changés) ; GHI inactif ou intensité 0 : le tableau d'origine est rendu TEL QUEL (même objet).
    Limite connue : le cache de progression de ghi-core.js (MEMO) reste global ; il est indexé par (réglages, graine) donc sans effet sur la sortie, mais son cycle de vie n'est pas encore propre à l'instance. */
 GTS3.createGhiFilter = (initial) => {
-  const own = GTS3.GHI.own, DEF = Object.freeze({ on: false, beh: 'STABLE', amount: 60, root: null, structure: null, bpc: 1, lockToo: false, acid: true, lead: true });
-  const copyAnchor = a => a && typeof a === 'object' ? { bar: a.bar, root: a.root, scale: a.scale, chord: Array.isArray(a.chord) ? a.chord.slice() : [], home: Array.isArray(a.home) ? a.home.slice() : [] } : null;
-  const copyConfig = c => Object.assign({}, c, { anchor: copyAnchor(c.anchor) });
-  let cfg = Object.assign({}, DEF);
-  const sane = c => { const o = Object.assign({}, DEF, c || {}); o.on = !!o.on; if (!['STABLE', 'TENSION', 'TRANSFORM', 'EXPLORE'].includes(o.beh)) o.beh = 'STABLE';
-    o.amount = GTS3.v2.clamp(+o.amount || 0, 0, 100); o.bpc = [1, 2, 4].includes(+o.bpc) ? +o.bpc : 1;
-    o.root = (o.root == null || o.root === '') ? null : (((+o.root | 0) % 12) + 12) % 12; o.structure = typeof o.structure === 'string' && own(GTS3.GHI.SCALES, o.structure) ? o.structure : null;
-    const a = o.anchor; o.anchor = null; if (a && typeof a === 'object' && Number.isInteger(a.bar) && a.bar >= 0 && own(GTS3.GHI.SCALES, a.scale) && Number.isInteger(a.root) && Array.isArray(a.chord) && Array.isArray(a.home) && ['M', 'm'].includes(a.chord[1]) && ['M', 'm'].includes(a.home[1])) o.anchor = { bar: a.bar, root: ((a.root % 12) + 12) % 12, scale: a.scale, chord: [((a.chord[0] | 0) % 12 + 12) % 12, a.chord[1]], home: [((a.home[0] | 0) % 12 + 12) % 12, a.home[1]] };
-    o.lockToo = !!o.lockToo; o.acid = o.acid !== false; o.lead = o.lead !== false; return o; };
+  const C = GTS3.GHIConfig, DEF = C.DEF;
+  let cfg = C.copy(DEF);
+  const sane = C.sane;
   const nameOf = iv => { const s = iv.join(); for (const k in GTS3.GHI.SCALES) if (GTS3.GHI.SCALES[k].join() === s) return k; return iv[2] === 3 ? 'mineure' : 'majeure'; };
   const params = (S, c) => ({ beh: c.beh, en: c.amount / 100, root: c.root == null ? (((S.root | 0) % 12) + 12) % 12 : c.root,
-    scale: c.structure || nameOf(GTS3.v2.scales()[S.scale] || [0, 2, 4, 5, 7, 9, 11]), bpc: c.bpc, anchor: c.anchor ? copyAnchor(c.anchor) : undefined });
+    scale: c.structure || nameOf(GTS3.v2.scales()[S.scale] || [0, 2, 4, 5, 7, 9, 11]), bpc: c.bpc, anchor: c.anchor ? C.copyAnchor(c.anchor) : undefined });
   const ctxAt = (S, tk, c = cfg) => GTS3.GHI.context(params(S, c), S.seed >>> 0, Math.floor(tk / 16));
   function filter(S, evs, tk, c = cfg) {
     if (!c.on || c.amount <= 0 || !evs.length) return evs;
