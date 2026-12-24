@@ -187,6 +187,5 @@ catch(e){let raw=null;try{raw=JSON.stringify(S);}catch(x){}
   const kept=raw?quarantine(raw):false;S=newState();buildTracks();
   bootMsg="Le projet enregistré a fait échouer la construction de l'interface. Démarrage sur un projet neuf"+(kept?" ; copie conservée (pgl1.corrupt).":".");}
 v3Init();/*V3 accroche : création du panneau V3*/
-if (typeof GTS3.initGhiUI === 'function' && GTS3.ghi) GTS3.initGhiUI(GTS3.ghi); // application legacy : injection explicite du filtre GHI
 bindPanels();refreshControls();syncFx();requestAnimationFrame(frame);if(bootMsg)msg(bootMsg);
 if(window.claude&&window.claude.use){window.claude.use('downloads').then(d=>{dl=d;}).catch(()=>{});}
