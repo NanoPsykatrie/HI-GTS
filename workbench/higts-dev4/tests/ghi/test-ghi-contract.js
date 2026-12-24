@@ -176,6 +176,22 @@ console.log('== 5. Isolation adversarial : aucune référence mutable ne sort du
   a.replace({});
   ok(defFrozen && (defMutationBlocked || a.get().amount === 60),
     'DEF : les valeurs par défaut exposées sont gelées et ne peuvent pas contaminer replace({})');
+
+  const aCacheBeforeDispose = a.cacheSize, bCacheBeforeDispose = b.cacheSize;
+  const bContextBeforeDispose = clone(b.ctxAt(S, 16));
+  a.dispose(); a.dispose();
+  let disposedAccessBlocked = false;
+  try { a.ctxAt(S, 16); } catch (e) { disposedAccessBlocked = /disposed/i.test(String(e && e.message)); }
+  ok(a.disposed && a.cacheSize === 0 && disposedAccessBlocked,
+    'dispose() : idempotent, vide le cache privé et bloque les accès runtime après destruction');
+  ok(aCacheBeforeDispose > 0 && bCacheBeforeDispose > 0 && !b.disposed && b.cacheSize > 0 &&
+    deepEq(b.ctxAt(S, 16), bContextBeforeDispose),
+    'dispose() de A ne vide pas le cache privé de B et ne perturbe pas son contexte');
+  let disposedFilterBlocked = false;
+  try { a.filter(S, raw, 16); } catch (e) { disposedFilterBlocked = /disposed/i.test(String(e && e.message)); }
+  ok(disposedFilterBlocked, 'un filtre détruit refuse aussi les traitements ultérieurs');
+  b.dispose();
+  ok(b.disposed && b.cacheSize === 0, 'dispose() libère aussi le cache de la seconde instance');
 }
 
 fin();
