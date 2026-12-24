@@ -11,7 +11,7 @@ let n = 0, fail = 0;
 const ok = (condition, label) => { n++; if (condition) console.log('ok   ', label); else { fail++; console.error('FAIL ', label); } };
 
 ok(portable.includes('GTS3.createGhiFilter') && portable.includes('GTS3.GHI.createFilterContext') &&
-  portable.includes('GTS3.createEventPipeline') && portable.includes('GTS3.eventIdentity'),
+  portable.includes('GTS3.createEventPipeline') && portable.includes('GTS3.eventIdentity') && portable.includes('GTS3.createInstrumentRegistry'),
   'le moteur portable conserve factory GHI, FilterContext et EventPipeline');
 ok(!portable.includes('GTS3.ghi = (() =>') && !portable.includes('GTS3.v2.installTickFilter((S, evs, tk)'),
   'le moteur portable ne crée pas de singleton GTS3.ghi et ne branche pas tickEvents');
@@ -23,7 +23,7 @@ try {
   vm.runInNewContext(portable, sandbox, { filename: 'gts3-engine.js' });
   const G = sandbox.GTS3;
   ok(!!G && typeof G.createGhiFilter === 'function' && typeof G.GHI.createFilterContext === 'function' &&
-    typeof G.createEventPipeline === 'function' && typeof G.tickEventsWithPipeline === 'function' && !!G.eventIdentity,
+    typeof G.createEventPipeline === 'function' && typeof G.tickEventsWithPipeline === 'function' && !!G.eventIdentity && typeof G.createInstrumentRegistry === 'function',
     'le bundle portable s’évalue sous Node sans navigateur et expose les API explicites');
   ok(!G.ghi, 'l’évaluation portable ne crée aucune instance GHI globale');
   const filter = G.createGhiFilter({ on: true, amount: 100, acid: true });
