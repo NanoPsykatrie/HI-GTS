@@ -270,29 +270,50 @@ Chaque étape doit être livrée séparément et rester réversible. Ne pas comb
 
 ## 6.1 Vérification des runs CI publiés pour la PR #12
 
-Contrôle indépendant via l'API GitHub Actions le 24 décembre 2026. Ces runs valident le workflow déclenché par la PR #12 vers `integration/higts-dev3-ghi` ; ils ne sont **pas** des tests nouvellement exécutés par cette revue et ne valident pas la présente PR #13.
+Contrôle indépendant via l'API GitHub Actions et extraction du journal brut le 24 décembre 2026. Ces runs valident le workflow de la PR #12 vers `integration/higts-dev3-ghi` ; ils ne sont **pas** des tests nouvellement exécutés par cette revue et ne valident pas la présente PR #13.
 
 | Run | SHA réellement testé par le run | PR associée | Résultat GitHub | Étapes du job |
 |---|---|---|---|---|
 | [51470740607](https://github.com/NanoPsykatrie/HI-GTS/actions/runs/51470740607) (run #30) | `fc75b12245971e84877bbca52516b84464d71c0e` | #12 | `completed / success` | checkout, Node, Python, installation Playwright/Chromium, suite intégrée, upload artefact : toutes `completed / success` |
 | [51471834216](https://github.com/NanoPsykatrie/HI-GTS/actions/runs/51471834216) (run #31) | `ceb34c9bfab4876b83e70be9706fcaf32cb3e0b4` | #12 | `completed / success` | mêmes étapes : toutes `completed / success` |
 
-Environnement déclaré par le workflow : runner `ubuntu-latest`, Node 22, Python 3.13, Playwright et Chromium installés. Le job est nommé `GTS dev.3 + HIGTS dev.1 GHI integration`.
+Environnement déclaré : runner `ubuntu-latest`, Node 22, Python 3.13, Playwright et Chromium. Le job est nommé `GTS dev.3 + HIGTS dev.1 GHI integration`.
 
-**Ce qui est démontré :** GitHub Actions a exécuté sans échec le job d'intégration défini pour chacun de ces deux SHA, et toutes les étapes déclarées du job ont réussi.
+**Détail réellement extrait du journal brut du run #31 (SHA CEB34c9) :**
 
-**Ce qui ne l'est pas à partir des métadonnées API seules :** le détail de chaque assertion et les nombres précis (67/67, 23/23, 25/25, 35 OK/0 échec). Ceux-ci restent rapportés par le journal/compte rendu tant qu'ils ne sont pas extraits des logs bruts. Le succès du job ne transforme pas automatiquement le comptage local annoncé en résultat CI certifié.
+| Groupe | Vérifications consignées dans le journal |
+|---|---|
+| Build / CORE V3 | build déterministe OK ; V2 intact 11 ; portabilité 35 ; unit 126 ; compatibilité 59 ; musical 14 ; transport 55 ; CC 33 ; audit 30 ; limites MIDI 44 |
+| GHI | intégration 67 ; contrat 23 |
+| Régressions historiques | moteur 41 ; V2 30 ; V2.1 17 ; golden 3 ; B1 7 ; B4 6 ; B2-unit 11 |
+| Exports MIDI | validation Python des exports Acid, Hardtek, Core et Tribe : OK ; durées de piste identiques, `[15360]` |
+| Navigateur / Chromium | test-browser et test-browser-v2 : aucune erreur JS ; B4 35 ; B3 27 ; B2 9 ; V3-browser 39 ; V3-browser-midi 44 ; V3-browser-synth 45 ; V3-browser-dev3 52 ; C-harness 19 ; HIGTS-browser 25 |
 
-Pour le SHA de la revue indépendante initiale PR #13 (`99a78935b15fc94e295ea452297dfccd36b921c5`), aucun run `pull_request` n'est retourné. C'est cohérent avec le fait que sa PR cible la branche `feat/ghi-filter-factory-prototype`, qui n'est pas une branche cible listée dans le filtre `on.pull_request.branches` du workflow. Cela ne constitue pas un échec du code ; cela signifie simplement qu'aucun run de ce workflow n'est attaché à ce SHA.
+Le script affiche également **4 échecs attendus** lorsqu'il exécute le test B2 sur la référence historique V2.1 : cette référence sert de contrôle rouge pour vérifier que le test détecte bien l'ancien défaut. Le script classe explicitement cette situation comme attendue. Le résumé final du run #31 est **`0 échec(s)`**. Toutes les étapes GitHub du job, y compris l'upload de l'artefact, sont terminées avec succès.
 
+Le run #30 est confirmé `completed / success` avec toutes les étapes du job réussies ; je n'ai pas extrait ici son journal détaillé. Les nombres ci-dessus sont donc attribués **au seul SHA CEB34c9 / run #31**, pas rétroactivement au run #30.
 
+**Ce que cela établit :** la suite existante définie par `tests/run-all.sh` passe dans l'environnement CI déclaré, sur le SHA CEB34c9, et le build est reproductible deux fois dans ce run. Cela n'établit ni la qualité sonore, ni la correction musicale du GHI ON, ni la validation DAW/MIDI matériel.
+
+Pour le SHA actuel de la revue indépendante PR #13 (`2eff305c275aa5025d9f7f3de4af8be68274f5eb`), aucun run `pull_request` de ce workflow n'est retourné. C'est cohérent avec le filtre `on.pull_request.branches` : la PR #13 cible `feat/ghi-filter-factory-prototype`, branche qui ne figure pas dans la liste des branches cibles du workflow. La PR #13 ne change que ce rapport Markdown ; cette absence de run n'est pas un échec du code examiné.
+
+## 6.2 Limitation du déclenchement manuel du workflow
+
+Le fichier `.github/workflows/higts-dev4.yml` déclare `workflow_dispatch` sans restreindre la branche choisie, tandis que le job impose globalement `working-directory: workbench/higts-dev4`. Le SHA actuel de `main` (`69ef215d1bc72fcda668857e08f9f26c2cfe8047`) contient le workflow, mais **ne contient pas** le dossier `workbench/higts-dev4`.
+
+Il en résulte une limitation opérationnelle : un déclenchement manuel sélectionnant `main` ne dispose pas du répertoire de travail demandé et le job ne peut pas exécuter normalement ses commandes. Un déclenchement manuel sur une branche qui contient le workbench (par exemple `integration/higts-dev3-ghi`) est différent. Cette conclusion est déduite de l'arbre Git et de la configuration du workflow ; je n'ai pas lancé volontairement un dispatch voué à échouer.
+
+Correction CI à prévoir dans une PR dédiée : soit limiter explicitement le dispatch aux branches qui portent le workbench, soit retirer le `working-directory` global et effectuer une vérification d'existence avant d'exécuter les tests dans ce dossier. Ne pas modifier le workflow de `main` dans le cadre de cette revue GHI.
 ## 7. Risques et limites de cette revue
 
-- Analyse statique du code publié sur le SHA indiqué ; aucun test n'a été exécuté dans cette mission.
+- Analyse statique du code publié sur le SHA CEB34c9 et reproduction adversariale dans un harness JavaScript V8 isolé, chargé avec les blobs exacts de `ghi-core.js` et `ghi-filter.js`. Les valeurs avant/après et les limites du harness sont décrites en §2.
+- Le harness V8 utilisait des stubs minimaux pour `GTS3.v2` et `tickEvents`. Il ne s'agit **pas** d'une exécution Node du projet complet, ni du bundle construit, ni de Chromium, ni d'un DAW ou d'un hôte plugin.
+- Le journal CI du run #31 a été récupéré et vérifié séparément : il confirme la suite automatisée complète sur le SHA CEB34c9. Il ne valide pas le SHA de la présente revue et ne couvre pas les mutations adversariales décrites en §2, absentes des tests de contrat actuels.
 - Aucun profil CPU/mémoire ; les risques de churn et de croissance du cache sont des conséquences de la structure observée, pas des mesures de performance.
 - Aucun test multi-instance en DAW, aucune écoute, aucun test MIDI hardware.
-- Le comportement musical GHI ON n'est pas évalué ici.
+- Le comportement musical GHI ON n'est pas évalué auditivement.
 - Cette proposition ne valide ni VST3/AU, ni framework/plugin SDK, ni le choix de licence.
+- Aucun fichier runtime n'a été modifié dans cette revue ; aucun merge ni promotion de baseline n'a été effectué.
 
 ## 8. Verdict indépendant
 
