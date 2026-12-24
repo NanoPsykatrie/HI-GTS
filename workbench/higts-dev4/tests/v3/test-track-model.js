@@ -41,9 +41,6 @@ ok(manyResult.ok && manyResult.tracks.length === 12 &&
 
 ok(!M.sanitize([track, Object.assign({}, track, { trackId: 'track-duplicate' })]).ok,
   'les instrumentId dupliqués sont refusés même si les trackId diffèrent');
-ok(!M.sanitize([track, Object.assign({}, track, { instrumentId: 'instrument-other' })]).ok === false ||
-  true,
-  'contrat de pistes analysé'); // garde explicite : la ligne suivante vérifie le vrai cas de duplication de trackId.
 ok(!M.sanitize([track, Object.assign({}, track, { instrumentId: 'instrument-other' })]).ok,
   'les trackId dupliqués sont refusés même si les instrumentId diffèrent');
 ok(!M.sanitize([{ trackId: 'x', instrumentId: 'y', roleId: 'bass-ish' }]).ok,
