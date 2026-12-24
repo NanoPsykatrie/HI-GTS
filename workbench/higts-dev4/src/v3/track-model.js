@@ -1,0 +1,121 @@
+/* GTS V3 — modèle de pistes/instances indépendant du moteur sonore et du générateur.
+   Une piste possède son rôle, sa programmation, son générateur, son instrument, son mixer et sa route MIDI.
+   Changer instrument.engineId ou instrument.params ne réécrit jamais pattern.steps. */
+GTS3.TrackModel = (() => {
+  const ROLES = Object.freeze([
+    'kick', 'clap', 'hat', 'perc', 'acid', 'lead', 'bass', 'bassline', 'poly-synth'
+  ]);
+  const GENERATORS = Object.freeze(['manual', 'style', 'algorithm', 'ai', 'external-midi', 'imported']);
+  const FAMILIES = Object.freeze(['drum', 'synth', 'sample', 'external-midi']);
+  const DRUM_ROLES = new Set(['kick', 'clap', 'hat', 'perc']);
+  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const validId = x => typeof x === 'string' && x.trim().length > 0 && x.trim().length <= 120;
+  const obj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+  const clone = x => JSON.parse(JSON.stringify(x));
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const number = (x, d, a, b, notes, label) => {
+    const n = Number(x);
+    if (!Number.isFinite(n)) { if (x !== undefined) notes.push(label + ' invalide : valeur par défaut.'); return d; }
+    const v = clamp(n, a, b);
+    if (v !== n) notes.push(label + ' hors plage : valeur limitée.');
+    return v;
+  };
+  const boolean = (x, d) => x === undefined ? d : !!x;
+  const plain = (x, d) => obj(x) ? clone(x) : clone(d);
+  const familyFor = role => DRUM_ROLES.has(role) ? 'drum' : 'synth';
+
+  function create(spec) {
+    const r = sanitize([spec]);
+    if (!r.ok) throw new TypeError(r.error);
+    return r.tracks[0];
+  }
+
+  function sanitize(input) {
+    if (!Array.isArray(input)) return { ok: false, error: 'v3tracks doit être un tableau', tracks: [], notes: [] };
+    const notes = [], tracks = [], trackIds = new Set(), instrumentIds = new Set();
+    for (let i = 0; i < input.length; i++) {
+      const x = input[i], at = 'v3tracks[' + i + ']';
+      if (!obj(x)) return { ok: false, error: at + ' doit être un objet', tracks: [], notes };
+      if (!validId(x.trackId)) return { ok: false, error: at + '.trackId absent ou invalide', tracks: [], notes };
+      if (!validId(x.instrumentId)) return { ok: false, error: at + '.instrumentId absent ou invalide', tracks: [], notes };
+      const trackId = x.trackId.trim(), instrumentId = x.instrumentId.trim();
+      if (trackIds.has(trackId)) return { ok: false, error: 'trackId dupliqué : ' + trackId, tracks: [], notes };
+      if (instrumentIds.has(instrumentId)) return { ok: false, error: 'instrumentId dupliqué : ' + instrumentId, tracks: [], notes };
+      trackIds.add(trackId); instrumentIds.add(instrumentId);
+      if (!ROLES.includes(x.roleId)) return { ok: false, error: at + '.roleId inconnu', tracks: [], notes };
+
+      const name = typeof x.name === 'string' && x.name.trim() ? x.name.trim().slice(0, 64) : x.roleId.toUpperCase();
+      const gen = obj(x.generator) ? x.generator : {};
+      let generatorType = GENERATORS.includes(gen.type) ? gen.type : 'manual';
+      if (gen.type !== undefined && generatorType !== gen.type) notes.push(at + '.generator.type inconnu : manual appliqué.');
+      const pattern = obj(x.pattern) ? x.pattern : {};
+      const rawLength = Number(pattern.length);
+      const length = Number.isInteger(rawLength) && rawLength >= 1 && rawLength <= 4096 ? rawLength : 16;
+      if (pattern.length !== undefined && length !== rawLength) notes.push(at + '.pattern.length invalide : 16 appliqué.');
+      const sourceSteps = Array.isArray(pattern.steps) ? pattern.steps : [];
+      if (sourceSteps.length > 4096) return { ok: false, error: at + '.pattern.steps dépasse 4096 pas', tracks: [], notes };
+      const steps = Array.from({ length }, (_, step) => {
+        const s = obj(sourceSteps[step]) ? sourceSteps[step] : {};
+        return {
+          on: boolean(s.on, false),
+          velocity: Math.round(number(s.velocity, 100, 1, 127, notes, at + '.pattern.steps[' + step + '].velocity')),
+          note: Math.round(number(s.note, 60, 0, 127, notes, at + '.pattern.steps[' + step + '].note')),
+          duration: number(s.duration, 1, .01, 4096, notes, at + '.pattern.steps[' + step + '].duration'),
+          accent: boolean(s.accent, false),
+          slide: boolean(s.slide, false),
+          probability: number(s.probability, 100, 0, 100, notes, at + '.pattern.steps[' + step + '].probability'),
+          offset: number(s.offset, 0, -0.5, 0.5, notes, at + '.pattern.steps[' + step + '].offset'),
+          ratchet: Math.round(number(s.ratchet, 1, 1, 16, notes, at + '.pattern.steps[' + step + '].ratchet')),
+          n: Math.round(number(s.n, 0, 0, 127, notes, at + '.pattern.steps[' + step + '].n'))
+        };
+      });
+      if (sourceSteps.length > length) notes.push(at + '.pattern.steps tronqués à la longueur du pattern.');
+      const inst = obj(x.instrument) ? x.instrument : {};
+      const family = FAMILIES.includes(inst.family) ? inst.family : familyFor(x.roleId);
+      if (inst.family !== undefined && family !== inst.family) notes.push(at + '.instrument.family inconnu : famille par rôle appliquée.');
+      const mixer = obj(x.mixer) ? x.mixer : {};
+      const midi = obj(x.midi) ? x.midi : {};
+      tracks.push({
+        trackId, instrumentId, roleId: x.roleId, name,
+        enabled: boolean(x.enabled, true),
+        generator: {
+          type: generatorType,
+          id: validId(gen.id) ? gen.id.trim() : generatorType,
+          params: plain(gen.params, {})
+        },
+        pattern: {
+          patternId: validId(pattern.patternId) ? pattern.patternId.trim() : trackId + ':pattern',
+          length, steps
+        },
+        instrument: {
+          family,
+          engineId: validId(inst.engineId) ? inst.engineId.trim() : null,
+          presetId: validId(inst.presetId) ? inst.presetId.trim() : null,
+          params: plain(inst.params, {})
+        },
+        mixer: {
+          gain: number(mixer.gain, 1, 0, 4, notes, at + '.mixer.gain'),
+          pan: number(mixer.pan, 0, -1, 1, notes, at + '.mixer.pan'),
+          mute: boolean(mixer.mute, false),
+          solo: boolean(mixer.solo, false),
+          groupId: validId(mixer.groupId) ? mixer.groupId.trim() : null,
+          sends: plain(mixer.sends, {})
+        },
+        midi: {
+          enabled: boolean(midi.enabled, false),
+          port: typeof midi.port === 'string' ? midi.port.slice(0, 120) : '',
+          channel: Math.round(number(midi.channel, 1, 1, 16, notes, at + '.midi.channel'))
+        }
+      });
+    }
+    return { ok: true, tracks, notes };
+  }
+
+  function assert(input) {
+    const r = sanitize(input);
+    if (!r.ok) throw new TypeError(r.error);
+    return true;
+  }
+
+  return Object.freeze({ ROLES, GENERATORS, FAMILIES, create, sanitize, assert });
+})();
