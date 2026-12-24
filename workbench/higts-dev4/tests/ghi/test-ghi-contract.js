@@ -124,4 +124,52 @@ G.set({ on: false });
 { let badG = 0, totG = 0; for (const beh of BEH) for (const st of STYLES) { G.set({ on: true, beh, amount: 100 }); const S = mk(E, st, 303, true), ps = E.playState(S), seq = []; for (let tk = 0; tk < 40 * 16; tk++) seq.push(E.tickEvents(S, ps.P, ps.B, tk));
     for (const pos of [5, 16, 33, 160, 303, 500, 639]) { const x = E.playState(S); for (let b = 1; b <= Math.floor((pos - 1) / 16); b++) E.evoBar(S, x.P, x.B, b); totG++; if (!deepEq(E.tickEvents(S, x.P, x.B, pos), seq[pos])) badG++; } }
   G.set(G.DEF); ok(badG === 0, `GHI ON + évolution : seek identique à la lecture séquentielle (${totG} sauts, ${badG} écarts) — le filtre est une fonction pure de (S, tick, événements)`); }
+
+console.log('== 5. Isolation adversarial : aucune référence mutable ne sort du filtre ou du cache');
+{
+  const S = mk(E, 'acid', 303);
+  const anchor = { bar: 0, root: 0, scale: 'mineure', chord: [0, 'm'], home: [0, 'm'] };
+  const config = { on: true, beh: 'STABLE', amount: 85, root: 0, structure: 'mineure', bpc: 1, anchor };
+  const a = GTS3.createGhiFilter(config), b = GTS3.createGhiFilter(config);
+  const beforeCtx = clone(b.ctxAt(S, 16));
+  const raw = GTS3._rawTick(S, null, null, 16);
+  const beforeB = b.filter(S, raw, 16);
+  const exposed = a.ctxAt(S, 16);
+  ['chord', 'home', 'nextChord', 'scaleSet', 'chordSet', 'next'].forEach(k => { if (Array.isArray(exposed[k]) && exposed[k].length) exposed[k][0] = 11; });
+  ok(deepEq(b.ctxAt(S, 16), beforeCtx) && deepEq(b.filter(S, raw, 16), beforeB),
+    'ctxAt : muter chord/home/nextChord/scaleSet/chordSet/next dans A ne contamine ni le contexte ni le filtre B (même clé de cache)');
+
+  const cfg0 = a.get();
+  cfg0.anchor.chord[0] = 8; cfg0.anchor.home[0] = 9;
+  ok(a.get().anchor.chord[0] === 0 && a.get().anchor.home[0] === 0,
+    'get() : les tableaux imbriqués de l’ancre sont des copies');
+
+  const setResult = a.set({ on: true, amount: 55, anchor });
+  setResult.amount = 1; setResult.anchor.chord[0] = 7; setResult.anchor.home[0] = 6;
+  ok(a.get().amount === 55 && a.get().anchor.chord[0] === 0 && a.get().anchor.home[0] === 0,
+    'set() : muter l’objet retourné ne modifie pas la configuration interne');
+
+  const replaceResult = a.replace({ on: true, amount: 44, anchor });
+  replaceResult.amount = 2; replaceResult.anchor.chord[0] = 5; replaceResult.anchor.home[0] = 4;
+  ok(a.get().amount === 44 && a.get().anchor.chord[0] === 0 && a.get().anchor.home[0] === 0,
+    'replace() : muter l’objet retourné ne modifie pas la configuration interne');
+
+  const p = a.params(S, a.get());
+  p.anchor.chord[0] = 10; p.anchor.home[0] = 11;
+  ok(a.get().anchor.chord[0] === 0 && a.get().anchor.home[0] === 0,
+    'params() : anchor est une copie et ne permet pas de modifier la configuration');
+
+  const coreCtx = GTS3.GHI.context(a.params(S, a.get()), S.seed >>> 0, 1);
+  coreCtx.chord[0] = 10; coreCtx.home[0] = 9; coreCtx.nextChord[0] = 8;
+  const coreCtxAgain = GTS3.GHI.context(a.params(S, a.get()), S.seed >>> 0, 1);
+  ok(coreCtxAgain.chord[0] !== 10 && coreCtxAgain.home[0] !== 9 && coreCtxAgain.nextChord[0] !== 8,
+    'GHI.context() : les tableaux retournés ne sont plus des références vers MEMO');
+
+  let defFrozen = Object.isFrozen(a.DEF), defMutationBlocked = false;
+  try { a.DEF.amount = 99; } catch (e) { defMutationBlocked = true; }
+  a.replace({});
+  ok(defFrozen && (defMutationBlocked || a.get().amount === 60),
+    'DEF : les valeurs par défaut exposées sont gelées et ne peuvent pas contaminer replace({})');
+}
+
 fin();
