@@ -11,7 +11,7 @@
  *                               sans <!doctype>, car l'hébergeur ajoute ce squelette).
  *
  * Les scripts sont concaténés dans cet ordre, dans UN SEUL scope global (pas de modules) :
- *   engine.js -> styles.js -> v3/*.js -> audio.js -> ui1.js -> ui3.js -> ui4.js -> synth3.js -> ui5.js -> ui2.js
+ *   engine.js -> styles.js -> v3/*.js -> audio.js -> ui1.js -> ui3.js -> ui4.js -> synth3.js -> ui5.js -> ui6.js -> ui6-bootstrap.js -> ui2.js
  * Cet ordre compte : ui2.js démarre l'application à la dernière ligne.
  */
 const fs = require('fs');
