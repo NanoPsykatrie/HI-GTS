@@ -26,3 +26,9 @@ Le resolver peut affecter deux événements de même rôle à deux instruments d
 ## Limites d'intégration
 
 Le runtime est un point d'entrée explicite utilisable par un futur scheduler, mais l'application appelle encore son chemin historique `scheduleTick → tickEvents → voice/midiSend`. Il ne s'agit donc pas encore du routage multi-instrument live de l'application. Avant de le brancher, il faut faire évoluer le modèle de pistes/projets, produire les IDs depuis les générateurs, puis partager le même pipeline entre lecture, export et rendu hors-ligne. Aucun test DAW, matériel, écoute ou mesure CPU n'est revendiqué.
+
+## Intégration scheduler application — première étape
+
+La branche applicative suivante (#41) remplace, uniquement lorsque le moteur `GTS Synth` est actif, le dispatch audio direct de `scheduleTick()` par `I5.runtime.processEvents()`. Les six rôles V2 sont enregistrés avec des IDs legacy distincts et pointent provisoirement vers la même instance GTS Synth ; le MIDI séquenceur continue d'utiliser `midiSend()`. Le mode Simple/V2 conserve le scheduler historique.
+
+Cela prouve le branchement du runtime au scheduler applicatif pour le moteur GTS Synth actuel, mais **pas** encore plusieurs moteurs audio indépendants par rôle ou plusieurs pistes du même rôle. Le modèle V2 ne génère toujours qu'un événement par rôle. Le registre permet plusieurs instances, mais le générateur et l'UI n'offrent pas encore leur création/édition/sauvegarde.
