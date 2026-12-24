@@ -198,8 +198,10 @@ console.log('== 6. Runtime GHI par instance : cache isolé et cycle de vie');
   a.dispose(); a.dispose();
   ok(a.disposed && a.cacheSize === 0 && a.filter(S, raw, 32) === raw,
     'dispose() : idempotent, libère le cache et rend le filtre inactif sans muter les événements');
-  let rejected = false; try { a.ctxAt(S, 32); } catch (e) { rejected = /disposed/.test(String(e)); }
-  ok(rejected && !b.disposed && b.cacheSize === 1 && deepEq(b.filter(S, raw, 32), bExpected),
+  let rejected = false, compareRejected = false;
+  try { a.ctxAt(S, 32); } catch (e) { rejected = /disposed/.test(String(e)); }
+  try { a.compare(S, 1); } catch (e) { compareRejected = /disposed/.test(String(e)); }
+  ok(rejected && compareRejected && !b.disposed && b.cacheSize === 1 && deepEq(b.filter(S, raw, 32), bExpected),
     'dispose() : les accès contextuels à A sont rejetés, B reste opérationnel et conserve sa sortie');
   b.dispose();
   ok(b.disposed && b.cacheSize === 0,
