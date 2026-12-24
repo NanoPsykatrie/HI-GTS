@@ -17,7 +17,7 @@ Réintégrer le GTS Synth dev.3 en conservant ses acquis :
 - presets JSON, contrôles en temps réel, MIDI Learn, Note On/Off, vélocité, accent, pitch bend et prise de contrôle ;
 - FX et routage déjà présents dans le moteur dev.3.
 
-Mais il faut étendre le mode Instrument et la modulation à toutes les voix. Le résultat recherché est un instrument jouable et automatisable depuis Ableton ou un autre DAW, aussi bien en composition qu'en performance. Les contrôles doivent être plus expressifs qu'une liste de CC affectés individuellement à quelques paramètres.
+Mais il faut étendre le mode Instrument et la modulation à toutes les voix. Le résultat recherché est un instrument jouable et automatisable depuis Ableton ou un autre DAW, aussi bien en composition qu'en performance. La cible est de **huit pistes instrumentales** : KICK, CLAP, HAT, PERC, ACID, LEAD, BASS et POLY SYNTH. Les contrôles doivent être plus expressifs qu'une liste de CC affectés individuellement à quelques paramètres.
 
 ## 2. Limites observées dans la référence dev.3
 
@@ -31,7 +31,7 @@ Les sources consultées de dev.3 (synth3.js, ui5.js et docs/26-V3-DEV3-SON-INSTR
 
 Ces limites décrivent la référence examinée ; elles ne prouvent pas que chaque comportement est défectueux. Elles déterminent ce qui manque pour atteindre l'objectif V1.
 
-## 3. Mode Instrument MIDI — six cibles autonomes
+## 3. Mode Instrument MIDI — huit pistes autonomes
 
 ### 3.1 Cibles à proposer
 
@@ -43,17 +43,21 @@ Le menu de destination d'un canal MIDI doit au minimum proposer :
 - PERC
 - ACID
 - LEAD
+- BASS (instrument de basse indépendant de l'Acid)
+- POLY SYNTH (instrument polyphonique généraliste, distinct du Lead dev.3)
 - DRUM KIT (compatibilité avec le mapping batterie GM dev.3)
 - Rien
 
 Les 16 canaux MIDI doivent pouvoir être configurés individuellement. Plusieurs canaux peuvent piloter la même cible si l'utilisateur le souhaite. Le mapping par défaut dev.3 peut être conservé comme préréglage, mais ne doit plus être la limite de l'architecture.
 
-Les cibles doivent être déclarées dans un registre de voix, et non dans une série de conditions codées en dur dans l'interface. L'ajout futur d'un Sub, d'une Bassline, d'un synthé polyphonique ou d'un autre instrument ne doit pas imposer de réécrire tout le routage MIDI.
+Les cibles doivent être déclarées dans un registre de voix, et non dans une série de conditions codées en dur dans l'interface. Les huit pistes ci-dessus constituent le socle initial. Le registre doit ensuite permettre d'ajouter d'autres couches sans réécrire le routage MIDI.
 
 ### 3.2 Sémantique des notes
 
 - **ACID :** hauteur MIDI, vélocité, accent, Note Off et legato/slide selon le chevauchement des notes.
-- **LEAD :** hauteur MIDI, vélocité, Note On/Off, polyphonie et pitch bend.
+- **LEAD :** hauteur MIDI, vélocité, Note On/Off, polyphonie et pitch bend ; il conserve son identité de Lead supersaw dev.3.
+- **BASS :** hauteur MIDI, vélocité, Note On/Off, pitch bend et comportement monophonique/polyphonique à définir ; cette voix produit un instrument de basse et non une bassline Acid préprogrammée. Elle doit convenir à plusieurs fonctions de basse, sans imposer une seule articulation ou un motif.
+- **POLY SYNTH :** hauteur MIDI, vélocité, Note On/Off, accords et polyphonie indépendante du Lead ; paramètres propres au moteur polyphonique et gestion correcte des voix simultanées.
 - **KICK / CLAP / HAT / PERC :** Note On déclenche la voix sélectionnée ; vélocité et contrôles de modulation agissent sur son caractère. Les sons one-shot gardent leur enveloppe propre. Note Off ne coupe pas brutalement un coup de batterie, sauf si un mode gate explicite est ajouté.
 - **DRUM KIT :** conserve le décodage GM de dev.3 (kick, clap/snare, hats fermés/ouverts, percussion), afin de ne pas casser les usages existants.
 
@@ -75,7 +79,7 @@ La prise de contrôle doit être réglable par cible :
 
 Créer un Modulation Engine indépendant de l'interface et de chaque moteur de génération musicale. Il expose un contrat commun, mais chaque voix déclare ses sources et destinations disponibles.
 
-Chaque piste instrumentale possède sa propre matrice : KICK, CLAP, HAT, PERC, ACID, LEAD et toute future voix enregistrée dans le registre d'instruments.
+Chacune des huit pistes instrumentales possède sa propre matrice : KICK, CLAP, HAT, PERC, ACID, LEAD, BASS et POLY SYNTH. Toute future voix enregistrée dans le registre reçoit le même contrat de modulation.
 
 Une matrice globale peut également piloter des destinations partagées (FX, retours, master), sous contrôle explicite de l'utilisateur.
 
@@ -140,8 +144,10 @@ La première version doit rendre modulables les paramètres pertinents de toutes
 | PERC | Accord, decay, FM |
 | ACID | Cutoff, résonance, env mod, decay, onde, slide, drive, accent |
 | LEAD | Cutoff, résonance, env mod, attaque, decay, sustain, release, detune, sub, chorus |
+| BASS | Hauteur/accord, forme ou mélange d'oscillateurs, filtre/cutoff, résonance, enveloppe, decay/release, drive/saturation, sub ou octave selon le design retenu |
+| POLY SYNTH | Oscillateurs/ondes, mélange, filtre/cutoff, résonance, enveloppes, release, detune/unison, largeur/stéréo et paramètres de voix/polyphonie selon le design retenu |
 
-Sur chaque voix, ajouter aussi les destinations communes pertinentes : niveau ; pan ; envoi delay ; envoi reverb.
+Sur chacune des huit voix, ajouter aussi les destinations communes pertinentes : niveau ; pan ; envoi delay ; envoi reverb. Les paramètres détaillés de BASS et POLY SYNTH sont des propositions de conception, pas des paramètres déjà implémentés.
 
 Destinations globales à prévoir dans une matrice FX / Master séparée : temps, feedback, tonalité et retour du delay ; retour de reverb ; saturation et glue master ; volume master avec garde-fous de gain et de sécurité.
 
@@ -212,14 +218,14 @@ La cible exacte du nombre de modulateurs et de routes simultanées sera arrêté
 | Étape | Livrable | Critère de sortie |
 |---|---|---|
 | **A — Restaurer la base dev.3** | Retrouver les fichiers modulaires, conserver skins, deux moteurs, presets et panneau Instrument | Build reproductible ; tests de référence passés ; ancienne configuration et presets conservés |
-| **B — Instrument sur six voix** | KICK, CLAP, HAT, PERC, ACID, LEAD comme destinations MIDI autonomes + DRUM KIT rétrocompatible | Chaque voix est pilotable depuis un canal MIDI ; pas de doublon ; prise de contrôle par piste |
+| **B — Instrument sur huit pistes** | KICK, CLAP, HAT, PERC, ACID, LEAD, BASS et POLY SYNTH comme destinations MIDI autonomes + DRUM KIT rétrocompatible | Huit pistes pilotables depuis les canaux MIDI ; pas de doublon ; prise de contrôle par piste |
 | **C — Contrat de modulation** | IDs stables, registre de sources/destinations, base + valeur modulée | Tests unitaires source, destination, limites, cumul et smoothing |
-| **D — MVP Mod Matrix** | Deux LFO par piste, enveloppe assignable, random, routes multiples et macros | Démonstration audible sur chacune des six pistes ; presets conservés |
+| **D — MVP Mod Matrix** | Deux LFO par piste, enveloppe assignable, random, routes multiples et macros sur les huit pistes | Démonstration audible sur chacune des huit pistes ; presets conservés |
 | **E — DAW et automation** | CC Learn étendu, expression, automation synchronisée et vérification loopMIDI/Ableton | Test avec vrai DAW, captures/messages bruts et automation vérifiée |
 | **F — FX/Mixer et extension** | Appliquer la modulation aux sends/FX/Master puis mixer extensible | Routes audio et mixage vérifiés individuellement et ensemble |
 | **G — Préparation plugin** | Paramètres exposables à l'hôte et backend audio découplé | Prototype hôte/standalone reproductible, sans prétendre qu'un wrapper Web Audio est un DSP natif |
 
-**Chemin rapide recommandé : A → B → C → D.** Cela restaure d'abord le bon instrument, rend les six voix pilotables, puis apporte la différence principale recherchée : une modulation réellement assignable sur chaque piste. E, F et G progressent ensuite sans bloquer cette première version utile.
+**Chemin rapide recommandé : A → B → C → D.** Cela restaure d'abord le bon instrument, rend les six voix pilotables, puis apporte la différence principale recherchée : une modulation réellement assignable sur chacune des huit pistes. E, F et G progressent ensuite sans bloquer cette première version utile.
 
 ## 12. Tests obligatoires
 
@@ -235,7 +241,7 @@ La cible exacte du nombre de modulateurs et de routes simultanées sera arrêté
 ### Modulation
 - chaque source vers au moins deux destinations ;
 - plusieurs sources vers une destination ;
-- chaque destination de chacune des six voix ;
+- chaque destination pertinente de chacune des huit pistes, y compris BASS et POLY SYNTH ;
 - profondeur zéro, polarité, inversion, courbe, smoothing et limites ;
 - LFO libre et synchronisé, redémarrage et phase libre ;
 - enveloppe de note et enveloppe one-shot ;
@@ -247,7 +253,7 @@ La cible exacte du nombre de modulateurs et de routes simultanées sera arrêté
 - vérifier par mesure que chaque route agit sur le bon AudioParam ou traitement ;
 - écouter le résultat, sur chaque voix séparément puis en arrangement ;
 - comparer modulation désactivée/activée au même niveau ;
-- tester les six pistes et plusieurs modulations simultanées ;
+- tester les huit pistes et plusieurs modulations simultanées ;
 - tester un DAW réel, pas seulement un faux Web MIDI ;
 - conserver les logs, SHA, navigateur, interface audio et limites du test.
 
@@ -257,7 +263,7 @@ Les tests hors-ligne ne remplacent pas l'écoute. Les faux messages MIDI ne remp
 
 À ne pas laisser retarder la première réintégration : MPE complet et MIDI 2.0 ; sidechain audio externe ; modulations audio-rate complexes sur toutes les destinations ; moteur DSP natif VST3/CLAP ; nombre illimité de modulateurs.
 
-Ces fonctions peuvent être étudiées après validation du socle six voix + matrice V1.
+Ces fonctions peuvent être étudiées après validation du socle huit pistes + matrice V1.
 
 ## 14. Garde-fous d'architecture
 
@@ -272,4 +278,4 @@ Ces fonctions peuvent être étudiées après validation du socle six voix + mat
 
 ---
 
-**Priorité pour la suite :** réintégrer le panneau et le moteur dev.3, étendre immédiatement le mode Instrument aux six voix, puis mettre en place une matrice de modulation commune réellement assignable sur chacune d'elles.
+**Priorité pour la suite :** réintégrer le panneau et le moteur dev.3, construire les deux voix manquantes BASS et POLY SYNTH, étendre le mode Instrument aux huit pistes, puis mettre en place une matrice de modulation commune réellement assignable sur chacune d'elles.
