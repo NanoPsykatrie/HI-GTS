@@ -174,6 +174,55 @@ Même prudence pour Acidcore : la coexistence d'une basse de soutien et d'une 30
 
 **Conclusion musicale :** les motifs générés doivent être nommés « exemples d'audition / propositions » et non « profils validés ». Pour Mental Tribe, il existe maintenant des pistes documentaires et des références d'écoute nommées ; il reste à établir par l'oreille et le relevé ce qui relève de traits fréquents, de variations régionales ou de choix de producteurs.
 
+
+### 4.4 Repères rythmiques reproductibles et corpus à écouter
+
+#### A. Deux grilles de référence sourcées — Psytrance
+
+Bonedo donne assez d'informations pour produire un **fixture de grille** reproductible, sans inventer les subdivisions :
+
+Paramètres : 4/4, PPQ 480, une noire = 480 ticks, une double croche = 120 ticks, une mesure = 1 920 ticks.
+
+| Variante | Kick (ticks, 1 mesure) | Basse (ticks, 1 mesure) | Durée indicative de note | Ce qui est effectivement documenté |
+|---|---|---|---|---|
+| KBBB / rolling | 0, 480, 960, 1 440 | 120, 240, 360 ; 600, 720, 840 ; 1 080, 1 200, 1 320 ; 1 560, 1 680, 1 800 | basses ≈120 ticks chacune ; kick sonore ≤240 ticks | kick sur chaque noire ; trois doubles croches après chaque kick ; la première basse après le kick est moins forte ; notes courtes, attaques distinctes |
+| Offbeat | 0, 480, 960, 1 440 | 240, 720, 1 200, 1 680 | ≈240 ticks | une croche après chaque kick, avec une durée d'une croche |
+
+Ces positions résultent de l'arithmétique PPQ, pas d'une transcription d'un morceau. La source ne fixe **aucune valeur absolue de vélocité** pour la première basse : seule sa réduction relative est décrite. Elle mentionne également triplets et swing, mais le texte accessible ne fournit pas de positions chiffrées suffisamment explicites ; ne pas inventer leur grille au nom de la source.
+
+Attention à une distinction essentielle pour le modèle : « kick ≤ une croche » décrit la longueur sonore recherchée de la kick dans le tutoriel, pas nécessairement la durée du message MIDI Note On. Avec un one-shot sample ou une voix à décroissance autonome, `NoteEvent.durTicks` peut ne pas commander la queue audio. La spec doit séparer durée de gate MIDI et enveloppe/décroissance DSP.
+
+La source insiste aussi sur la continuité de la queue du kick vers la première note de basse, sur leur phase et sur les annulations possibles. Elle demande de ne pas laisser la queue d'une note de basse empiéter sur l'attaque de la suivante. Ces trois observations doivent devenir des paramètres/tests distincts, et non une seule propriété booléenne « overlap = false ».
+
+**Fixture recommandé pour Claude :** ajouter ces deux grilles sous des IDs explicites `PSY-KBBB-SOURCE-PRACTICE` et `PSY-OFFBEAT-SOURCE-PRACTICE`, étiquetées `[P]` selon la taxonomie de la spec. Elles servent d'ancrage de production ; elles ne valident pas à elles seules Full-On, Darkpsy, Forest ou Progressive Psytrance.
+
+#### B. Shortlist d'enregistrements — tous « à écouter », aucun « analysé »
+
+Le but est de donner un corpus concret à la prochaine passe. Les étiquettes ci-dessous décrivent la source de classification, pas un jugement que nous aurions porté à l'écoute.
+
+| Axe | Enregistrement / collection candidate | Pourquoi l'inclure | Force du repère / réserve |
+|---|---|---|---|
+| Mental Tribe / mélange tekno | **Kvadral — Weltschmerz** (2025), notamment *The Tribe*, *Substances*, *Unreal Estates* | L'artiste décrit l'album comme inspiré par Tribe, Hardtek, Mental et Acid ; les tags Bandcamp incluent Acidcore, Freetekno, Hardtek et Mental Tribe | Bon candidat d'écoute de scène, mais l'album est volontairement hybride, donc pas un « modèle pur » |
+| Mental Tribe / Onirism | **Onirism 01** : Nevraltik — *And If Time Stopped?* ; Korüs — *Paranoid Park* ; Ivarios — *Levitate By Frequency* ; Baarek & Korüs — *Sumerian* | La page du label et sa communauté identifient le projet à la sphère tekno/mental/tribe | Collection curatoriale utile ; pas de mesures de kick/basse publiées |
+| Mental Tribe / Onirism | **Onirism 02** : Bini — *Hoodoo* ; Baarek — *Bells Travel* ; Monochrome — *Akrobat* ; Nevraltik vs Korüs — *Pater Noster* | Suite du corpus du label, même contexte de scène ; les 4 plages sont identifiables | À comparer à Onirism 01 pour variation d'artistes et d'arrangements |
+| Mental / hardtek / tribe | **Zoferos — Tribalist** (compilation 2021 de titres 2014–2016, 150–175 BPM annoncés) | Tags artiste/plateforme : acid tekno, free tekno, hardtekno, mental tekno, tribe tekno | Bon comparatif de bord ; ne pas supposer que chaque plage est Mental Tribe |
+| Mental Tribe (repère communautaire) | **Ratus — Vigilance** | Cité explicitement comme exemple de Mental Tribe dans un guide communautaire | Repère de confiance faible ; retrouver une source audio stable et vérifier l'identité exacte du titre avant analyse |
+| Acidcore → psycore | **The Speed Freak — Citrus**, sur *Return To Speed City* (œuvre donnée comme datant de 1993) | Un article de scène décrit explicitement le départ comme de l'« ordinary acidcore » qui évolue vers des effets psychédéliques | Très bon cas historique de frontière de genre ; ne représente pas seul tout l'Acidcore contemporain |
+| Acidcore / Mental / tribecore | **TeKnoSensei — MENTALCORE [FreeEP2020]** | Tags auto-déclarés par la page : Acidcore, Mental Tribe, tribecore, entre autres | Cas hybride/auto-classé, pas une source neutre |
+| Darkpsy / Forest | **Atriohm — Ukalen** (2009) ; autres pistes : Derango, Arjuna, Farebi Jalebi, Traskel, Hutti Heita | Un guide de sous-genres cite *Ukalen* comme jalon dark/forest et distingue forêt organique, dark plus synthétique, et nuances de matinée | Source de curateur/guide, non analyse technique ; comparer les éléments réels plutôt que coder les adjectifs |
+| Progressive Psytrance | période Iboga / Iono (2007–2013) ; **Perfect Stranger** comme repère minimal | Un guide de sous-genres situe cette période comme une phase de référence et décrit l'approche Perfect Stranger comme plus minimaliste | Piste d'identification seulement ; choisir des titres précis avant le relevé |
+| Full-On | Morning Full-On milieu des années 2000 et Full-On Night | Le même guide distingue ces évolutions, dont une branche Full-On Night donnée autour de 148–150 BPM | Les exemples intégrés dans la page ne sont pas tous identifiés en texte ; compléter le corpus avec des pistes nommées avant validation |
+
+**Sélection minimale avant écoute :** 3 titres Mental/Tribe de deux labels/artistes différents ; *Citrus* + deux titres Acidcore plus récents ; 2 références par sous-profil Psytrance (générique, Full-On, Progressive Psytrance, Darkpsy, Forest). Un même titre ne doit pas servir simultanément de preuve à plusieurs genres sans être signalé comme hybride.
+
+#### C. Grille de relevé à remplir uniquement après écoute
+
+Pour chaque titre, noter : source/lien/version ; titre et artiste ; statut du genre (auto-étiquette, label, média, choix de l'analyste) ; BPM mesuré et méthode ; meter ; kick onset et durée acoustique estimée ; onset/durée des couches graves ; rôle(s) basses ; contour de pitch ; articulations et accents ; automation audible (cutoff, résonance, drive, volume) ; overlap kick-tail/basse ; overlap avec le kick suivant ; éléments de phase/spectre mesurables ; structure 4/8/16/32 mesures ; fills, breaks, ruptures et textures ; horodatages ; incertitude.
+
+La première écoute doit produire des **observations [OBS]** séparées des **interprétations [INT]** ; les faits tirés de sources gardent les marqueurs [S]/[P]/[F]/[N]/[G]/[H]/[R] originaux. Ne jamais coller les nouveaux marqueurs d'observation sur des affirmations sourcées comme s'ils étaient la même catégorie.
+
+Aucun des titres de cette shortlist n'a été écouté dans cet audit. Les titres Bandcamp repérés sont soumis aux conditions de leurs pages (« all rights reserved ») : cette revue référence les œuvres mais ne copie ni ne redistribue leurs fichiers audio.
+
 ## 5. Tests qui doivent être ajoutés avant d'accepter le prototype
 
 ### Relations
