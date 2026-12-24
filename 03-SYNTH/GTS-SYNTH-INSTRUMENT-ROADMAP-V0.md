@@ -395,6 +395,10 @@ Comparer niveau perçu, transitoires, grave, définition, fatigue, distorsion, b
 
 Le développement des instruments tonals est un axe central du produit, au même niveau que les drumkits. La distinction BASSE ≠ BASSLINE ≠ ACID doit être conservée ; POLY SYNTH doit être indépendant du Lead supersaw dev.3. Voir [GTS-TONAL-SYNTH-ENGINE-ARCHITECTURE-V0.md](GTS-TONAL-SYNTH-ENGINE-ARCHITECTURE-V0.md) pour les familles de Machines BASS, le véritable moteur polyphonique, les Machines LEAD, la richesse harmonique, l'accordage et les critères d'écoute/validation.
 
+### Console, bus, routing, effets et mastering
+
+La console est spécifiée séparément dans [GTS-MIXER-ROUTING-FX-MASTER-ARCHITECTURE-V0.md](GTS-MIXER-ROUTING-FX-MASTER-ARCHITECTURE-V0.md). Elle couvre les channel strips dynamiques par instance, groupes/VCA, bus et sous-groupes, retours FX, inserts, sidechain, matrice de routage audio, chaîne master, mesures et étape de mastering. Elle distingue explicitement la matrice de routage audio de la Mod Matrix.
+
 ## 12. Garde-fous
 
 - Ne pas modifier le moteur Simple V2 pour faire progresser GTS Synth.
