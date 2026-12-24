@@ -78,6 +78,7 @@ Résultat observé :
 | `params().anchor.home` | `0` | `= 7` | `get().anchor.home[0] = 7` | config interne modifiée |
 | objet retourné par `set()` | `on=true` | `ret.on=false` | `get().on=false` | config interne exposée |
 | objet retourné par `replace()` | `amount=60` | `ret.amount=3` | `get().amount=3` | config interne exposée |
+| propriété publique `DEF` | `amount=60` | `a.DEF.amount=99` puis `a.replace({})` | `a.get().amount=99` | defaults internes modifiables |
 
 C'est une **reproduction exécutée sur les sources publiées**, et non plus seulement une déduction statique. Elle prouve les chemins d'aliasing dans ce harness isolé. Elle ne constitue pas un test de l'application complète, du navigateur, du transport, de l'audio ou d'un hôte plugin. Aucun fichier du dépôt n'a été exécuté dans un clone local : l'accès réseau du conteneur de travail était indisponible ; les sources ont été récupérées par l'API GitHub puis évaluées directement dans le runtime V8.
 
@@ -96,6 +97,9 @@ Limite : ce résultat dépend du stub déterministe utilisé ; il ne signifie pa
 
 
 
+
+
+La propriété `DEF` est elle aussi rendue directement dans l'objet public de l'instance. J'ai testé : `a.DEF.amount` vaut 60 ; en affectant `a.DEF.amount = 99`, puis en appelant `a.replace({})`, `a.get().amount` vaut 99. Cela permet de changer les valeurs par défaut internes de cette instance sans passer par le validateur. Le défaut ne contamine pas l'autre filtre, mais il rend le contrat de configuration moins prévisible. `DEF` devrait être exposé comme snapshot ou objet profondément gelé.
 
 #### Corrections minimales avant de revendiquer l'isolation
 
