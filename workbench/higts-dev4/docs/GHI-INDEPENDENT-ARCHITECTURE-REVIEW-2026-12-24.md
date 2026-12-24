@@ -7,7 +7,7 @@
 
 ## 1. Résumé exécutif
 
-La factory `createGhiFilter()` isole bien sa configuration et ses méthodes par fermeture, mais le produit reste raccordé à un singleton global par `ghi-adapter.js`. Le bundle dit portable inclut lui aussi cet adaptateur. La prochaine étape ne doit donc pas être un simple déplacement du cache : il faut séparer trois frontières :
+La factory `createGhiFilter()` possède bien une fermeture de configuration par instance, mais cette isolation n'est pas hermétique : plusieurs méthodes exposent des références mutables internes, et `ctxAt()` peut exposer des tableaux qui appartiennent au cache global `MEMO`. Le produit reste en outre raccordé à un singleton global par `ghi-adapter.js`. Le bundle dit portable inclut lui aussi cet adaptateur. La prochaine étape ne doit donc pas être un simple déplacement du cache : il faut séparer les frontières suivantes :
 
 1. **GHI Core** : calcul harmonique pur + runtime/cache explicitement possédé.
 2. **Event pipeline** : application explicite, une fois, par instance de moteur.
@@ -31,11 +31,50 @@ Le risque le plus important repéré en plus des cinq sujets déjà listés est 
 
 Les tests de contrat savent charger le moteur sans `ghi-adapter.js` et vérifier que la factory seule ne patch pas `tickEvents`. C'est une preuve utile du module isolé, mais cela ne décrit pas le bundle portable réellement produit par `build.js`, qui inclut aujourd'hui l'adaptateur.
 
+
+### 2.1 Deuxième passe — échappement de références mutables et portée réelle du mot « multi-instance »
+
+Cette passe est une lecture statique ligne par ligne de `ghi-filter.js`, `ghi-core.js` et du test de contrat, sur le même SHA de référence. Elle ne modifie aucun comportement et ne prétend pas avoir exécuté un reproducer.
+
+| Sujet | Preuve source | Constat |
+|---|---|---|
+| Référence mutable via `get()` | `ghi-filter.js:45` | `get: () => Object.assign({}, cfg)` ne fait qu'une copie superficielle. Si `cfg.anchor` existe, l'objet `anchor` et ses tableaux `chord/home` restent partagés avec la configuration interne. |
+| Référence mutable via `set()` / `replace()` | `ghi-filter.js:45` | Les deux méthodes retournent directement `cfg` après normalisation. L'appelant reçoit donc la référence exacte détenue par la fermeture et peut ensuite modifier `anchor` sans repasser par `sane()`. |
+| Paramètres exposés | `ghi-filter.js:16–18,45` | `params()` transmet `anchor: c.anchor` sans clone ; `params` est une méthode publique. Une mutation du résultat peut toucher la configuration fournie. |
+| Contexte exposé | `ghi-filter.js:18,45` + `ghi-core.js:59–62` | `ctxAt()` retourne le résultat de `GTS3.GHI.context()`. Cette fonction renvoie directement `c.chord`, `c.home` et `n.chord` issus des objets internes de `MEMO`, sans copie défensive. |
+| Cache mutable commun | `ghi-core.js:59–62` | `MEMO` est global au module. Deux filtres créés avec des paramètres identiques et la même graine utilisent la même entrée de cache. Si un appelant modifie un tableau obtenu par `ctxAt()`, il peut altérer la progression que l'autre filtre relira ensuite. Le partage n'est donc pas seulement une question de cycle de vie ou de performance : via l'API publique, il existe un chemin de contamination de données. |
+| Test d'isolation incomplet | `test-ghi-contract.js:91–98` | Le test change les réglages de A puis compare le résultat de `b.get()`. Il démontre l'indépendance du chemin normal `set/rebase/disable` entre deux configurations différentes ; il ne teste pas l'échappement d'objets retournés, ni deux instances partageant exactement la même clé de cache, ni la mutation de `ctxAt()`. |
+| Portée de « multi-instance » | `ghi-filter.js:21–27` | Les cibles sont identifiées uniquement par `e.id === 'acid'` / `'lead'`, puis par `S.tracks.find(x => x.id === e.id)`. Cela prouve plusieurs **instances de filtre** à configuration distincte, mais pas encore la prise en charge de plusieurs instrument instances Acid/Lead adressées par un `trackId/instanceId` stable. Le contrat ne doit pas laisser confondre ces deux niveaux. |
+
+#### Pourquoi le cache peut être contaminé
+
+Dans `ghi-core.js`, `prog(P, seed, bar)` place les objets de progression dans `MEMO`. `context(P, seed, bar)` renvoie ensuite `chord: c.chord`, `home: c.home` et `nextChord: n.chord` directement. Dans `ghi-filter.js`, `ctxAt()` est exposée publiquement dans l'objet retourné par la factory. Le chemin de fuite est donc réel dans le code :
+
+```js
+const a = GTS3.createGhiFilter(config);
+const b = GTS3.createGhiFilter(config); // mêmes paramètres et graine S
+const contextA = a.ctxAt(S, tick);
+contextA.chord[0] = 11;                // référence interne du cache, pas une copie
+// un ctxAt()/filter() ultérieur de b peut relire l'entrée ainsi mutée
+```
+
+Le test ne montre pas que cela arrive dans l'interface actuelle ; il montre que le contrat public ne l'empêche pas. La correction doit être vérifiée par un test de non-aliasing, pas seulement par une comparaison de sorties en usage nominal.
+
+#### Corrections minimales avant de revendiquer l'isolation
+
+1. Retourner des snapshots défensifs depuis `get()`, `set()` et `replace()` (y compris les tableaux imbriqués).
+2. Ne pas exposer `params()` ou `ctxAt()` tels quels en API publique ; sinon leurs résultats doivent être profondément immuables ou copiés.
+3. Dans `GTS3.GHI.context()`, retourner des copies gelées/copiées de `chord`, `home`, `nextChord` et des autres valeurs issues du cache.
+4. Si `MEMO` reste partagé, aucune référence mutable vers ses entrées ne doit sortir. Idéalement, le runtime/cache devient possédé par instance comme déjà recommandé en §3A.
+5. Clarifier dans la documentation : « instance de filtre » n'est pas encore synonyme de « piste/instrument GTS duplicable ».
+
+Tests adversariaux requis : mutation de `get().anchor`, de la valeur renvoyée par `set()`, de `params().anchor`, et de `ctxAt().chord/home/nextChord) ; deux instances avec exactement le même contexte ; alternance A/B ; comparaison de la progression avant/après. Le résultat attendu est qu'aucune mutation externe n'altère l'état ultérieur de la même instance ni celui d'une autre.
+
 ## 3. Analyse des cinq chantiers
 
 ### A. Cache `MEMO` — P1 avant host multi-slot soutenu
 
-**Risque établi :** partage global et absence de libération par instance. La clé inclut paramètres et graine, ce qui réduit le risque de contamination des résultats entre configurations ; ce n'est pas une preuve d'isolation du cycle de vie. Les tableaux peuvent croître avec la mesure la plus éloignée demandée. L'éviction globale au-delà de 24 clés peut provoquer des recomputations/cache churn lorsque plusieurs instances alternent.
+**Risque établi :** partage global et absence de libération par instance. La clé inclut paramètres et graine, ce qui isole les entrées nominales de configurations différentes, mais ne protège pas contre l'échappement des références mutables via `ctxAt()` (voir §2.1) : des instances ayant la même clé peuvent partager et altérer les mêmes tableaux de progression. Les tableaux peuvent croître avec la mesure la plus éloignée demandée. L'éviction globale au-delà de 24 clés peut provoquer des recomputations/cache churn lorsque plusieurs instances alternent.
 
 **Direction recommandée :**
 - Introduire un runtime GHI possédant son cache : `GTS3.GHI.createRuntime()` → `context/resolve/dispose`, ou équivalent.
@@ -116,7 +155,7 @@ Chaque étape doit être livrée séparément et rester réversible. Ne pas comb
 |---|---|---|
 | Compatibilité | oracle V2 historique, OFF et amount=0 | égalité profonde stricte sur les mêmes graines/styles/ticks ; aucun changement d'ordre ni d'objet OFF |
 | Déterminisme | mêmes contextes, ordre d'appel différent | mêmes notes et événements, quel que soit l'entrelacement des instances |
-| Isolation | A/B, seeds/configs différents, appels alternés | set/rebase/disable/dispose A n'affectent jamais B |
+| Isolation | A/B avec seeds/configs différents **et identiques** ; mutations adversariales des valeurs retournées | set/rebase/disable/dispose A n'affectent jamais B ; aucun objet mutable interne n'échappe par get/set/replace/params/ctxAt |
 | Cache | seeks très éloignés, beaucoup de configs | budget borné mesuré ; pas d'effacement global affectant les autres instances |
 | Cycle de vie | dispose répété puis appel API | désabonnement effectif, libération cache, comportement post-dispose documenté |
 | Double application | même stage enregistré deux fois / adapter + pipeline | rejet explicite ; aucun événement transformé deux fois |
@@ -135,8 +174,9 @@ Chaque étape doit être livrée séparément et rester réversible. Ne pas comb
 
 ## 8. Verdict indépendant
 
-**PASS WITH CONDITIONS** pour la factory comme prototype isolé.  
-**NOT READY** pour annoncer un moteur GHI produit multi-instance sans effets de bord ou une architecture plugin terminée.
+**PASS WITH CONDITIONS** pour l'existence de la factory et l'indépendance nominale de configurations détenues par fermeture.  
+**Isolation complète non démontrée et actuellement contournable par aliasing des références mutables** (`get/set/replace/params/ctxAt`).  
+**NOT READY** pour annoncer un moteur GHI multi-instance produit, multi-piste ou sans effets de bord, ou une architecture plugin terminée.
 
 Le premier chantier recommandé n'est pas `dispose()` seul : c'est l'extraction du **schéma/config pur et des consommateurs de `GTS3.ghi`**, puis `FilterContext`. Cela crée la frontière qui rendront cache par instance, pipeline, teardown et builds séparés cohérents.
 
