@@ -22,8 +22,8 @@ Chaque appel à `createGhiFilter()` crée une configuration, une ancre et des m�
 ## 3. Isolation des configurations
 `cfg` est une variable locale à la fermeture. `set`, `replace`, `rebase`, `clearAnchor` et `disable` n'agissent que sur l'instance appelée. Testé (instances A/B, réglages différents, sorties différentes, B inchangée après modification/rebase/désactivation de A).
 
-## 4. Isolation des caches — **NON isolée**
-`ghi-core.js` garde un cache de progression `MEMO` **global au module** (clé `JSON.stringify([réglages, graine])`, vidé au-delà de 24 entrées). Il n'a pas été modifié (le noyau reste identique à dev.1). La clé est déterministe et la valeur ne dépend que de la clé, donc le partage **ne devrait pas** changer les sorties ; cette hypothèse n'est testée qu'indirectement (deux instances aux réglages différents). Pas de test d'entrelacement intensif, pas de contrôle du cycle de vie par instance, pas de `dispose()`. À traiter avant tout usage multi-instance sérieux (plugin).
+## 4. Isolation des caches — état du prototype initial (historique)
+`ghi-core.js` utilisait initialement un cache `MEMO` **global au module** (clé `JSON.stringify([réglages, graine])`, vidé au-delà de 24 entrées). Cet état décrit le prototype initial et est désormais partiellement dépassé : depuis la section 12, chaque filtre créé par `createGhiFilter()` possède son propre `FilterContext`/cache et son `dispose()`. Le cache global historique reste disponible uniquement pour l'API `GTS3.GHI.context()` utilisée par l'adaptateur legacy. Cela ne supprime pas encore le singleton ni le wrapper `tickEvents` de cet adaptateur.
 
 ## 5. Gestion des erreurs
 - La **fabrique ne rattrape pas** les exceptions : `instance.filter(null, …)` lève. L'appelant décide.
@@ -85,7 +85,7 @@ Précision : la plupart de ces assertions agrègent de nombreux appels (le nombr
 `compare()` de la fabrique (une régression y a été trouvée par `ghi-integration`, pas par ce test), `rebase()` avec ancre sur contenu réel, l'entrelacement d'instances sur le cache `MEMO`, la durée de vie/`dispose`, l'interface graphique.
 
 ## 9. Limites connues
-- Cache `MEMO` global (section 4).
+- Cache `MEMO` global conservé pour l'API historique legacy ; les filtres factory possèdent désormais leur `FilterContext` privé (section 12).
 - Adaptateur de compatibilité à effet de bord à l'import et filtre global unique.
 - Pas de migration vers le pipeline événementiel (PR #4), pas de double chemin.
 - Les couvertures sont échantillonnées (4 styles × 4 graines, 64 mesures) : pas une preuve exhaustive.
@@ -111,7 +111,7 @@ La suite du prototype introduit un module pur `src/v3/ghi-config.js` :
 
 L'interface `ui6.js` expose maintenant `GTS3.initGhiUI(filterInstance)` au lieu de capturer le singleton à l'import. Le fichier applicatif dédié `ui6-bootstrap.js`, chargé après `ui6.js` et avant `ui2.js`, lui injecte explicitement l'instance legacy. `ui2.js` reste strictement inchangé (contrat SHA V2). Le test navigateur HIGTS vérifie cette injection ; le contrat GHI vérifie la sérialisation d'un projet avec GHI sans adaptateur.
 
-**Limites restantes :** le build portable inclut encore `ghi-adapter.js`, le bootstrap web conserve donc son instance legacy globale ; le cache `MEMO` reste global ; `FilterContext`, EventPipeline, `dispose()` et la séparation des builds restent à réaliser dans des étapes dédiées. Cette extraction ne constitue pas encore une architecture plugin ni une preuve de multi-instance instrumentale.
+**Limites restantes :** le build portable inclut encore `ghi-adapter.js`, le bootstrap web conserve donc son instance legacy globale ; le cache `MEMO` reste utilisé par cette API legacy, mais les filtres factory possèdent désormais leur `FilterContext` et `dispose()` (section 12). EventPipeline et la séparation des builds restent à réaliser. Cette extraction ne constitue pas encore une architecture plugin ni une preuve de multi-instance instrumentale.
 
 ## 12. FilterContext privé et cycle de vie par instance
 
