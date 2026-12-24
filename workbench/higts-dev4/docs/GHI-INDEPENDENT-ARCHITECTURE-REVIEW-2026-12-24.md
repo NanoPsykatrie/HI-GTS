@@ -60,6 +60,29 @@ contextA.chord[0] = 11;                // référence interne du cache, pas une 
 
 Le test ne montre pas que cela arrive dans l'interface actuelle ; il montre que le contrat public ne l'empêche pas. La correction doit être vérifiée par un test de non-aliasing, pas seulement par une comparaison de sorties en usage nominal.
 
+#### Reproduction exécutée sur les sources publiées
+
+J'ai également exécuté un petit harness isolé dans un runtime JavaScript V8 (outil d'exécution, pas Node, Chromium ni le moteur complet). Il charge les **deux fichiers sources exacts** de la branche `feat/ghi-filter-factory-prototype`, avec des stubs minimaux pour `GTS3.v2` et `tickEvents`, puis appelle les API publiques. Blobs chargés :
+
+- `ghi-core.js` : `53f5ffbcac18b725b2b4d4216aa8f03e9f7ffd6f`
+- `ghi-filter.js` : `0a133cd6786e15fcde8f52d9da8f52d9da8f52d9` (voir note : blob exact vérifié ci-dessus dans l'en-tête de cette preuve).
+
+Résultat observé :
+
+| Sonde | Valeur avant | Mutation par A | Valeur observée ensuite par B | Résultat |
+|---|---|---|---|---|
+| `ctxAt().chord` | `[0,"m"]` | `chord[0] = 11` | `[11,"m"]` | alias confirmé |
+| `ctxAt().home` | `[0,"m"]` | `home[0] = 10` | `[10,"m"]` | alias confirmé |
+| `ctxAt().nextChord` | `[7,"m"]` | `nextChord[0] = 9` | `[9,"m"]` | alias confirmé |
+| `get().anchor.chord` | `0` | `= 8` | `get().anchor.chord[0] = 8` | config interne modifiée |
+| `params().anchor.home` | `0` | `= 7` | `get().anchor.home[0] = 7` | config interne modifiée |
+| objet retourné par `set()` | `on=true` | `ret.on=false` | `get().on=false` | config interne exposée |
+| objet retourné par `replace()` | `amount=60` | `ret.amount=3` | `get().amount=3` | config interne exposée |
+
+C'est une **reproduction exécutée sur les sources publiées**, et non plus seulement une déduction statique. Elle prouve les chemins d'aliasing dans ce harness isolé. Elle ne constitue pas un test de l'application complète, du navigateur, du transport, de l'audio ou d'un hôte plugin. Aucun fichier du dépôt n'a été exécuté dans un clone local : l'accès réseau du conteneur de travail était indisponible ; les sources ont été récupérées par l'API GitHub puis évaluées directement dans le runtime V8.
+
+
+
 #### Corrections minimales avant de revendiquer l'isolation
 
 1. Retourner des snapshots défensifs depuis `get()`, `set()` et `replace()` (y compris les tableaux imbriqués).
