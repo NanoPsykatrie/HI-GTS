@@ -99,6 +99,16 @@ ok(multiEvents.length === 2 && multiEvents[0].roleId === 'acid' && multiEvents[1
   multiEvents[0].instrumentId !== multiEvents[1].instrumentId &&
   multiEvents[0].note === 45 && multiEvents[1].note === 52,
   'eventsAtTick génère deux pistes du même rôle avec des identités et hauteurs distinctes');
+const compiled = M.compile([patternA, patternB]);
+patternA.pattern.steps[0].note = 99;
+const compiledEvents = compiled.eventsAtTick(0, 303);
+ok(compiled.trackCount === 2 && compiledEvents[0].note === 45 && compiledEvents[1].note === 52,
+  'compile() crée un snapshot immuable réutilisable sans cloner/assainir tous les patterns à chaque tick');
+compiled.dispose();
+ok(compiled.disposed && compiled.trackCount === 0 &&
+  throws(() => compiled.eventsAtTick(0, 303), /disposed/),
+  'le snapshot de séquence possède un cycle de vie explicite et ferme la lecture après dispose');
+patternA.pattern.steps[0].note = 45;
 ok(M.eventsAtTick([patternA, patternB], 1, 303).length === 0 &&
   JSON.stringify(M.eventsAtTick([patternA, patternB], 0, 303)) === JSON.stringify(multiEvents),
   'lecture cyclique, pas vide et déterminisme par graine');
