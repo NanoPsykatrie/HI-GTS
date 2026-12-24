@@ -270,6 +270,13 @@ La sortie finale doit inclure le nombre de chacun, les commandes exactes, le cod
 - The HARD DATA, Tuomas Kinnunen, « Psycore – Cross-subcultural hybrids », 4 mai 2017, mention du Mental Tribe dans la scène tekno/tribe : https://www.theharddata.com/2017/05/04/psycore-cross-subcultural-hybrids/
 - Kovaydin.NET, « Mikä HC Techno? », passage « Tekno », avis communautaire explicitement subjectif/incomplet, mention du Mental Tribe et exemple Ratus – Vigilance : https://kovaydin.net/mika-kovaydinnet/mika-hc-techno/
 - Teknoboutik, « Pack Vinyles Mental Tribe », liste de 15 artistes, 3 labels, 8 sorties/28 extraits et texte éditorial sur les boucles/percussions/basses : https://teknoboutik.com/en/packs/Mental-Tribe-vinyl-pack/
+- Neurotrance, « Guidance on Psytrance Sub-genres » : repères éditoriaux Full-On, Darkpsy, Forest et Progressive Psytrance ; utilisé uniquement pour choisir des pistes à écouter, pas comme analyse rythmique : https://www.neurotrance.org/blog/guidance-on-psytrance-sub-genres/
+- Bandcamp / Kvadral, « Weltschmerz » (26 mars 2025) : description de l'artiste et tags auto-déclarés (Tribe, Hardtek, Mental, Acid, Acidcore, Mental Tribe) : https://distantboldness.bandcamp.com/album/weltschmerz
+- Bandcamp / Onirism Records, « Onirism 01 » (15 avril 2024) : titres/artistes et classification communautaire tekno/mental/tribe : https://onirismrecords.bandcamp.com/album/onirism-01
+- Bandcamp / Onirism Records, « Onirism 02 » (29 novembre 2024) : titres/artistes et suite du corpus Onirism : https://onirismrecords.bandcamp.com/album/onirism-02-2
+- Bandcamp / Zoferos, « Tribalist » (7 novembre 2021 ; enregistrements initiaux de 2014–2016, remaster 2021 ; 150–175 BPM annoncés) : https://zoferos.bandcamp.com/album/tribalist
+- Bandcamp / TeKnoSensei, « MENTALCORE [FreeEP2020] » (1er septembre 2020) : titres et tags auto-déclarés Acidcore/Mental Tribe/tribecore : https://teknosensei.bandcamp.com/album/mentalcore-freeep2020
+- Bandcamp / Re:Fusion Collective, The Speed Freak, « Return To Speed City » (œuvre annoncée comme initialement publiée en 1993 ; contient « Citrus ») : https://refusion.bandcamp.com/album/return-to-speed-city
 - HI-GTS, Architecture Contracts V1, §2 (événements canoniques) et §7–8 (GHI/compatibilité), révision consultée : `f35db8f8588313ef1384cf5f3db0bc5a5da948ff`.
 
 ## 8. Limites et prochaine étape
