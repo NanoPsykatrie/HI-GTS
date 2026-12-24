@@ -55,14 +55,33 @@ function selfTest(){const T=[],t=(n,c)=>T.push([n,!!c]);
  t('EXPLORE s\'éloigne de la tonique initiale en 64 mesures',(()=>{let st={root:0,scale:'majeure',chord:[0,'M']},r=rng(5),mx=0;for(let i=0;i<64;i++){const b=bar(st,'EXPLORE',r,.8);st={root:b.root,scale:b.scale,chord:b.chord};mx=Math.max(mx,fdist(0,b.root))}return mx>=2})());
  return T}
 
-/* ---- Intégration GTS : progression harmonique (pure, mémoïsée) et re-harmonisation d'une note ---- */
-const MEMO=new Map(),MINQ=/mineure|phrygien|dorien|locrien|harm|acidcore/;
-function prog(P,seed,bar){const key=JSON.stringify([P,seed]);let a=MEMO.get(key);const an=P.anchor;if(!a){if(MEMO.size>24)MEMO.clear();const c0=an?an.chord:[P.root,MINQ.test(P.scale)?'m':'M'];a=[{root:an?an.root:P.root,scale:an?an.scale:P.scale,chord:c0,home:an?an.home:c0,ev:an?'ancré':'init'}];MEMO.set(key,a)}
- const bpc=P.bpc||1,b0=an?an.bar:0;while(a.length<=bar){const i=a.length,prev=a[i-1];if(i<=b0||(i-b0)%bpc){a.push(prev);continue}const n=nextRegion(prev,P.beh,rng(seed*7919+i*104729),P.en);n.home=prev.home;a.push(n)}return a}
-function context(P,seed,bar){const a=prog(P,seed,bar+1),c=a[bar],n=a[bar+1];return{root:c.root,scale:c.scale,chord:c.chord.slice(),ev:c.ev,home:c.home.slice(),scaleSet:scaleSet(c.root,c.scale),chordSet:triad(...c.chord),next:triad(...n.chord),nextChord:n.chord.slice(),beh:P.beh,en:P.en,dist:tdist(c.home,c.chord),fifths:fdist(c.home[0],c.root)}}
+/* ---- Intégration GTS : progression harmonique (runtime/cache possédé par instance) et re-harmonisation ---- */
+const MINQ=/mineure|phrygien|dorien|locrien|harm|acidcore/;
+function createContextRuntime(limit=24){
+ const memo=new Map();let disposed=false;
+ const assertActive=()=>{if(disposed)throw new Error('GHI context runtime disposed')};
+ function prog(P,seed,bar){
+  assertActive();const key=JSON.stringify([P,seed]);let a=memo.get(key);const an=P.anchor;
+  if(!a){if(memo.size>=limit)memo.clear();const c0=an?an.chord:[P.root,MINQ.test(P.scale)?'m':'M'];a=[{root:an?an.root:P.root,scale:an?an.scale:P.scale,chord:c0,home:an?an.home:c0,ev:an?'ancré':'init'}];memo.set(key,a)}
+  const bpc=P.bpc||1,b0=an?an.bar:0;
+  while(a.length<=bar){const i=a.length,prev=a[i-1];if(i<=b0||(i-b0)%bpc){a.push(prev);continue}const n=nextRegion(prev,P.beh,rng(seed*7919+i*104729),P.en);n.home=prev.home;a.push(n)}
+  return a;
+ }
+ function context(P,seed,bar){
+  const a=prog(P,seed,bar+1),c=a[bar],n=a[bar+1];
+  return{root:c.root,scale:c.scale,chord:c.chord.slice(),ev:c.ev,home:c.home.slice(),scaleSet:scaleSet(c.root,c.scale),chordSet:triad(...c.chord),next:triad(...n.chord),nextChord:n.chord.slice(),beh:P.beh,en:P.en,dist:tdist(c.home,c.chord),fifths:fdist(c.home[0],c.root)};
+ }
+ return Object.freeze({
+  context,clear:()=>{assertActive();memo.clear()},
+  dispose:()=>{if(!disposed){memo.clear();disposed=true}},
+  get size(){return memo.size},get disposed(){return disposed}
+ });
+}
+const defaultRuntime=createContextRuntime();
+const context=(P,seed,bar)=>defaultRuntime.context(P,seed,bar);
 function resolve(ctx,q){let best=q.pitch,bc=1e9;const pos=q.tick%16,strong=q.strong||q.accent,beh=ctx.beh,en=ctx.en,col=beh==='TENSION'||beh==='EXPLORE';
  for(let m=q.pitch-6;m<=q.pitch+6;m++){if(m<0||m>127)continue;const pc=mod(m),inC=ctx.chordSet.includes(pc),inS=ctx.scaleSet.includes(pc);let c=Math.abs(m-q.pitch)*.9;
   if(strong)c+=inC?-.8:2.2;if(!inS)c+=col?3.4-2.6*en*q.rnd('t',m):6;
   if(pos>=13){if(ctx.next.includes(pc))c-=1.1;if(beh==='TENSION'&&pc===mod(ctx.nextChord[0]-1))c-=.9}
   if(pos<=1&&inC)c-=.5;c+=.35*q.rnd('j',m);if(c<bc){bc=c;best=m}}return best}
-return{own,NAMES,SCALES,clock,mod,cycle,triad,PLR,mirrorSet,scaleSet,relative,fdist,tdist,torus,rng,bar,selfTest,context,resolve,nextRegion}})();
+return{own,NAMES,SCALES,clock,mod,cycle,triad,PLR,mirrorSet,scaleSet,relative,fdist,tdist,torus,rng,bar,selfTest,context,createContextRuntime,resolve,nextRegion}})();
