@@ -63,6 +63,32 @@ ok(GTS3.eventIdentity.assert(tickOut.events) && tickOut.dispatches.length === ti
   legacyCalls.length === tickOut.events.length,
   'processTick lit la source V2 brute, applique les identités legacy et route tous les événements');
 
+const trackReg = GTS3.createInstrumentRegistry();
+const trackCallsA = [], trackCallsB = [];
+trackReg.register({ instrumentId: 'v3-acid-A', trackId: 'v3-track-A', roles: 'acid',
+  audio: { trigger: (e, when, sd) => trackCallsA.push({ e, when, sd }) } });
+trackReg.register({ instrumentId: 'v3-acid-B', trackId: 'v3-track-B', roles: 'acid',
+  audio: { trigger: (e, when, sd) => trackCallsB.push({ e, when, sd }) } });
+const trackRuntime = GTS3.createInstrumentRuntime({ registry: trackReg });
+const trackA = GTS3.TrackModel.create({
+  trackId: 'v3-track-A', instrumentId: 'v3-acid-A', roleId: 'acid',
+  pattern: { length: 4, steps: [{ on: true, note: 45, velocity: 100, probability: 100, offset: -.25 }] }
+});
+const trackB = GTS3.TrackModel.create({
+  trackId: 'v3-track-B', instrumentId: 'v3-acid-B', roleId: 'acid',
+  pattern: { length: 4, steps: [{ on: true, note: 52, velocity: 90, probability: 100, offset: .5 }] }
+});
+const trackTick = trackRuntime.processTrackTick(null, [trackA, trackB], 0, 5, .125, 303);
+ok(trackTick.events.length === 2 && trackTick.dispatches.every(x => x.result.audio.routed) &&
+  trackCallsA[0].e.note === 45 && trackCallsB[0].e.note === 52,
+  'processTrackTick génère et route deux patterns Acid indépendants au même tick');
+ok(Math.abs(trackCallsA[0].when - (5 - .25 * .125)) < 1e-9 &&
+  Math.abs(trackCallsB[0].when - (5 + .5 * .125)) < 1e-9,
+  'le runtime applique le microtiming propre à chaque piste');
+trackRuntime.dispose();
+ok(trackReg.size === 2 && trackRuntime.disposed,
+  'dispose du runtime de patterns laisse le registre externe à son propriétaire');
+
 runtime.dispose();
 ok(runtime.disposed && reg.size === 2 && !pipeline.disposed,
   'dispose ne détruit pas les dépendances externes par défaut');
