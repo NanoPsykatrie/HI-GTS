@@ -118,7 +118,7 @@ const I5_TARGETS = [['', '— rien —'], ['acid', 'ACID (mono, glissé si legat
 function i5InstDefault() { return { enabled: false, input: '', map: { 1: 'acid', 2: 'lead', 10: 'drums' }, accentVel: 100, bend: 2, takeover: true, ccMap: Object.assign({}, GTS3.synth.DEFAULT_CCMAP) }; }
 function i5InstSanitize(o) {
   const d = i5InstDefault(); if (!o || typeof o !== 'object') return d;
-  const r = { enabled: !!o.enabled, input: typeof o.input === 'string' && o.input.length <= 120 ? o.input : '', map: {}, accentVel: Math.max(1, Math.min(127, Math.round(+o.accentVel) || 100)), bend: Math.max(0, Math.min(24, +o.bend || 2)), takeover: o.takeover !== false, ccMap: Object.assign({}, d.ccMap) };
+  const r = { enabled: !!o.enabled, input: typeof o.input === 'string' && o.input.length <= 120 ? o.input : '', map: {}, accentVel: Math.max(1, Math.min(127, Math.round(+o.accentVel) || 100)), bend: o.bend == null || !Number.isFinite(+o.bend) ? d.bend : Math.max(0, Math.min(24, +o.bend)), takeover: o.takeover !== false, ccMap: Object.assign({}, d.ccMap) };
   if (o.map && typeof o.map === 'object') for (let c = 1; c <= 16; c++) { const v = o.map[c]; if (v === 'acid' || v === 'lead' || v === 'drums') r.map[c] = v; } else r.map = d.map;
   if (o.ccMap && typeof o.ccMap === 'object') Object.keys(d.ccMap).forEach(k => { const n = Math.round(+o.ccMap[k]); if (Number.isInteger(n) && n >= 0 && n <= 127) r.ccMap[k] = n; });
   return r;

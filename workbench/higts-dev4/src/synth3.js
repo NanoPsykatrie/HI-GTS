@@ -152,7 +152,7 @@ GTS3.synth = (function () {
     function ensureAcid() {
       if (A) return A;
       const o1 = ac.createOscillator(), o2 = ac.createOscillator(), g1 = g(), g2 = g(), sum = g(), f1 = bq('lowpass', 0, 0), f2 = bq('lowpass', 0, 0), cs = ac.createConstantSource(), amp = g(), ws = ac.createWaveShaper(), dc = bq('highpass', 28, .5), cmp = g();
-      o1.type = 'sawtooth'; o2.type = 'square'; f1.frequency.value = 0; f2.frequency.value = 0; cs.offset.value = 200; cs.connect(f1.frequency); cs.connect(f2.frequency);
+      o1.type = 'sawtooth'; o2.type = 'square'; o1.detune.value = state.bend.acid * 100; o2.detune.value = state.bend.acid * 100; f1.frequency.value = 0; f2.frequency.value = 0; cs.offset.value = 200; cs.connect(f1.frequency); cs.connect(f2.frequency);
       o1.connect(g1); o2.connect(g2); g1.connect(sum); g2.connect(sum); sum.connect(f1); f1.connect(f2); f2.connect(amp); amp.connect(ws); ws.connect(dc); dc.connect(cmp); cmp.connect(strips.acid.in);
       const pre = g(); amp.disconnect(); amp.connect(pre); pre.connect(ws); ws.curve = DRV;
       amp.gain.value = 0; o1.frequency.value = 110; o2.frequency.value = 110; o1.start(); o2.start(); cs.start();
@@ -194,6 +194,11 @@ GTS3.synth = (function () {
     const cP1 = ac.createStereoPanner ? ac.createStereoPanner() : g(), cP2 = ac.createStereoPanner ? ac.createStereoPanner() : g(); if (cP1.pan) { cP1.pan.value = -.8; cP2.pan.value = .8; }
     cD1.connect(cP1); cD2.connect(cP2); cP1.connect(chWet); cP2.connect(chWet); chWet.connect(strips.lead.in);
     const leadVoices = [];
+    function leadLive(t) {
+      const cut = expmap(150, 9000, clamp(p('lead.cut') + state.mod.lead * p('lead.mod') * .6, 0, 1));
+      const q = p('lead.res') * 14;
+      leadVoices.forEach(v => { if (!v.released && v.lp) { v.lp.frequency.setTargetAtTime(cut, t, .03); v.lp.Q.setTargetAtTime(q, t, .01); } });
+    }
     function leadOn(t, midi, vel, durS) {
       const k = id => p('lead.' + id), mod = state.mod.lead;
       for (let i = leadVoices.length - 1; i >= 0; i--) if (leadVoices[i].end < t - .1) leadVoices.splice(i, 1);
@@ -253,12 +258,17 @@ GTS3.synth = (function () {
       if (target === 'acid' && A) [A.o1, A.o2].forEach(o => o.detune.setTargetAtTime(semis * 100, t, .004));
       if (target === 'lead') leadVoices.forEach(v => { if (!v.released) v.oscs.forEach((o, i) => { if (i < 5) o.detune.setTargetAtTime([-1, -.5, 0, .5, 1][i] * p('lead.detune') + semis * 100, t, .004); }); });
     }
-    function modWheel(target, x01) { if (target === 'acid' || target === 'lead') { state.mod[target] = clamp(x01, 0, 1); if (target === 'acid') acidLive(ac.currentTime); } }
+    function modWheel(target, x01) {
+      if (target !== 'acid' && target !== 'lead') return;
+      state.mod[target] = clamp(x01, 0, 1);
+      const t = ac.currentTime;
+      if (target === 'acid') acidLive(t); else leadLive(t);
+    }
     function setParam(id, v) {
       const s = BYID[id]; if (!s || !Number.isFinite(+v)) return false; P[id] = clamp(+v, s.min, s.max); applyAll(); const t = ac.currentTime;
       if (id === 'acid.cut' || id === 'acid.res') acidLive(t);
       if (id === 'hat.tone') hatTune(t);
-      if (id === 'lead.cut' || id === 'lead.res') leadVoices.forEach(x => { if (!x.released && x.lp) { x.lp.frequency.setTargetAtTime(expmap(150, 9000, clamp(p('lead.cut') + state.mod.lead * p('lead.mod') * .6, 0, 1)), t, .03); x.lp.Q.setTargetAtTime(p('lead.res') * 14, t, .01); } });
+      if (id === 'lead.cut' || id === 'lead.res' || id === 'lead.mod') leadLive(t);
       return true;
     }
     /* CC → paramètre de la cible : 'acid'/'lead' ; 'drums' → master */

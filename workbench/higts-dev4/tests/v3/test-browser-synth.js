@@ -104,6 +104,8 @@ const hfRatio = (x, a, b) => { a = Math.floor(a * SR); b = Math.floor(b * SR); l
   ok(rms(live, 1.3, 1.55) < .02 * rms(live, .2, .38) + 1e-6, 'instrument acid : silence après le dernier Note-Off');
   const bend = await rnd(`e.noteOn('acid',45,90,.05); e.pitchBend('acid',2,.3)`, .8, { 'acid.res': .3 });
   ok(Math.abs(f0(bend, .5, .75, 60, 400) / (110 * Math.pow(2, 2 / 12)) - 1) < .02, 'pitch bend +2 demi-tons : ' + f0(bend, .5, .75, 60, 400).toFixed(1) + ' Hz (123,5 attendu)');
+  const bendBefore = await rnd(`e.pitchBend('acid',2,.01); e.noteOn('acid',45,90,.05)`, .8, { 'acid.res': .3, 'acid.dly': 0, 'acid.rev': 0 });
+  ok(Math.abs(f0(bendBefore, .25, .6, 60, 400) / (110 * Math.pow(2, 2 / 12)) - 1) < .02, 'pitch bend ACID reçu avant le premier Note-On : la première note respecte +2 demi-tons');
   const dr = await rnd(`[36,38,42,46,37,41,43,45].forEach((n,i)=>e.noteOn('drums',n,100,.05+i*.2)); e.noteOn('drums',99,100,.0)`, 2);
   ok(!nan(dr) && rms(dr, .05, .15) > .02 && rms(dr, .25, .35) > .01 && peak(dr) <= 1, 'instrument batterie : notes GM 36/38/42/46/37/41/43/45 jouent');
   const ccs = await page.evaluate(() => { const oac = new OfflineAudioContext(2, 4410, 44100), e = GTS3.synth.create(oac); const r = []; r.push(e.cc('acid', 74, 127), e.P['acid.cut']); r.push(e.cc('acid', 71, 0), e.P['acid.res']); r.push(e.cc('lead', 74, 64), +e.P['lead.cut'].toFixed(2)); r.push(e.cc('acid', 55, 10), e.cc('drums', 7, 127), e.P['master.vol'] > 1.19, e.setParam('nope', 1), e.setParam('acid.cut', NaN)); return r; });
@@ -143,8 +145,29 @@ const hfRatio = (x, a, b) => { a = Math.floor(a * SR); b = Math.floor(b * SR); l
   }, [SR, 0]);
   const lb = dB(hpE(liveR, .6, .95, 2500)), la = dB(hpE(liveR, 1.3, 1.65, 2500));
   ok(la - lb > 10, 'acid : cutoff tourné PENDANT une note tenue : énergie > 2,5 kHz ' + lb.toFixed(1) + ' → ' + la.toFixed(1) + ' dB (appliqué immédiatement, pas à la note suivante)');
+  const liveLeadMod = await page.evaluate(async SR_ => {
+    const oac = new OfflineAudioContext(2, Math.ceil(SR_ * 1.6), SR_);
+    const eng = GTS3.synth.create(oac, { params: {
+      'lead.cut': .55, 'lead.mod': .5, 'lead.envmod': 0, 'lead.atk': .002,
+      'lead.dec': .1, 'lead.sus': 1, 'lead.sub': 0, 'lead.chorus': 0,
+      'lead.dly': 0, 'lead.rev': 0, 'master.sat': 0
+    }});
+    eng.out.connect(oac.destination);
+    eng.noteOn('lead', 57, 110, .05);
+    oac.suspend(.8).then(() => { eng.modWheel('lead', 1); oac.resume(); });
+    return Array.from((await oac.startRendering()).getChannelData(0));
+  }, SR);
+  const leadModBefore = dB(hpE(liveLeadMod, .45, .7, 2500));
+  const leadModAfter = dB(hpE(liveLeadMod, 1.0, 1.25, 2500));
+  ok(leadModAfter - leadModBefore > 6, 'Lead : CC1 ouvre le cutoff d’une note déjà tenue (énergie > 2,5 kHz ' + leadModBefore.toFixed(1) + ' → ' + leadModAfter.toFixed(1) + ' dB)');
   /* coût : le charleston ne recrée plus ses oscillateurs à chaque coup */
   const nOsc = await page.evaluate(() => { const oac = new OfflineAudioContext(2, 44100, 44100); let n = 0; const c = oac.createOscillator; oac.createOscillator = function () { n++; return c.apply(this, arguments); }; const eng = GTS3.synth.create(oac, {}); eng.trigger({ id: 'hat', vel: 100, n: 0 }, .05, .125); const n1 = n; for (let i = 1; i < 20; i++) eng.trigger({ id: 'hat', vel: 100, n: i % 2 }, .05 + i * .1, .125); return [n1, n - n1]; });
   ok(nOsc[1] === 0, 'charleston : banque d\'oscillateurs persistante (' + nOsc[0] + ' oscillateurs créés une fois ; 0 créé pour 19 coups de plus ; avant : 6 par coup, ≈ 18 ms de rendu par coup)');
+  await page.evaluate(() => { window.voice = function () {}; window.setTimeout = () => 0; });
+  await page.addScriptTag({ content: R('src/ui5.js') });
+  const persistedBend = await page.evaluate(() => window.i5InstSanitize({ bend: 0 }).bend);
+  const defaultBend = await page.evaluate(() => window.i5InstSanitize({}).bend);
+  ok(persistedBend === 0, 'mode instrument : la plage de pitch bend zéro reste à zéro après assainissement/rechargement');
+  ok(defaultBend === 2, 'mode instrument : une plage de pitch bend absente conserve le défaut de 2 demi-tons');
   await browser.close(); fin();
 })();
