@@ -168,6 +168,7 @@ const hfRatio = (x, a, b) => { a = Math.floor(a * SR); b = Math.floor(b * SR); l
     b.dispose();
     return { hasDispose, independent, rejectsTrigger, rejectsParam, bStillUsable, state, finalB: b.disposed };
   });
+  console.log('diag  synth lifecycle : ' + JSON.stringify(life));
   ok(life.hasDispose && life.independent && life.rejectsTrigger && life.rejectsParam && life.bStillUsable &&
     life.state[0] === true && life.state[1] === false && life.finalB === true,
     'instances synth : paramètres isolés, dispose idempotent, sources arrêtées et API fermée après destruction');
