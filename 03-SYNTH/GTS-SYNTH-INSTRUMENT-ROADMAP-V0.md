@@ -215,6 +215,8 @@ Prévoir plusieurs familles de profils, inspirées de références connues mais 
 
 Ces références n'ont pas la même architecture : la TR-808 est une référence de synthèse analogique, la TR-909 associe des voix analogiques et des éléments de cymbales/charleys numériques, et la TR-707 relève d'une approche numérique à échantillons. Le modèle de kit doit donc autoriser plusieurs moteurs sonores, pas appliquer un unique synthétiseur à toutes les voix. L'Analog Rytm illustre l'intérêt d'une machine choisie par voix et d'une chaîne de traitement commune ; le DRM1 illustre l'intérêt de canaux analogiques spécialisés et indépendants.
 
+**Spécification d'architecture complémentaire :** [GTS-DRUMKIT-ENGINE-ARCHITECTURE-V0.md](GTS-DRUMKIT-ENGINE-ARCHITECTURE-V0.md). Elle formalise la combinaison des principes Analog Rytm (voix hybrides, Machines compatibles, sample layers et traitements/modulations par voix) et Vermona DRM1 (familles spécialisées, canaux indépendants), le registre de moteurs et les critères de validation.
+
 ### Modèle de kit et compatibilité
 
 Un profil de drumkit doit pouvoir enregistrer :
