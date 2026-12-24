@@ -198,6 +198,40 @@ La voix HAT de dev.3 — hat fermé/ouvert avec choke — est une base technique
 
 Il ne s'agit pas de transformer chaque son en piste obligatoire du socle : ce sont des types de voix disponibles dans la bibliothèque, qu'on peut affecter à une piste, dupliquer, empiler ou remplacer. La piste HAT de base reste disponible ; une piste Cymbal, Tom ou Bell peut coexister avec elle et jouer au même instant. Chaque voix déclare son propre contrat de paramètres, déclenchement, enveloppe, choke éventuel et destinations de modulation. Cette liste est un périmètre de conception, pas une déclaration que ces sons sont déjà implémentés.
 
+### 5.3 Profils de drum machine et choix de drumkit
+
+Le GTS Synth doit permettre de choisir un **profil de drumkit** ou une **famille de synthèse de batterie**, puis de remplacer individuellement chaque voix. Un profil de kit est d'abord une configuration sonore : il ne doit pas imposer le pattern, le groove, le style de génération ou l'arrangement. Ces responsabilités restent dans CORE/HI-GTS.
+
+Prévoir plusieurs familles de profils, inspirées de références connues mais avec des sons originaux et des paramètres librement modifiables :
+
+| Profil de départ | Architecture / caractère à explorer |
+|---|---|
+| **TR-707-inspired** | Batterie numérique à sons échantillonnés : attaques nettes, transitoires et caractère digital ; prévoir édition et remplacement des samples. |
+| **TR-808-inspired** | Kit à synthèse analogique : kick à enveloppe de hauteur/decay, snare/clap et sons métalliques synthétisés, réglages continus et comportement organique. |
+| **TR-909-inspired** | Kit hybride : voix de grosse caisse et percussions synthétisées, avec une approche distincte pour les hats/cymbales échantillonnés ou modélisés. |
+| **Analog Rytm-inspired** | Architecture par voix avec plusieurs « machines »/algorithmes de percussion sélectionnables, couche sample facultative, overdrive, filtre multimode et modulations par voix. |
+| **Vermona DRM1-inspired** | Huit canaux sonores spécialisés et indépendants comme source d'inspiration : kick, deux voix Drum, Multi, Snare, deux HiHats et Clap. Les voix Drum/Multi doivent pouvoir produire aussi toms, cloches, bois et percussions métalliques. |
+| **Custom / Hybrid** | Mélange libre de voix analog-style, numériques/sample et hybrides, avec remplacement de chaque instrument sans changer tout le kit. |
+
+Ces références n'ont pas la même architecture : la TR-808 est une référence de synthèse analogique, la TR-909 associe des voix analogiques et des éléments de cymbales/charleys numériques, et la TR-707 relève d'une approche numérique à échantillons. Le modèle de kit doit donc autoriser plusieurs moteurs sonores, pas appliquer un unique synthétiseur à toutes les voix. L'Analog Rytm illustre l'intérêt d'une machine choisie par voix et d'une chaîne de traitement commune ; le DRM1 illustre l'intérêt de canaux analogiques spécialisés et indépendants.
+
+### Modèle de kit et compatibilité
+
+Un profil de drumkit doit pouvoir enregistrer :
+- la liste et l'ordre des voix proposées ;
+- le type de moteur par voix : synthèse analog-style, synthèse numérique/FM, sample ou hybride ;
+- le preset sonore et les paramètres de chaque voix ;
+- la référence aux samples utilisés (embarqués, importés par l'utilisateur ou sous licence) ;
+- les enveloppes, filtres, saturation/drive et effets ;
+- les groupes de choke (par exemple charleys fermé/ouvert) ;
+- les réglages de niveau, pan et sends initiaux.
+
+Chacune de ces voix reste sélectionnable, duplicable et remplaçable sur une piste indépendante. Un profil peut créer un ensemble de pistes en une opération, mais il ne doit pas fixer un nombre maximal de pistes : l'utilisateur peut ajouter plusieurs hats, cymbales, toms, cloches ou couches de kick et de snare.
+
+Le navigateur de kits doit proposer des profils complets, des presets par voix et un mode de construction libre. Changer de kit doit laisser le pattern intact ; seules les associations d'instruments et leurs réglages sonores changent, avec confirmation/conversion explicite si une voix n'existe pas dans le nouveau profil.
+
+**Garde-fou de provenance :** « inspired » signifie une famille sonore et une architecture de contrôle de référence, pas une émulation circuit-par-circuit certifiée. Ne pas copier des samples propriétaires. Les samples doivent être originaux, fournis par l'utilisateur ou sous licence compatible ; les profils synthétiques doivent produire leurs sons par le moteur GTS Synth.
+
 ## 6. Mixer — proposition fonctionnelle
 
 Le mixer V1 doit afficher au minimum les **huit rôles instrumentaux de base** (six voix dev.3 + BASS + POLY SYNTH), puis autant de strips que de pistes/instances ajoutées ou dupliquées. Huit n'est pas une limite d'interface ni de routage ; le mixer doit suivre la collection dynamique du projet.
