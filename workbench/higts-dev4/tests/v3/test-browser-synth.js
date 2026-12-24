@@ -146,5 +146,36 @@ const hfRatio = (x, a, b) => { a = Math.floor(a * SR); b = Math.floor(b * SR); l
   /* coût : le charleston ne recrée plus ses oscillateurs à chaque coup */
   const nOsc = await page.evaluate(() => { const oac = new OfflineAudioContext(2, 44100, 44100); let n = 0; const c = oac.createOscillator; oac.createOscillator = function () { n++; return c.apply(this, arguments); }; const eng = GTS3.synth.create(oac, {}); eng.trigger({ id: 'hat', vel: 100, n: 0 }, .05, .125); const n1 = n; for (let i = 1; i < 20; i++) eng.trigger({ id: 'hat', vel: 100, n: i % 2 }, .05 + i * .1, .125); return [n1, n - n1]; });
   ok(nOsc[1] === 0, 'charleston : banque d\'oscillateurs persistante (' + nOsc[0] + ' oscillateurs créés une fois ; 0 créé pour 19 coups de plus ; avant : 6 par coup, ≈ 18 ms de rendu par coup)');
+  /* Cycle de vie : deux moteurs créés dans le même OfflineAudioContext doivent rester isolés.
+     Ce test vérifie l'API et l'arrêt des sources persistantes ; il ne remplace pas un profil CPU/audio live. */
+  const life = await page.evaluate(() => {
+    const oac = new OfflineAudioContext(2, 44100, 44100);
+    const a = GTS3.synth.create(oac), b = GTS3.synth.create(oac);
+    a.out.connect(oac.destination); b.out.connect(oac.destination);
+    a.trigger({ id: 'acid', vel: 100, note: 45, dur: 4 }, .01, .125);
+    a.trigger({ id: 'hat', vel: 100, n: 1, dur: 1 }, .01, .125);
+    b.trigger({ id: 'lead', vel: 90, note: 57, dur: 4 }, .01, .125);
+    a.setParam('acid.cut', .9);
+    const independent = b.getParams()['acid.cut'] !== a.getParams()['acid.cut'];
+    const hasDispose = typeof a.dispose === 'function' && typeof b.dispose === 'function';
+    a.dispose(); a.dispose();
+    let rejectsTrigger = false, rejectsParam = false;
+    try { a.trigger({ id: 'kick', vel: 100, dur: 1 }, .1, .125); } catch (e) { rejectsTrigger = /disposed/.test(e.message); }
+    try { a.setParam('acid.cut', .2); } catch (e) { rejectsParam = /disposed/.test(e.message); }
+    const rejectsLifecycleApi = [
+      () => a.noteOn('acid', 60, 100), () => a.noteOff('acid', 60), () => a.allNotesOff(),
+      () => a.pitchBend('acid', 1), () => a.modWheel('acid', .5), () => a.cc('acid', 74, 64),
+      () => a.setStep(.2)
+    ].every(fn => { try { fn(); return false; } catch (e) { return /disposed/.test(e.message); } });
+    let bStillUsable = false;
+    try { b.trigger({ id: 'kick', vel: 100, dur: 1 }, .2, .125); bStillUsable = true; } catch (e) { }
+    const state = [a.disposed, b.disposed];
+    b.dispose();
+    return { hasDispose, independent, rejectsTrigger, rejectsParam, rejectsLifecycleApi, bStillUsable, state, finalB: b.disposed };
+  });
+  console.log('diag  synth lifecycle : ' + JSON.stringify(life));
+  ok(life.hasDispose && life.independent && life.rejectsTrigger && life.rejectsParam && life.rejectsLifecycleApi && life.bStillUsable &&
+    life.state[0] === true && life.state[1] === false && life.finalB === true,
+    'instances synth : paramètres isolés, dispose idempotent, sources arrêtées et API fermée après destruction');
   await browser.close(); fin();
 })();
