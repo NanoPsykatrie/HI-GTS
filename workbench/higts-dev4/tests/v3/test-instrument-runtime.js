@@ -78,13 +78,15 @@ const trackB = GTS3.TrackModel.create({
   trackId: 'v3-track-B', instrumentId: 'v3-acid-B', roleId: 'acid',
   pattern: { length: 4, steps: [{ on: true, note: 52, velocity: 90, probability: 100, offset: .5 }] }
 });
-const trackTick = trackRuntime.processTrackTick(null, [trackA, trackB], 0, 5, .125, 303);
+const trackSequence = GTS3.TrackModel.compile([trackA, trackB]);
+const trackTick = trackRuntime.processTrackTick(null, trackSequence, 0, 5, .125, 303);
 ok(trackTick.events.length === 2 && trackTick.dispatches.every(x => x.result.audio.routed) &&
   trackCallsA[0].e.note === 45 && trackCallsB[0].e.note === 52,
   'processTrackTick génère et route deux patterns Acid indépendants au même tick');
 ok(Math.abs(trackCallsA[0].when - (5 - .25 * .125)) < 1e-9 &&
   Math.abs(trackCallsB[0].when - (5 + .5 * .125)) < 1e-9,
   'le runtime applique le microtiming propre à chaque piste');
+trackSequence.dispose();
 trackRuntime.dispose();
 ok(trackReg.size === 2 && trackRuntime.disposed,
   'dispose du runtime de patterns laisse le registre externe à son propriétaire');
