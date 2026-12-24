@@ -30,6 +30,7 @@ echo "== HI-GTS : GHI optionnel, intégration et continuité"
 run ghi-integration node tests/ghi/test-ghi.js
 run v3-event-pipeline node tests/v3/test-event-pipeline.js
 run ghi-contract node tests/ghi/test-ghi-contract.js
+run ghi-portable-context node tests/ghi/test-ghi-portable-context.js
 echo "== Tests historiques (88 assertions = 41 + 30 + 17)"
 run test-engine node tests/test-engine.js
 run test-v2     node tests/test-v2.js
