@@ -30,6 +30,7 @@ GTS3.createGhiFilter = (initial) => {
   const rawTick = (...a) => (GTS3._rawTick || tickEvents)(...a);
   /* A/B : mêmes conditions (même projet, même graine), GHI OFF puis GHI ON, sur N mesures, sans évolution */
   function compare(S, bars = 8, c = cfg) {
+    assertActive();
     const on = Object.assign({}, c, { on: true }); let mel = 0, chg = 0, rhythmSame = true, samples = [];
     for (let tk = 0; tk < bars * 16; tk++) { const raw = rawTick(S, null, null, tk), f = filter(S, raw, tk, on);
       raw.forEach((e, i) => { const g = f[i]; if (e.id !== 'acid' && e.id !== 'lead') return; mel++;
