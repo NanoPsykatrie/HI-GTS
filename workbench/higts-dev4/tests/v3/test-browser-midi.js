@@ -47,6 +47,10 @@ const FAKE = () => {
   ok(await ev(() => window.__noteOffCount === 0), 'un Note-Off tardif de l’ancienne connexion est ignoré');
   await ev(() => { const renamed = window.__mkIn('Knobs Renamed'); renamed.id = 'i-Knobs'; window.__replaceInputs([window.__ins['Clock In'], renamed]); });
   ok(await ev(() => I5.routeId === 'i-Knobs' && I5.inst.input === 'Knobs Renamed'), 'reconnexion du même ID sous un nouveau nom : route rétablie sans sélection erronée');
+  await ev(() => { const changedId = window.__mkIn('Knobs Renamed'); changedId.id = 'i-Knobs-New'; window.__replaceInputs([window.__ins['Clock In'], changedId]); });
+  ok(await ev(() => I5.routeId === null && I5.inst.inputId === 'i-Knobs'), 'ID différent : aucune reconnexion automatique ambiguë vers un autre périphérique');
+  await p.locator('#i5in').selectOption('i-Knobs-New');
+  ok(await ev(() => I5.routeId === 'i-Knobs-New'), 'après changement d’ID : nouvelle route activée seulement après sélection explicite');
   const rel1 = await ev(() => window.__releaseCount);
   await ev(() => { const secondary = window.__mkIn('Secondary'); window.__secondary = secondary; window.__replaceInputs([window.__ins['Clock In'], window.__ins['Knobs Renamed'], secondary]); });
   const rel2 = await ev(() => window.__releaseCount);
