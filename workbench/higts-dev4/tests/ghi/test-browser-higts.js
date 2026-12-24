@@ -18,6 +18,9 @@ let fail = 0, n = 0; const ok = (c, m) => { n++; if (!c) { fail++; console.log('
   await ev(() => { initAudio(); window.__anBus = ac.createAnalyser(); window.__anBus.fftSize = 2048; bus.connect(window.__anBus); return ac.resume(); });
   ok(await ev(() => I5.snd === 'gts'), 'mode son par défaut : GTS Synth (mesure sur I5.eng.analyser)');
   await ev(() => { S.bpm = 150; startPlay(); }); const off = await meas(1500); ok(off > 0.02, `lecture GHI OFF : signal (${off.toFixed(3)})`);
+  ok(await ev(() => !!I5.runtime && !!I5.registry && I5.registry.size === 6 &&
+    I5.registry.list().some(x => x.dispatches > 0)),
+    'scheduler live GTS Synth : événements routés par le runtime V3 et le registre des six rôles');
   await p.check('#ghiOn'); await p.waitForTimeout(300); ok(await ev(() => GTS3.ghi.get().on === true), 'GHI ON activé PENDANT la lecture (sans redémarrage)');
   ok(await ev(() => playing === true), 'le séquenceur continue de jouer'); const on = await meas(1500); ok(on > 0.02, `lecture GHI ON : signal (${on.toFixed(3)})`);
   for (const beh of ['TENSION', 'TRANSFORM', 'EXPLORE', 'STABLE']) { await p.selectOption('#ghiBeh', beh); await p.fill('#ghiAmt', '85'); await p.dispatchEvent('#ghiAmt', 'input'); const m = await meas(700); ok(m > 0.02 && await ev(() => playing), `bascule vers ${beh} en lecture : le séquenceur continue (signal ${m.toFixed(3)})`); }
