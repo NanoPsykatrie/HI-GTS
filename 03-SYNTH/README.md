@@ -9,6 +9,11 @@ Own sound generation, voices, oscillators, filters, envelopes, modulation, effec
 - The standalone DSP experiment and its Node test file are preserved under `03-SYNTH/prototypes/` as `synth-engine-v2.js` and `tests/test-synth-engine-v2.js`.
 - The improved-synth and plugin/standalone architecture documents are retained in the versioned documentation.
 
+## Specifications (proposals)
+- [Bass engines, kick/bass relations and style engines — spec V0.1.1](specs/BASS-ENGINES-AND-STYLE-ENGINES-SPEC-V0.1.1.md) — current documentation proposal; awaiting owner review; no code or runtime change.
+- [Spec V0.1](specs/BASS-ENGINES-AND-STYLE-ENGINES-SPEC-V0.1.md) — preserved unchanged.
+- [Spec V0](specs/BASS-ENGINES-AND-STYLE-ENGINES-SPEC-V0.md) — first version, preserved unchanged.
+
 ## Status
 **Experimental DSP work exists. No single synth engine is designated production-ready by this map.**
 
