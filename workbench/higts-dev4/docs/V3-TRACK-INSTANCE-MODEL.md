@@ -49,3 +49,5 @@ Le contrat de données ne prétend donc pas encore que toutes ces fonctions sont
 `GTS3.TrackModel.eventsAtTick(tracks, tick, seed)` lit les patterns indépendants et produit des événements portant déjà `roleId`, `trackId`, `instrumentId` et l'alias `id`. La probabilité est déterministe par piste/tick/graine ; le ratchet produit plusieurs événements et le microtiming est conservé dans `offset`.
 
 Ce lecteur joue le contenu du pattern pour les types de générateur déclarés. Les générateurs procéduraux style/algorithme/IA restent à implémenter : le champ `generator` est aujourd'hui un contrat de données, pas la preuve de ces moteurs.
+
+Pour une lecture temps réel, utiliser `GTS3.TrackModel.compile(tracks)` une fois lors du chargement ou de la modification du projet, puis appeler `sequence.eventsAtTick(tick, seed)` à chaque pas. Le snapshot pré-assaini évite de recopier et valider toutes les pistes à chaque tick. Appeler `sequence.dispose()` au remplacement/arrêt du projet. `eventsAtTick(array, ...)` reste un raccourci de confort qui compile à chaque appel et n'est pas le chemin temps réel recommandé.
