@@ -129,8 +129,11 @@ function v4Ports() {
     const b = Array.from(ev.data); if (b[0] === 0xF8) V4.clockIn++; else v4Log('←', k, b);
     if (V4.learn) { const l = GTS3.cc.learn(b); if (l) { const f = V4.learn; V4.learn = null; f(l); } }
     if (V4.conf && k === V4.conf.sync.input) V4.ctrl.onInput(b, ev.timeStamp);
-    if (typeof i5OnMidi === 'function') i5OnMidi(k, b);                                          // dev.3 : mode instrument (ui5.js) : notes / CC / pitch bend d'un DAW
+    if (typeof i5OnMidi === 'function') i5OnMidi(k, b, inp.id);                                          // dev.3 : mode instrument (ui5.js) : notes / CC / pitch bend d'un DAW
   }; });
+  // Reconcile the Instrument MIDI route after every initial scan or hot-plug refresh.
+  if (typeof i5Resub === 'function') i5Resub();
+  if (typeof i5Panel === 'function') i5Panel();
 }
 async function v4Connect() {
   try {
