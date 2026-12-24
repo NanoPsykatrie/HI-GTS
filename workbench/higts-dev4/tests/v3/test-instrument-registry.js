@@ -13,6 +13,14 @@ const R = GTS3.createInstrumentRegistry();
 ok(typeof GTS3.createInstrumentRegistry === 'function' && R.size === 0 && !R.disposed,
   'factory createInstrumentRegistry disponible et registre initialement vide');
 
+const canonical = { trigger() {} };
+ok(R.register({ instrumentId: ' temp ', trackId: ' track-temp ', roles: 'acid', audio: canonical }) === 'temp' &&
+  R.dispatchAudio({ id: 'acid', roleId: 'acid', trackId: 'track-temp', instrumentId: 'temp' }, 0, .1).routed,
+  'les IDs d’inscription sont canonicalisés avant le routage');
+ok(throws(() => R.register({ instrumentId: 'temp', trackId: 'track-other', roles: 'acid', audio: canonical }), /already registered/),
+  'les IDs équivalents après trim ne permettent pas de doublon');
+R.unregister('temp');
+
 ok(R.register({ instrumentId: 'synth-A', trackId: 'track-A', roles: ['acid'], audio: engineA }) === 'synth-A',
   'enregistrement d’une instance audio Acid');
 R.register({ instrumentId: 'synth-B', trackId: 'track-B', roles: ['acid'], audio: engineB });
