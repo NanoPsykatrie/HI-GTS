@@ -10,7 +10,7 @@ GTS3.createInstrumentRegistry = function (options) {
   const assertActive = () => { if (disposed) throw new Error('instrument registry disposed'); };
 
   function rolesOf(value) {
-    const roles = Array.isArray(value) ? value.slice() : [value];
+    const roles = (Array.isArray(value) ? value.slice() : [value]).map(x => valid(x) ? x.trim() : x);
     if (!roles.length || roles.some(x => !valid(x))) throw new TypeError('instrument roles must be non-empty strings');
     if (new Set(roles).size !== roles.length) throw new TypeError('instrument roles must be unique');
     return roles;
