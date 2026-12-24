@@ -81,6 +81,20 @@ Résultat observé :
 
 C'est une **reproduction exécutée sur les sources publiées**, et non plus seulement une déduction statique. Elle prouve les chemins d'aliasing dans ce harness isolé. Elle ne constitue pas un test de l'application complète, du navigateur, du transport, de l'audio ou d'un hôte plugin. Aucun fichier du dépôt n'a été exécuté dans un clone local : l'accès réseau du conteneur de travail était indisponible ; les sources ont été récupérées par l'API GitHub puis évaluées directement dans le runtime V8.
 
+#### Test supplémentaire : effet observable sur la sortie musicale de l'instance B
+
+J'ai poussé le même harness un cran plus loin. Deux filtres A/B ont reçu exactement la même configuration et la même graine. Pour 49 hauteurs MIDI d'entrée (36 à 84), j'ai enregistré la sortie de `b.filter(...)`. Ensuite, j'ai appelé `a.ctxAt(S,16)` puis muté `chord[0]` sur le contexte renvoyé. J'ai recalculé les sorties de B, sans modifier sa configuration.
+
+- Configuration de test : `STABLE`, intensité 100, root 0, structure mineure, graine 303.
+- `GTS3.v2.hash01` était remplacé dans le harness par une fonction déterministe constante (`0.137`) ; ce test sert à isoler l'effet des références partagées, pas à caractériser les distributions musicales du hash réel.
+- Résultat : **45 hauteurs d'entrée sur 49 ont changé de note de sortie dans B** après la mutation du contexte obtenu par A.
+- Exemples : MIDI 36 → 36 avant / 38 après ; 42 → 43 / 38 ; 47 → 48 / 50 ; 48 → 48 / 50.
+
+Cela montre que la fuite n'est pas seulement une possibilité de modifier un objet de diagnostic : elle peut influencer la sortie de re-harmonisation d'une autre instance dans ce harness contrôlé.
+
+Limite : ce résultat dépend du stub déterministe utilisé ; il ne signifie pas que 45/49 notes changeraient avec le vrai moteur dans toutes les conditions. La propriété démontrée est l'absence d'isolation des données de contexte ; la variation exacte dépend du contexte musical et du hash/RNG.
+
+
 
 
 #### Corrections minimales avant de revendiquer l'isolation
