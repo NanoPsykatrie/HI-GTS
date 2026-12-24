@@ -18,6 +18,7 @@ node build.js >/dev/null && cmp -s index.html /tmp/_idx.first && cmp -s dist/art
   && echo "OK     build.js produit deux fois les mêmes artefacts" || { echo "ECHEC  build.js n'est pas déterministe"; FAIL=$((FAIL+1)); }
 echo "== V3 : garde-fou V2, moteur portable, compatibilité, musique (sans navigateur)"
 run v2-intact       node tests/v3/test-v2-intact.js
+run build-bundle-split node tests/v3/test-build-bundle-split.js
 run v3-portabilite  node tests/v3/test-portabilite.js
 run v3-unit         node tests/v3/test-v3-unit.js
 run v3-compat       node tests/v3/test-v3-compat.js
