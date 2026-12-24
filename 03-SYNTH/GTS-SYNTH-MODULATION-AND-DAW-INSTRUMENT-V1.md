@@ -103,6 +103,8 @@ Le preset de kit ne doit pas masquer les réglages par voix : l'utilisateur doit
 
 Pour les voix échantillonnées, les paramètres modulables pourront inclure start/end, pitch, decay, envelope, filter, sample layer balance et drive, selon le moteur retenu. Pour les voix synthétiques, prévoir les paramètres pertinents de pitch contour, oscillateur, noise, FM, transient, decay, filter et drive. Ne déclarer comme modulable qu'un paramètre réellement relié au moteur audio et validé par test d'écoute.
 
+La conception des voix de percussion et des profils de drumkit est détaillée dans [GTS-DRUMKIT-ENGINE-ARCHITECTURE-V0.md](GTS-DRUMKIT-ENGINE-ARCHITECTURE-V0.md). Cette spécification fixe le registre de moteurs/Machines compatibles, les couches synthèse/sample/bruit, les familles de voix spécialisées et les destinations de modulation propres à chaque moteur.
+
 ## 4. Architecture de modulation
 
 ### 4.1 Une matrice par voix, un système commun
