@@ -31,7 +31,7 @@ let fail = 0, n = 0; const ok = (c, m) => { n++; if (!c) { fail++; console.log('
   await p.check('#ghiOn'); await p.waitForTimeout(300); ok(await ev(() => GTS3.ghi.get().on === true && playing === true), 'mode V2 : GHI ON activé PENDANT la lecture'); const v2on = await meas(1500, 'bus'); ok(v2on > 0.02, `mode V2, GHI ON : signal sur le bus V2 (${v2on.toFixed(3)})`);
   await p.uncheck('#ghiOn'); await p.waitForTimeout(200); await ev(() => { stopPlay(); I5.snd = 'gts'; });
   console.log('== Panne du GHI en pleine lecture : isolée');
-  await ev(() => { document.getElementById('ghiBox').open = true; GTS3.ghi.set({ on: true }); document.getElementById('ghiOn').checked = true; startPlay(); const o = GTS3.GHI.resolve; GTS3.GHI.resolve = () => { throw new Error('panne simulée'); }; setTimeout(() => { GTS3.GHI.resolve = o; }, 600); });
+  await ev(() => { document.getElementById('ghiBox').open = true; GTS3.ghi.set({ on: true }); document.getElementById('ghiOn').checked = true; startPlay(); const o = GTS3.ghi.filter; GTS3.ghi.filter = () => { throw new Error('panne simulée'); }; setTimeout(() => { GTS3.ghi.filter = o; }, 600); });
   await p.waitForTimeout(1200); ok(await ev(() => playing === true), 'la lecture continue malgré l\'exception du GHI'); ok(/panne simulée/.test(await p.textContent('#ghiFault')) && await ev(() => !GTS3.ghi.get().on), 'message affiché et GHI désactivé'); await ev(() => stopPlay());
   console.log('== Frontière audio du candidat dev.4');
   ok(await ev(() => !!GTS3.synth && typeof GTS3.synth.create === 'function'), 'le moteur Web Audio dev.3 reste présent et indépendant du GHI');
