@@ -3,7 +3,7 @@
    Elle n'installe rien (ni tickEvents, ni GTS3.onFault) : l'appelant décide où brancher instance.filter(S, evs, tk).
    Contrat de filtre : re-décide la HAUTEUR (note, et prev = hauteur du pas précédent) des événements acid/lead ; ne modifie jamais les événements reçus
    (copie superficielle des seuls événements changés) ; GHI inactif ou intensité 0 : le tableau d'origine est rendu TEL QUEL (même objet).
-   Limite connue : le cache de progression de ghi-core.js (MEMO) reste global ; il est indexé par (réglages, graine) donc sans effet sur la sortie, mais son cycle de vie n'est pas encore propre à l'instance. */
+   Chaque instance possède son runtime/cache harmonique ; dispose() vide ce cache et rend l'instance terminale. Le runtime historique GTS3.GHI.context reste disponible pour compatibilité, hors des filtres d'instance. */
 GTS3.createGhiFilter = (initial) => {
   const C = GTS3.GHIConfig, DEF = C.DEF;
   let cfg = C.copy(DEF), disposed = false;
