@@ -391,6 +391,10 @@ Comparer niveau perçu, transitoires, grave, définition, fatigue, distorsion, b
 5. **Huit pistes de base :** confirmer la conception sonore détaillée de BASS et POLY SYNTH pendant l'implémentation, mais leur présence comme deux pistes distinctes est actée dans le périmètre cible. Ne pas confondre BASS avec la bassline Acid et ne pas assimiler POLY SYNTH au Lead supersaw dev.3.
 6. **Plugin :** continuer à concevoir l'instrument HTML/Web Audio comme première étape, mais ne revendiquer ni VST3 ni DSP natif avant une architecture backend adaptée.
 
+### Moteurs sonores tonals — BASS, basslines, POLY SYNTH et LEAD
+
+Le développement des instruments tonals est un axe central du produit, au même niveau que les drumkits. La distinction BASSE ≠ BASSLINE ≠ ACID doit être conservée ; POLY SYNTH doit être indépendant du Lead supersaw dev.3. Voir [GTS-TONAL-SYNTH-ENGINE-ARCHITECTURE-V0.md](GTS-TONAL-SYNTH-ENGINE-ARCHITECTURE-V0.md) pour les familles de Machines BASS, le véritable moteur polyphonique, les Machines LEAD, la richesse harmonique, l'accordage et les critères d'écoute/validation.
+
 ## 12. Garde-fous
 
 - Ne pas modifier le moteur Simple V2 pour faire progresser GTS Synth.
