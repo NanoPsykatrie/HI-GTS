@@ -12,7 +12,7 @@ GTS3.createInstrumentRuntime = function (options) {
     throw new TypeError('an EventPipeline instance is required');
   }
   const resolver = options.identityResolver || null;
-  const ownsPipeline = options.ownPipeline === true;
+  const ownsPipeline = options.ownPipeline === true || (!options.pipeline && options.ownPipeline !== false);
   const ownsRegistry = options.ownRegistry === true;
   const onUnrouted = typeof options.onUnrouted === 'function' ? options.onUnrouted : () => {};
   let disposed = false;
