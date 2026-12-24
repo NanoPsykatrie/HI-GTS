@@ -13,11 +13,11 @@ This file is a navigation and confidence summary, not a substitute for executabl
 | ARCHIVES | Historical ZIPs, reports, presets, projects and exports | Preserve; no bulk deletion |
 
 ## Immediate priorities
-1. Reproduce the CORE candidate tests from a clean checkout.
-2. Compare HI-GTS dev.1 with the modular passport and choose the source of truth for GHI.
-3. Audit the pure-DSP synth prototype and measure real-time performance.
-4. Keep plugin work at the architecture/prototype level until CORE and DSP interfaces are stable.
-5. Establish CI and a small set of reproducible smoke tests.
+1. Diagnose the six live-audio amplitude failures in dev.4 browser CI; all non-audio integration suites in run 51231729847 passed, but the workflow remains failed.
+2. Introduce an explicit CORE event pipeline while preserving the legacy tickEvents path as a compatibility oracle.
+3. Refactor GHI from a module-load global filter and singleton configuration into an optional per-runtime filter instance.
+4. Add multi-instance, filter-isolation and cache-lifecycle tests before integrating the new runtime path.
+5. Keep SYNTH and PLUGIN work at architecture/prototype level until CORE/GHI contracts and audio validation are stable.
 
 ## Decision log
 Record significant decisions in [DECISIONS.md](DECISIONS.md). Do not silently change the designated baseline.
