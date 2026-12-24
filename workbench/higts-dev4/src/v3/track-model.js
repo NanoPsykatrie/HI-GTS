@@ -111,12 +111,10 @@ GTS3.TrackModel = (() => {
     return { ok: true, tracks, notes };
   }
 
-  function eventsAtTick(input, tick, seed) {
+  function eventsForTracks(tracks, tick, seed) {
     if (!Number.isInteger(tick) || tick < 0) throw new TypeError('track tick must be a non-negative integer');
-    const clean = sanitize(input);
-    if (!clean.ok) throw new TypeError(clean.error);
     const out = [], projectSeed = Number.isFinite(+seed) ? (+seed >>> 0) : 0;
-    clean.tracks.forEach(track => {
+    tracks.forEach(track => {
       if (!track.enabled || track.mixer.mute) return;
       const pattern = track.pattern, stepIndex = tick % pattern.length, step = pattern.steps[stepIndex];
       if (!step || !step.on) return;
@@ -139,11 +137,33 @@ GTS3.TrackModel = (() => {
     return out;
   }
 
+  function compile(input) {
+    const clean = sanitize(input);
+    if (!clean.ok) throw new TypeError(clean.error);
+    const snapshot = clean.tracks;
+    let disposed = false;
+    return Object.freeze({
+      eventsAtTick(tick, seed) {
+        if (disposed) throw new Error('compiled track sequence disposed');
+        return eventsForTracks(snapshot, tick, seed);
+      },
+      get trackCount() { return disposed ? 0 : snapshot.length; },
+      dispose() { if (disposed) return; snapshot.length = 0; disposed = true; },
+      get disposed() { return disposed; }
+    });
+  }
+
+  function eventsAtTick(input, tick, seed) {
+    const sequence = compile(input);
+    try { return sequence.eventsAtTick(tick, seed); }
+    finally { sequence.dispose(); }
+  }
+
   function assert(input) {
     const r = sanitize(input);
     if (!r.ok) throw new TypeError(r.error);
     return true;
   }
 
-  return Object.freeze({ ROLES, GENERATORS, FAMILIES, create, sanitize, assert, eventsAtTick });
+  return Object.freeze({ ROLES, GENERATORS, FAMILIES, create, sanitize, assert, compile, eventsAtTick });
 })();
