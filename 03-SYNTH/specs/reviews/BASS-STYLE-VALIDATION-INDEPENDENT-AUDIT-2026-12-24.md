@@ -122,6 +122,23 @@ Ces valeurs peuvent coïncider, mais ne sont pas interchangeables. Un kick sampl
 
 ## 4. Relecture musicale indépendante
 
+### 4.1a Correction importante : « chevauchement kick/basse » recouvre trois phénomènes différents
+
+La V0.1.1 est contradictoire sur ce point. Le tableau §2.2, ligne 77, décrit correctement trois notes de basse après chaque kick, une durée maximale du kick d'une croche, la nécessité de ne pas faire chevaucher la queue d'une note avec l'attaque de la suivante et le contrôle de phase. Mais la ligne 84 ajoute : « pas de recouvrement : le kick doit finir avant la première note de basse », puis §4.5 répète « pas de chevauchement kick/attaque de basse ».
+
+La source de praticien citée par la spec (Bonedo, 10 avril 2024) ne dit pas cela. Elle explique au contraire que la **zone de fusion se situe dans le chevauchement entre la queue du kick et la première double croche de basse**, et qu'il faut gérer leur relation de phase pour éviter les annulations. Elle demande par ailleurs que la queue de chaque note de basse ne chevauche pas l'attaque de la note de basse suivante. Pour l'offbeat, elle décrit une note placée une croche après le kick et durant une croche. La source ne définit donc pas une règle universelle « aucune superposition kick/basse » ; elle distingue la jonction kick → première basse, les notes de basse successives et le placement rythmique. Voir [Bonedo § Kick/Bass et Bass-Arten](https://www.bonedo.de/artikel/psytrance-produzieren-workshop-1-kick-bass-percussion/).
+
+Il faut écrire séparément :
+
+1. **Chevauchement des événements MIDI :** une note de basse peut commencer après l'attaque du kick tandis que la queue audio du kick est encore présente. Ce n'est pas automatiquement une erreur.
+2. **Chevauchement acoustique kick-tail / première basse :** peut être intentionnel ; sa qualité dépend de l'accord de fondamentale, phase, enveloppes, spectre, transitoires et mixage. Il faut écouter et mesurer le rendu, pas seulement comparer les durées MIDI.
+3. **Queue de basse / attaque de la note de basse suivante :** sur le motif psytrance court décrit par Bonedo, la queue d'une note ne doit pas recouvrir l'attaque de la suivante pour conserver un transitoire distinct.
+4. **Queue de basse / attaque du kick suivant :** le prototype peut tester cette contrainte comme règle locale de gate, mais elle doit être formulée comme une relation configurable, pas comme l'absence de tout chevauchement kick/basse.
+
+**Correction demandée à la spec :** retirer ou reformuler la phrase absolue en §2.2 ligne 84 et l'affirmation générale de §4.5. Garder la contrainte de non-chevauchement entre notes de basse successives lorsqu'elle est applicable. Les paramètres `gate`, `untilNextKickMinus` et `marginTicks` doivent préciser s'ils contraignent les événements MIDI, les notes du même layer ou le résultat audio (ce dernier n'est pas calculable par le seul CORE événementiel).
+
+Le test Claude « aucune note gatée/dérivée-jusqu'au-kick ne recouvre l'attaque du kick suivant » reste un contrôle événementiel utile. Il **ne démontre pas** que le rendu kick/basse est bien fondu, en phase, ni même qu'il sonne mieux. Inversement, il ne doit pas interdire le chevauchement acoustique contrôlé entre queue du kick courant et première basse.
+
 ### 4.1 Psytrance : le prototype couvre quelques grilles plausibles, pas encore les sous-genres
 
 Une source de production consultée (Bonedo, atelier publié le 10 avril 2024) décrit comme pratique courante une kick sur chaque noire suivie de trois notes de basse en doubles croches, avec queue de kick courte et notes de basse qui ne se recouvrent pas. La même source précise que d'autres formes existent, notamment offbeat en progressive psytrance, triplets et swing ; elle insiste sur le contrôle de phase entre kick et basse. C'est une référence de pratique de production, pas une loi universelle du genre.
