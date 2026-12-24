@@ -112,3 +112,17 @@ La suite du prototype introduit un module pur `src/v3/ghi-config.js` :
 L'interface `ui6.js` expose maintenant `GTS3.initGhiUI(filterInstance)` au lieu de capturer le singleton à l'import. Le fichier applicatif dédié `ui6-bootstrap.js`, chargé après `ui6.js` et avant `ui2.js`, lui injecte explicitement l'instance legacy. `ui2.js` reste strictement inchangé (contrat SHA V2). Le test navigateur HIGTS vérifie cette injection ; le contrat GHI vérifie la sérialisation d'un projet avec GHI sans adaptateur.
 
 **Limites restantes :** le build portable inclut encore `ghi-adapter.js`, le bootstrap web conserve donc son instance legacy globale ; le cache `MEMO` reste global ; `FilterContext`, EventPipeline, `dispose()` et la séparation des builds restent à réaliser dans des étapes dédiées. Cette extraction ne constitue pas encore une architecture plugin ni une preuve de multi-instance instrumentale.
+
+## 12. FilterContext privé et cycle de vie par instance
+
+La suite introduit maintenant `GTS3.GHI.createContext()` dans `ghi-core.js`. Chaque contexte créé possède sa propre `Map` de progression harmonique et expose :
+- `context(P, seed, bar)` : lecture harmonique déterministe ;
+- `clear()` : vide le cache sans détruire le contexte ;
+- `dispose()` : vide le cache et interdit les lectures ultérieures ;
+- `size` / `disposed` : diagnostics en lecture seule.
+
+Chaque appel à `GTS3.createGhiFilter()` crée et possède un contexte privé. `ctxAt()`, `filter()`, `compare()` et `rebase()` utilisent ce contexte, et non le cache historique `GTS3.GHI.context()`. Le filtre expose `cacheSize`, `disposed` et `dispose()`. La destruction d'un filtre vide uniquement son cache ; les autres filtres restent utilisables. Le contexte global historique est conservé pour l'adaptateur legacy.
+
+Tests adversariaux ajoutés : caches distincts A/B, destruction répétée, cache vidé, accès runtime bloqué après destruction, et vérification que B continue à fonctionner après destruction de A.
+
+**Limites restantes :** l'adaptateur historique installe toujours un singleton et un wrapper global `tickEvents`. Aucun EventPipeline par instance, aucun branchement multi-instrument dans le transport, aucune séparation complète des bundles et aucune validation audio/DAW/matériel ne sont encore revendiqués.
