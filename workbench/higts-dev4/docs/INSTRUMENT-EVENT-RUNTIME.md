@@ -38,3 +38,5 @@ Cela prouve le branchement du runtime au scheduler applicatif pour le moteur GTS
 `processTrackTick(S, tracks, tick, when, stepDuration, seed)` lit désormais `TrackModel.eventsAtTick()`, puis passe par la même chaîne identité → pipeline → registre. Les offsets d'événement sont convertis en temps audio `when + offset × stepDuration`, ce qui conserve le microtiming des patterns et permet les ratchets produits comme événements séparés.
 
 Cette voie est utilisable avec plusieurs patterns de même rôle et des IDs d'instruments distincts. Elle reste une API V3 explicite : l'UI et le scheduler principal ne l'utilisent pas encore. Le générateur style/algorithmique/IA et les instruments/mixers par instance restent à connecter.
+
+Pour le temps réel, passer un snapshot `TrackModel.compile(tracks)` à `processTrackTick()` et le réutiliser à chaque tick. Le runtime reconnaît cette interface compilée, évitant l'assainissement/clonage complet à chaque pas. Le snapshot reste possédé par l'hôte et doit être détruit au remplacement du projet.
