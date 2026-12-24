@@ -140,3 +140,14 @@ Le cœur de filtrage et les calculs harmoniques ne lisent donc plus directement 
 Un contrat dédié charge uniquement `ghi-core.js`, `ghi-config.js` et `ghi-filter.js` dans un VM sans `GTS3.v2`, `tickEvents`, DOM ou adaptateur. Il vérifie la création du contexte immuable, la re-harmonisation, l'absence de mutation des événements, les verrous, le rebase et la configuration.
 
 **Limites restantes :** le wrapper global `installTickFilter` et l'adaptateur singleton restent en place pour l'application historique. Le pipeline événementiel multi-instance, les identifiants stables d'instruments/pistes, le remplacement complet de `S` dans les autres sous-systèmes et la séparation des bundles portable/application restent à concevoir et valider.
+
+## 14. Séparation du bundle portable et de l'adaptateur application
+
+Le build distingue désormais deux périmètres :
+
+- `index.html` et `dist/artifact-fragment.html` utilisent `APP_ENGINE_FILES`, qui inclut l'adaptateur historique `ghi-adapter.js` et conserve le branchement singleton `GTS3.ghi → tickEvents` nécessaire à l'application actuelle ;
+- `dist/gts3-engine.js` utilise `PORTABLE_ENGINE_FILES`, qui inclut CORE/CONFIG/FILTER GHI et les API `FilterContext`, mais exclut `ghi-adapter.js`. Il ne crée donc pas de singleton GHI ni de wrapper automatique autour de `tickEvents`.
+
+Un test de contrat dédié inspecte les deux artefacts, puis charge réellement `dist/gts3-engine.js` sous Node sans navigateur. Il vérifie que la factory et le traitement GHI portable fonctionnent sans instance globale `GTS3.ghi`.
+
+**Portée exacte :** ce bundle portable reste le moteur GTS V3 actuel (avec ses adaptateurs V2 internes) et n'est pas encore un SDK GHI autonome, un moteur DSP, un plugin natif ou un standalone audio. Cette étape retire seulement l'effet de bord singleton GHI de l'artefact moteur portable.
