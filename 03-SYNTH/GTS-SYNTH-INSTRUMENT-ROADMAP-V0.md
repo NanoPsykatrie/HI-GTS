@@ -285,7 +285,7 @@ Les formats JSON existants doivent rester importables. Toute modification du for
 | Phase | Livrable | Conditions de sortie |
 |---|---|---|
 | **0 — Réactivation / baseline** | Réintégrer les sources dev.3 comme référence de travail isolée ; vérifier build, paramètres, presets, moteur Simple et moteur GTS Synth ; préparer un rendu A/B et un protocole d'écoute | Sources exactes identifiées ; tests reproduits sur SHA précis ; premier retour d'écoute Nano consigné |
-| **1 — Contrats et contrôles** | Stabiliser les IDs de paramètres, plages, courbes, smoothing, CC ; améliorer l'ergonomie du panneau actuel | Chaque contrôle agit sur le bon paramètre, pendant lecture comprise ; preset import/export stable |
+| **1 — Contrats, huit voix et contrôles** | Stabiliser les IDs, le registre des voix et les paramètres ; conserver les six voix dev.3 et concevoir/intégrer BASS et POLY SYNTH comme deux instruments distincts ; améliorer l'ergonomie du panneau | Huit voix enregistrées et adressables ; BASS et POLY SYNTH disposent chacune d'un prototype sonore pilotable ; preset import/export stable |
 | **2 — FX-A** | Exposer et tester les FX déjà existants, leurs sends et leurs retours | Tests de graphe, tests de changement en cours de lecture et écoute validés |
 | **3 — Mixer V1** | Console des huit pistes instrumentales (six voix dev.3 + BASS + POLY SYNTH), retours FX, master, mute/solo, niveaux, pan et mètres | Huit strips indépendants ; mute/solo/levels/pan/sends vérifiés individuellement et en combinaison ; CPU et niveaux contrôlés |
 | **4 — FX-B / canaux extensibles** | Inserts, ordre/bypass, nouveaux canaux d'instruments/couches | Routage déterministe, stabilité audio, presets et tests de charge |
@@ -325,7 +325,7 @@ Comparer niveau perçu, transitoires, grave, définition, fatigue, distorsion, b
 ## 11. Décisions à prendre avec Nano avant les phases de réalisation
 
 1. **Identité visuelle :** confirmer la conservation des six skins dev.3 comme base, et décider si de nouvelles variantes sont nécessaires. Proposition : ne pas redessiner Atelier, Free Party, Darkpsy, Industriel, Labo et LCD avant la première écoute.
-2. **Mixer :** démarrer avec les six strips de dev.3, mais prévoir dès le modèle des canaux extensibles. Proposition : oui.
+2. **Mixer :** démarrer avec les huit strips instrumentaux (six dev.3 + BASS + POLY SYNTH), avec retours FX et master ; conserver un modèle extensible. Proposition : oui.
 3. **FX :** d'abord exposer/fiabiliser delay, reverb, sends et master existants ; ajouter les inserts ensuite. Proposition : oui.
 4. **Sauvegarde sonore :** garder les préférences UI locales ; décider si le projet doit embarquer un snapshot sonore versionné ou référencer un preset externe. Proposition : rendre le snapshot global possible, sans le rendre obligatoire dans les premiers tests.
 5. **Huit pistes de base :** confirmer la conception sonore détaillée de BASS et POLY SYNTH pendant l'implémentation, mais leur présence comme deux pistes distinctes est actée dans le périmètre cible. Ne pas confondre BASS avec la bassline Acid et ne pas assimiler POLY SYNTH au Lead supersaw dev.3.
