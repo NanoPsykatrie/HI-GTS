@@ -193,6 +193,8 @@ Une macro peut piloter plusieurs destinations à la fois, avec une profondeur d�
 
 Chaque macro doit être assignable à un contrôleur physique ou à un CC via Learn. Les conflits doivent être visibles et configurables. Les macros ne doivent pas être codées comme des raccourcis cachés vers une seule voix.
 
+L'architecture détaillée des moteurs BASS, basslines, POLY SYNTH et LEAD est précisée dans [GTS-TONAL-SYNTH-ENGINE-ARCHITECTURE-V0.md](GTS-TONAL-SYNTH-ENGINE-ARCHITECTURE-V0.md). Elle complète la Mod Matrix avec les Machines et destinations propres aux synthés tonals.
+
 ## 7. Automatisation DAW et séquenceur
 
 Séparer trois chemins qui peuvent coexister :
