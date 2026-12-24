@@ -1,0 +1,101 @@
+# GHI — fabrique `createGhiFilter()` (PROTOTYPE EXPÉRIMENTAL, NON VALIDÉ)
+
+**Statut : expérimental, non validé, non accepté.** Ce document accompagne la branche `feat/ghi-filter-factory-prototype`, publiée pour conservation et évaluation (contre-audit indépendant attendu). Aucune écoute, aucun test matériel, aucun test DAW. Ce n'est pas une refonte du CORE.
+
+Niveaux de preuve (vocabulaire du dépôt) : *implemented*, *unit-tested* (contrat, Node), *browser-tested* (suite existante, Chromium CI). Rien n'est *listened* ni *hardware-validated*.
+
+## 1. Architecture
+
+| Fichier | Rôle |
+|---|---|
+| `src/v3/ghi-core.js` | Mathématiques GHI, **inchangé** (identique au blob dev.1). |
+| `src/v3/ghi-filter.js` (**nouveau**) | `GTS3.createGhiFilter(config?)` : fabrique d'instances autonomes. N'installe rien. |
+| `src/v3/ghi-adapter.js` (réécrit) | Couche de compatibilité mince : crée **une** instance, la publie en `GTS3.ghi`, branche `GTS3.onFault` et `GTS3.v2.installTickFilter`. Comportement observable identique à l'ancien adaptateur. |
+| `build.js`, `tests/v3/load.js` | Ordre explicite : `ghi-core.js` → `ghi-filter.js` → `ghi-adapter.js`. |
+
+Une instance expose : `DEF, get, set, replace, rebase, clearAnchor, disable, sane, filter, compare, ctxAt, params`.
+Contrat de `filter(S, evs, tk)` : ne re-décide que la hauteur (`note`, et `prev`) des événements `acid`/`lead` ; copie superficielle des seuls événements modifiés ; jamais de mutation des événements reçus ; GHI inactif ou intensité 0 → **le même tableau** est rendu.
+
+## 2. Gestion des instances
+Chaque appel à `createGhiFilter()` crée une configuration, une ancre et des méthodes propres (fermeture). Pas de singleton dans la fabrique. Le singleton `GTS3.ghi` n'existe que dans `ghi-adapter.js`, uniquement pour la compatibilité de l'interface actuelle.
+
+## 3. Isolation des configurations
+`cfg` est une variable locale à la fermeture. `set`, `replace`, `rebase`, `clearAnchor` et `disable` n'agissent que sur l'instance appelée. Testé (instances A/B, réglages différents, sorties différentes, B inchangée après modification/rebase/désactivation de A).
+
+## 4. Isolation des caches — **NON isolée**
+`ghi-core.js` garde un cache de progression `MEMO` **global au module** (clé `JSON.stringify([réglages, graine])`, vidé au-delà de 24 entrées). Il n'a pas été modifié (le noyau reste identique à dev.1). La clé est déterministe et la valeur ne dépend que de la clé, donc le partage **ne devrait pas** changer les sorties ; cette hypothèse n'est testée qu'indirectement (deux instances aux réglages différents). Pas de test d'entrelacement intensif, pas de contrôle du cycle de vie par instance, pas de `dispose()`. À traiter avant tout usage multi-instance sérieux (plugin).
+
+## 5. Gestion des erreurs
+- La **fabrique ne rattrape pas** les exceptions : `instance.filter(null, …)` lève. L'appelant décide.
+- Le « fail-open » reste dans le wrapper global de `core3.js` (`installTickFilter`) : exception → événements d'origine rendus, `GTS3._fault` renseigné, `GTS3.onFault` appelé. L'adaptateur de compatibilité y branche `disable()` de **son** instance.
+- Une erreur dans une instance n'altère pas la sortie d'une autre (testé).
+- Limite : le wrapper global reste un chemin unique pour tout le processus (« premier installateur gagne »).
+
+## 6. Comportement à l'import
+- Charger `ghi-core.js` + `ghi-filter.js` seuls : aucun `GTS3.ghi`, aucun `GTS3._rawTick`, aucun `GTS3.onFault`, `tickEvents` non enveloppé (testé).
+- Charger `ghi-adapter.js` : **effet de bord conservé volontairement** (installe le filtre global et `onFault`), pour ne pas changer le comportement du bundle actuel.
+
+## 7. Contrat de `tickEvents()` (caractérisé, pas imposé)
+- Évolution OFF (`P` nul) : fonction pure de `(S, tick)` ; ordre, répétitions et sauts quelconques donnent le même résultat.
+- Évolution ON : `P` est un accumulateur. Un tick de frontière (`tk>0 && tk%16===0`) appelle `evoBar` et **avance** `P` ; l'appeler deux fois n'est pas idempotent. Un tick hors frontière l'est.
+- Seek : reconstruire `P` (`playState` neuf + `evoBar` pour les mesures 1…⌊(pos−1)/16⌋), comme `v4Seek`, redonne exactement la lecture séquentielle ; réutiliser un ancien `P` après retour en arrière ne le garantit pas.
+- Rendu hors-ligne : `renderEvents` = concaténation séquentielle depuis un `playState` neuf.
+- Les appels non monotones ne sont **pas interdits** : le comportement est seulement documenté et testé.
+
+## 8. Tests — trois niveaux, à ne pas confondre
+
+| Niveau | Commande (dans `workbench/higts-dev4/`) | Ce que cela prouve | Résultat local |
+|---|---|---|---|
+| **Contrat** (Node, vm, sans navigateur) | `node tests/ghi/test-ghi-contract.js` | Propriétés du filtre et de `tickEvents()` sur des échantillons | 23/23 |
+| **Intégration** (Node, bundle complet) | `node tests/ghi/test-ghi.js` ; `node tests/v3/test-portabilite.js` ; `node tests/v3/test-v2-intact.js` ; suites `v3-*` | Le bundle construit se comporte comme avant | `ghi-integration` 67/67, `v3-portabilite` 35, `v3-unit` 126, `v3-compat` 59, `v3-musical` 14, `v3-transport` 55, `v3-cc` 33, `v3-audit` 30, `v3-midi-limites` 44 |
+| **Navigateur** (Chromium via Playwright) | `node tests/ghi/test-browser-higts.js` ; `v3-browser*` | Le HTML construit se charge et produit du signal audio **dans Chromium CI** (pas de qualité sonore) | `higts-browser` 25/25, `v3-browser` 39, `-midi` 44, `-synth` 45, `-dev3` 52 |
+
+Suite complète : `bash tests/run-all.sh` (≈ 6 min ; elle **régénère** `index.html` et `dist/`, à restaurer par `git checkout -- index.html dist` avant tout commit). Résultat local : 35 OK, 0 échec. Les polices Google sont bloquées dans le bac à sable (sans effet sur les tests).
+
+L'oracle « historique » du test de contrat est le V2 (`engine.js` + `styles.js`) chargé seul dans un contexte vm séparé, sans module V3/GHI ; comparaison par égalité profonde récursive (clés, valeurs, ordre).
+
+### Les 23 assertions de `test-ghi-contract.js` (sortie réelle, ordre d'exécution)
+1. oracle valide : mêmes styles dans le V2 seul et dans le bundle complet
+2. états générés identiques entre le V2 seul et le bundle complet (même graine, même style)
+3. GHI OFF : 32768 ticks (4 styles × 4 graines × 64 mesures × évolution off/on) strictement égaux au V2 historique (0 écarts)
+4. GHI ON avec intensité 0 : strictement égal au V2 historique
+5. GHI ON : nombre et ordre des événements inchangés
+6. GHI ON : 82616 événements, 13795 notes modifiées, 0 violations de la liste blanche {}
+7. champs inconnus (foo, bar, undef, null, objets imbriqués, vel, dur, ch, custom…) conservés sur 557 événements, 0 écarts
+8. le filtre agit bien sur ces événements enrichis (169 notes modifiées) : le test n'est pas vide
+9. les événements reçus (gelés en profondeur) ne sont jamais modifiés
+10. sans ghi-adapter.js : la fabrique existe, mais aucun GTS3.ghi, aucun filtre global installé, aucun GTS3.onFault (aucun effet de bord à l'import)
+11. créer des instances ne modifie pas tickEvents : sortie identique au V2 historique
+12. deux instances avec des réglages différents produisent des sorties différentes (152 ticks)
+13. modifier, rebaser ou désactiver une instance n'affecte pas l'autre (pas de singleton partagé)
+14. une erreur dans l'instance A (état S invalide, exception levée) ne perturbe pas la sortie de l'instance B
+15. instance OFF : le tableau d'origine est rendu tel quel (même objet)
+16. la fabrique et l'instance historique GTS3.ghi donnent la même sortie pour les mêmes réglages
+17. évolution OFF (P nul) : tickEvents ne dépend que de (S, tick) — ordre quelconque, répétitions et sauts donnent le même résultat (3072 appels, 0 écarts)
+18. évolution ON : un appel répété sur un tick qui n'est pas une frontière de mesure est idempotent (P inchangé, mêmes événements) — 4800 appels, 0 écarts
+19. évolution ON : un tick de frontière (pas 16, 32…) AVANCE l'état de lecture P : un second appel au même tick modifie P (16/16 scénarios)
+20. seek : rejouer evoBar des mesures 1 à ⌊(pos−1)/16⌋ puis appeler tickEvents(pos) redonne exactement la lecture séquentielle (208 sauts, 0 écarts)
+21. un état P conservé après un retour en arrière n'est PAS équivalent à un P reconstruit (16/16 scénarios) : un saut doit reconstruire P (ce que fait v4Seek), pas réutiliser l'ancien
+22. rendu hors-ligne : renderEvents = concaténation séquentielle de tickEvents depuis un playState neuf (32 scénarios, 0 écarts)
+23. GHI ON + évolution : seek identique à la lecture séquentielle (112 sauts, 0 écarts) — le filtre est une fonction pure de (S, tick, événements)
+
+Précision : la plupart de ces assertions agrègent de nombreux appels (le nombre figure dans leur message) ; une assertion échoue si un seul écart existe. Les échantillons sont finis (4 styles × 4 graines × 64 mesures pour l'égalité GHI OFF ; 4 comportements × 4 styles × 2 graines × 32 mesures pour la liste blanche).
+
+### Ce que les tests de contrat NE couvrent pas
+`compare()` de la fabrique (une régression y a été trouvée par `ghi-integration`, pas par ce test), `rebase()` avec ancre sur contenu réel, l'entrelacement d'instances sur le cache `MEMO`, la durée de vie/`dispose`, l'interface graphique.
+
+## 9. Limites connues
+- Cache `MEMO` global (section 4).
+- Adaptateur de compatibilité à effet de bord à l'import et filtre global unique.
+- Pas de migration vers le pipeline événementiel (PR #4), pas de double chemin.
+- Les couvertures sont échantillonnées (4 styles × 4 graines, 64 mesures) : pas une preuve exhaustive.
+- Le test « GHI OFF = historique » prouve l'identité de sortie du V2 ; il ne prouve rien sur le résultat musical du GHI activé (écoute requise).
+- `index.html` et `dist/` committés restent les instantanés hérités (sans GHI) ; non régénérés ici.
+
+## 10. Rapport de livraison
+
+- **Branche :** `feat/ghi-filter-factory-prototype` ; PR brouillon #12 (base `integration/higts-dev3-ghi`, empilée sur la PR #7 non modifiée).
+- **Commit du prototype :** `fc75b12`. CI du run `51470740607` (SHA `fc75b12`, `pull_request`) : **success** — `ghi-integration` 67, `ghi-contract` 23, `higts-browser` 25, « Résumé : 0 échec(s) ». Un commit documentaire ultérieur déclenche son propre run ; le résultat de ce run est rapporté dans la PR, pas ici (référence circulaire).
+- **Régression trouvée et corrigée avant publication :** variable `raw` masquée dans `compare()` (`const raw = raw(...)`) → `ghi-integration` plantait et `higts-browser` échouait 2 fois. Renommée `rawTick`. Une assertion tautologique (`|| true`) a aussi été remplacée par une vraie comparaison.
+- **Ce commit documentaire ne modifie aucun fichier de code** (`ghi-core.js`, `ghi-filter.js`, `ghi-adapter.js` inchangés).
+- **Statut :** expérimental, non validé, non accepté. Reste à faire (hors périmètre de ce prototype) : isolation du cache `MEMO`, suppression de l'effet de bord à l'import de l'adaptateur, couverture de `compare()`/`rebase()`, audit indépendant, écoute et validation matérielle.
