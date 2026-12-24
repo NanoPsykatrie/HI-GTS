@@ -143,13 +143,19 @@ Les documents Roland confirment l'importance conjointe de la hauteur, longueur, 
 
 Cela conforte la séparation de la spec entre famille instrumentale et fonction de la couche : une 303 peut être basse fondatrice ou ligne indépendante. En revanche, un simple `slideIn: bool` ou `slideTo: midi` ne suffit pas sans sémantique temporelle de liaison entre note source et note cible. Et une grille de notes seule n'est pas un motif Acid complet sans ses accents, slides et mouvements de filtre.
 
-### 4.3 Mental Tribe, Acidcore et Hardtek : preuve insuffisante sans références choisies et écoutées
+### 4.3 Mental Tribe, Acidcore et Hardtek : quelques sources de scène, mais pas de grammaire de basse validée
 
-Les prototypes A/B/C de Mental Tribe (soutien seul, ligne indépendante seule, coexistence) testent correctement des combinaisons fonctionnelles possibles. Ils ne démontrent pas que ces trois configurations sont représentatives d'une identité Mental Tribe. La rupture de kick à 4/2/1 frappes par mesure et `entropy=0.25` doivent rester des hypothèses de conception tant que des morceaux représentatifs ne sont pas choisis, écoutés et relevés.
+Une recherche complémentaire de cet audit a retrouvé des sources qui mentionnent explicitement le Mental Tribe — la formule « aucune source exploitable » de la V0.1.1 est donc trop absolue si on l'entend comme absence de toute documentation. Ces sources restent toutefois **contextuelles ou éditoriales** : elles ne donnent pas de relevé de kick/basse en ticks, ni de règles instrumentales vérifiées.
 
-Même prudence pour Acidcore : la coexistence d'une basse de soutien et d'une 303 indépendante est une exigence de conception issue du brief, mais le corpus cité par la spec ne suffit pas à établir une grammaire rythmique universelle. Hardtek repose aussi trop souvent sur des généralités de kick répétitif pour produire un moteur stylistique fiable.
+- The HARD DATA (article du 4 mai 2017 sur les hybrides psycore) signale que certaines variantes de tribe, dites « mental tribe », sont très psychédéliques. Cela appuie l'existence d'un courant de scène au croisement tekno/psy, mais pas une recette rythmique.
+- Le guide communautaire Kovaydin.NET, qui précise lui-même que son texte est incomplet et contient des observations subjectives, décrit la Tribe non commerciale comme souvent sombre ou psychédélique (« Mental Tribe » en France), plus minimale que le Frenchcore/tribe commercial ; il donne **Ratus – Vigilance** comme exemple explicitement étiqueté Mental Tribe. C'est une piste d'écoute, pas une autorité de normalisation.
+- La sélection de vinyles Mental Tribe de Teknoboutik référence 15 artistes, 3 labels et 8 sorties avec 28 extraits annoncés. Le descriptif éditorial mentionne boucles hypnotiques, atmosphères profondes, percussions précises, basses organiques et progression subtile. Cette sélection donne un petit corpus de départ ; le texte commercial n'est pas une analyse musicale.
 
-**Conclusion musicale :** les motifs générés doivent être nommés « exemples d'audition / propositions » et non « profils validés ». La validation de ces styles nécessite des références audio précises et une fiche de relevé par morceau.
+Les prototypes A/B/C (soutien seul, ligne indépendante seule, coexistence) testent correctement des combinaisons fonctionnelles possibles. Ils ne démontrent pas que ces trois configurations sont représentatives d'une identité Mental Tribe. La rupture de kick à 4/2/1 frappes par mesure et `entropy=0.25` doivent rester des hypothèses de conception tant que des extraits représentatifs — par exemple **Ratus – Vigilance** et des références choisies dans les compilations citées — ne sont pas écoutés, annotés et comparés.
+
+Même prudence pour Acidcore : la coexistence d'une basse de soutien et d'une 303 indépendante est une exigence de conception issue du brief, mais le corpus consulté ne suffit pas à établir une grammaire rythmique universelle. Il faut relever des morceaux Acidcore précis plutôt que déduire le comportement de basse du seul qualificatif « kick distordu ». Hardtek repose aussi trop souvent sur des généralités de kick répétitif pour produire un moteur stylistique fiable.
+
+**Conclusion musicale :** les motifs générés doivent être nommés « exemples d'audition / propositions » et non « profils validés ». Pour Mental Tribe, il existe maintenant des pistes documentaires et des références d'écoute nommées ; il reste à établir par l'oreille et le relevé ce qui relève de traits fréquents, de variations régionales ou de choix de producteurs.
 
 ## 5. Tests qui doivent être ajoutés avant d'accepter le prototype
 
@@ -195,6 +201,9 @@ La sortie finale doit inclure le nombre de chacun, les commandes exactes, le cod
 - Roland Articles, « Beyond Acid: Pushing the TB-303 into New Sonic Territory », 3 mars 2025 : https://articles.roland.com/beyond-acid-pushing-the-tb-303-into-new-sonic-territory/
 - Roland Articles, « Mastering the TB-303 Sequencer in Roland Cloud », 3 mars 2025 : https://articles.roland.com/mastering-the-tb-303-sequencer-in-roland-cloud/
 - Roland, TB-303 Owner's Manual, sections « Bass and the TB-303 », « Writing and playing a bass line », « Tone Control Section » : https://cdn.roland.com/assets/media/pdf/TB-303_OM.pdf
+- The HARD DATA, Tuomas Kinnunen, « Psycore – Cross-subcultural hybrids », 4 mai 2017, mention du Mental Tribe dans la scène tekno/tribe : https://www.theharddata.com/2017/05/04/psycore-cross-subcultural-hybrids/
+- Kovaydin.NET, « Mikä HC Techno? », passage « Tekno », avis communautaire explicitement subjectif/incomplet, mention du Mental Tribe et exemple Ratus – Vigilance : https://kovaydin.net/mika-kovaydinnet/mika-hc-techno/
+- Teknoboutik, « Pack Vinyles Mental Tribe », liste de 15 artistes, 3 labels, 8 sorties/28 extraits et texte éditorial sur les boucles/percussions/basses : https://teknoboutik.com/en/packs/Mental-Tribe-vinyl-pack/
 - HI-GTS, Architecture Contracts V1, §2 (événements canoniques) et §7–8 (GHI/compatibilité), révision consultée : `f35db8f8588313ef1384cf5f3db0bc5a5da948ff`.
 
 ## 8. Limites et prochaine étape
