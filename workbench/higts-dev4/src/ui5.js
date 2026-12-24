@@ -2,7 +2,7 @@
    Fichier NOUVEAU. Le moteur V2 (audio.js) n'est pas modifié : `voice` est ENVELOPPÉE (comme ui4.js enveloppe scheduleTick). Les réglages de son, d'instrument et de skin
    sont des préférences d'ordinateur (localStorage, jamais le projet) : le format de projet V3 est inchangé.
    STATUT : synthé mesuré en rendu hors-ligne ; mode instrument testé avec un FAUX Web MIDI. Rien n'a été écouté ni essayé avec un vrai DAW (niveaux S/mesure, pas C/M). */
-const I5 = { snd: 'gts', eng: null, params: {}, inst: null, learn: null, log: [], tab: 'kick', meterOk: false };
+const I5 = { snd: 'gts', eng: null, params: {}, inst: null, learn: null, log: [], tab: 'kick', meterOk: false, routeId: null };
 const I5_SKIN_KEY = 'gts3-skin', I5_SND_KEY = 'gts3-sound', I5_INST_KEY = 'gts3-inst';
 const i5Load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
 const i5Store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
@@ -115,17 +115,43 @@ function i5Import(text) {
 
 /* ---------------- mode instrument : notes/CC/pitch bend d'un DAW ---------------- */
 const I5_TARGETS = [['', '— rien —'], ['acid', 'ACID (mono, glissé si legato, accent = vélocité forte)'], ['lead', 'LEAD (polyphonique)'], ['drums', 'Batterie (notes GM : 36 kick, 38 clap, 42/44 hat, 46 hat ouvert, 37/41/43/45 perc)']];
-function i5InstDefault() { return { enabled: false, input: '', map: { 1: 'acid', 2: 'lead', 10: 'drums' }, accentVel: 100, bend: 2, takeover: true, ccMap: Object.assign({}, GTS3.synth.DEFAULT_CCMAP) }; }
+function i5InstDefault() { return { enabled: false, input: '', inputId: '', map: { 1: 'acid', 2: 'lead', 10: 'drums' }, accentVel: 100, bend: 2, takeover: true, ccMap: Object.assign({}, GTS3.synth.DEFAULT_CCMAP) }; }
 function i5InstSanitize(o) {
   const d = i5InstDefault(); if (!o || typeof o !== 'object') return d;
-  const r = { enabled: !!o.enabled, input: typeof o.input === 'string' && o.input.length <= 120 ? o.input : '', map: {}, accentVel: Math.max(1, Math.min(127, Math.round(+o.accentVel) || 100)), bend: Math.max(0, Math.min(24, +o.bend || 2)), takeover: o.takeover !== false, ccMap: Object.assign({}, d.ccMap) };
+  const r = { enabled: !!o.enabled, input: typeof o.input === 'string' && o.input.length <= 120 ? o.input : '', inputId: typeof o.inputId === 'string' && o.inputId.length <= 200 ? o.inputId : '', map: {}, accentVel: Math.max(1, Math.min(127, Math.round(+o.accentVel) || 100)), bend: o.bend == null || !Number.isFinite(+o.bend) ? d.bend : Math.max(0, Math.min(24, +o.bend)), takeover: o.takeover !== false, ccMap: Object.assign({}, d.ccMap) };
   if (o.map && typeof o.map === 'object') for (let c = 1; c <= 16; c++) { const v = o.map[c]; if (v === 'acid' || v === 'lead' || v === 'drums') r.map[c] = v; } else r.map = d.map;
   if (o.ccMap && typeof o.ccMap === 'object') Object.keys(d.ccMap).forEach(k => { const n = Math.round(+o.ccMap[k]); if (Number.isInteger(n) && n >= 0 && n <= 127) r.ccMap[k] = n; });
   return r;
 }
-/* Les messages arrivent par le gestionnaire d'entrée de ui4.js (v4Ports) qui appelle i5OnMidi(nomDuPort, octets) : un seul gestionnaire par entrée, aucune concurrence. */
-function i5OnMidi(port, b) { const I = I5.inst; if (I && I.enabled && I.input && port === I.input) i5Msg(b); }
-const i5Resub = () => { };
+/* Le port est identifié par son ID Web MIDI, pas seulement son nom (qui peut changer ou être dupliqué). */
+function i5ReleaseAll() {
+  if (I5.eng && typeof I5.eng.allNotesOff === 'function') I5.eng.allNotesOff();
+}
+function i5Resub() {
+  const I = I5.inst;
+  let found = null, migrated = false;
+  if (I && I.inputId && typeof V4 !== 'undefined' && V4.ins) {
+    for (const [name, port] of V4.ins) if (port.id === I.inputId) { found = [name, port]; break; }
+  } else if (I && I.input && typeof V4 !== 'undefined' && V4.ins) {
+    // Migration des préférences antérieures : résolution unique du nom vers l'ID stable.
+    const port = V4.ins.get(I.input);
+    if (port) { I.inputId = port.id; found = [I.input, port]; migrated = true; }
+  }
+  if (!I || !I.enabled) found = null;
+  const nextId = found ? found[1].id : null;
+  if (I5.routeId && I5.routeId !== nextId) i5ReleaseAll();
+  I5.routeId = nextId;
+  if (found && (I.input !== found[0] || migrated)) {
+    I.input = found[0];
+    i5Store(I5_INST_KEY, I);
+  }
+}
+function i5OnMidi(port, b, portId) {
+  const I = I5.inst;
+  if (!I || !I.enabled || !I.input || !I5.routeId || port !== I.input) return;
+  if (portId && portId !== I5.routeId) return; // ignore un message tardif de l'ancienne connexion
+  i5Msg(b);
+}
 function i5Msg(b) {
   const I = I5.inst; if (!I.enabled || b[0] >= 0xF0) return;
   const st = b[0] & 0xF0, ch = (b[0] & 15) + 1, tg = I.map[ch];
@@ -136,22 +162,22 @@ function i5Msg(b) {
   const e = i5Engine();
   if (st === 0x90 && b[2] > 0) e.noteOn(tg, b[1], b[2], undefined, { accentVel: I.accentVel });
   else if (st === 0x80 || (st === 0x90 && b[2] === 0)) e.noteOff(tg, b[1]);
-  else if (st === 0xB0) { if (b[1] === 123 || b[1] === 120) e.allNotesOff(); else e.cc(tg, b[1], b[2]); }
+  else if (st === 0xB0) { if (b[1] === 123 || b[1] === 120) i5ReleaseAll(); else e.cc(tg, b[1], b[2]); }
   else if (st === 0xE0) e.pitchBend(tg, (((b[2] << 7) | b[1]) - 8192) / 8192 * I.bend);
 }
 function i5InstUi(fld) {
-  const I = I5.inst, ins = typeof V4 !== 'undefined' && V4.ins ? [...V4.ins.keys()] : [];
+  const I = I5.inst, ins = typeof V4 !== 'undefined' && V4.ins ? [...V4.ins.entries()] : [];
   const save = () => { i5Store(I5_INST_KEY, I); i5Resub(); };
-  const chRow = c => h('div', { class: 'f' }, h('span', { class: 'lbl', text: 'Canal ' + c }), h('select', { 'aria-label': 'Cible du canal ' + c, 'data-ch': c, onchange: e => { if (e.target.value) I.map[c] = e.target.value; else delete I.map[c]; save(); } },
+  const chRow = c => h('div', { class: 'f' }, h('span', { class: 'lbl', text: 'Canal ' + c }), h('select', { 'aria-label': 'Cible du canal ' + c, 'data-ch': c, onchange: e => { const next = e.target.value; if ((I.map[c] || '') !== next) i5ReleaseAll(); if (next) I.map[c] = next; else delete I.map[c]; save(); } },
     I5_TARGETS.map(([v, t]) => h('option', { value: v, text: t.split(' (')[0], selected: (I.map[c] || '') === v ? '' : null }))));
   const chans = Array.from(new Set([1, 2, 3, 4, 10].concat(Object.keys(I.map).map(Number)))).sort((a, b) => a - b);
   const ccKeys = ['cut', 'res', 'envmod', 'decay', 'slide', 'drive', 'wave', 'atk', 'rel', 'sus', 'detune', 'sub', 'chorus', 'level', 'pan', 'dly', 'rev'];
   return h('div', { id: 'i5inst', style: 'margin-top:14px' },
     h('h2', {}, 'Instrument (phrases MIDI d\'un DAW) ', h('span', { class: 'v3tag', text: 'testé avec un faux Web MIDI, pas avec un vrai DAW' })),
     h('div', { class: 'row' },
-      h('label', { class: 'chk' }, h('input', { type: 'checkbox', id: 'i5on', checked: I.enabled ? '' : null, onchange: e => { I.enabled = e.target.checked; if (!I.enabled && I5.eng) I5.eng.allNotesOff(); save(); i5Panel(); } }), ' Mode instrument actif'),
+      h('label', { class: 'chk' }, h('input', { type: 'checkbox', id: 'i5on', checked: I.enabled ? '' : null, onchange: e => { I.enabled = e.target.checked; save(); i5Panel(); } }), ' Mode instrument actif'),
       h('button', { class: 'btn', type: 'button', id: 'i5midi', text: typeof V4 !== 'undefined' && V4.access ? 'MIDI activé (rafraîchir les entrées)' : 'Activer MIDI', onclick: async () => { if (typeof V4 !== 'undefined' && !V4.access) await v4Connect(); else if (typeof v4Ports === 'function') v4Ports(); i5Resub(); i5Panel(); } }),
-      fld('Entrée MIDI (le DAW)', h('select', { id: 'i5in', 'aria-label': 'Entrée MIDI du mode instrument', onchange: e => { I.input = e.target.value; save(); } }, [['', '— choisir —']].concat(ins.concat(I.input && !ins.includes(I.input) ? [I.input] : []).map(n => [n, n])).map(([v, t]) => h('option', { value: v, text: t + (v && !ins.includes(v) ? ' (absente)' : ''), selected: I.input === v ? '' : null })))),
+      fld('Entrée MIDI (le DAW)', h('select', { id: 'i5in', 'aria-label': 'Entrée MIDI du mode instrument', onchange: e => { const id = e.target.value, pair = ins.find(([, p]) => p.id === id); I.inputId = id; I.input = pair ? pair[0] : ''; save(); i5Panel(); } }, [['', '— choisir —']].concat(ins.map(([name, p]) => [p.id, name])).concat(I.inputId && !ins.some(([, p]) => p.id === I.inputId) ? [[I.inputId, (I.input || 'Entrée sélectionnée') + ' (absente)']] : []).map(([v, t]) => h('option', { value: v, text: t, selected: I.inputId === v ? '' : null })))),
       fld('Accent si vélocité ≥', h('input', { type: 'number', min: 1, max: 127, value: I.accentVel, id: 'i5acc', onchange: e => { I.accentVel = Math.max(1, Math.min(127, Math.round(+e.target.value) || 100)); save(); } })),
       fld('Pitch bend (± demi-tons)', h('input', { type: 'number', min: 0, max: 24, step: .5, value: I.bend, id: 'i5bend', onchange: e => { I.bend = Math.max(0, Math.min(24, +e.target.value || 0)); save(); } })),
       h('label', { class: 'chk' }, h('input', { type: 'checkbox', id: 'i5take', checked: I.takeover ? '' : null, onchange: e => { I.takeover = e.target.checked; save(); } }), ' Le séquenceur se tait sur les pistes pilotées')),
