@@ -17,7 +17,7 @@ Réintégrer le GTS Synth dev.3 en conservant ses acquis :
 - presets JSON, contrôles en temps réel, MIDI Learn, Note On/Off, vélocité, accent, pitch bend et prise de contrôle ;
 - FX et routage déjà présents dans le moteur dev.3.
 
-Mais il faut étendre le mode Instrument et la modulation à toutes les voix. Le résultat recherché est un instrument jouable et automatisable depuis Ableton ou un autre DAW, aussi bien en composition qu'en performance. La cible est de **huit pistes instrumentales** : KICK, CLAP, HAT, PERC, ACID, LEAD, BASS et POLY SYNTH. Les contrôles doivent être plus expressifs qu'une liste de CC affectés individuellement à quelques paramètres.
+Mais il faut étendre le mode Instrument et la modulation à toutes les voix. Le résultat recherché est un instrument jouable et automatisable depuis Ableton ou un autre DAW, aussi bien en composition qu'en performance. La cible comporte **au minimum huit rôles instrumentaux** : KICK, CLAP, HAT, PERC, ACID, LEAD, BASS et POLY SYNTH. Huit n'est pas un plafond : l'utilisateur doit pouvoir ajouter et dupliquer librement des pistes/instances, y compris plusieurs instances du même instrument. Les contrôles doivent être plus expressifs qu'une liste de CC affectés individuellement à quelques paramètres.
 
 ## 2. Limites observées dans la référence dev.3
 
@@ -46,11 +46,15 @@ Le menu de destination d'un canal MIDI doit au minimum proposer :
 - BASS (instrument de basse indépendant de l'Acid)
 - POLY SYNTH (instrument polyphonique généraliste, distinct du Lead dev.3)
 - DRUM KIT (compatibilité avec le mapping batterie GM dev.3)
+- Cymbal voices (crash, ride, splash, china, selon la bibliothèque implémentée)
+- Tom voices (low/mid/high, accordables)
+- Bell voices (cowbell et autres timbres métalliques)
+- autres voix de percussion disponibles dans la bibliothèque
 - Rien
 
 Les 16 canaux MIDI doivent pouvoir être configurés individuellement. Plusieurs canaux peuvent piloter la même cible si l'utilisateur le souhaite. Le mapping par défaut dev.3 peut être conservé comme préréglage, mais ne doit plus être la limite de l'architecture.
 
-Les cibles doivent être déclarées dans un registre de voix, et non dans une série de conditions codées en dur dans l'interface. Les huit pistes ci-dessus constituent le socle initial. Le registre doit ensuite permettre d'ajouter d'autres couches sans réécrire le routage MIDI.
+Les cibles doivent être déclarées dans un registre de voix, et non dans une série de conditions codées en dur dans l'interface. Les huit rôles ci-dessus constituent le socle initial, pas une limite. Le registre doit permettre d'ajouter d'autres types de voix et autant d'instances de pistes que nécessaire. La voix HAT de dev.3 ne constitue pas à elle seule une bibliothèque complète de hi-hats/charleys, cymbales, toms et cloches.
 
 ### 3.2 Sémantique des notes
 
@@ -73,13 +77,21 @@ La prise de contrôle doit être réglable par cible :
 - désactiver le mode Instrument ou perdre l'entrée MIDI doit libérer les notes actives avec un All Notes Off sûr ;
 - aucun doublon de Note On/Off ne doit être créé par deux gestionnaires d'entrée.
 
+### 3.4 Modèle de pistes et duplication
+
+Distinguer le rôle instrumental, le type de voix et l'instance de piste. Plusieurs pistes peuvent utiliser le même type de voix en même temps, avec des identifiants, paramètres, notes/patterns, presets, mappings MIDI, automations, modulations, sends et états de lecture indépendants.
+
+La commande Dupliquer crée une nouvelle piste/instance à partir d'une copie de la piste source. Elle doit copier les données musicales et les réglages choisis, mais attribuer un nouvel ID et isoler tous les états modifiables ensuite. L'utilisateur doit pouvoir remplacer l'instrument de la copie sans altérer la piste originale ; les données non compatibles doivent être converties de façon explicite et non destructive.
+
+Cas de test obligatoires : deux pistes Acid indépendantes avec motifs qui se répondent ; deux pistes de hats différentes simultanées ; hats et cymbale simultanés ; deux pistes de basse ou deux instances de Poly Synth simultanées. Le mixer et la matrice de modulation doivent créer un strip et une matrice par instance, et non par seul type d'instrument.
+
 ## 4. Architecture de modulation
 
 ### 4.1 Une matrice par voix, un système commun
 
 Créer un Modulation Engine indépendant de l'interface et de chaque moteur de génération musicale. Il expose un contrat commun, mais chaque voix déclare ses sources et destinations disponibles.
 
-Chacune des huit pistes instrumentales possède sa propre matrice : KICK, CLAP, HAT, PERC, ACID, LEAD, BASS et POLY SYNTH. Toute future voix enregistrée dans le registre reçoit le même contrat de modulation.
+Chaque instance de piste possède sa propre matrice de modulation. Les huit rôles instrumentaux de base (KICK, CLAP, HAT, PERC, ACID, LEAD, BASS, POLY SYNTH), toutes leurs copies et toute voix ajoutée dans le registre reçoivent le même contrat, avec des destinations propres à leur type.
 
 Une matrice globale peut également piloter des destinations partagées (FX, retours, master), sous contrôle explicite de l'utilisateur.
 
@@ -147,7 +159,7 @@ La première version doit rendre modulables les paramètres pertinents de toutes
 | BASS | Hauteur/accord, forme ou mélange d'oscillateurs, filtre/cutoff, résonance, enveloppe, decay/release, drive/saturation, sub ou octave selon le design retenu |
 | POLY SYNTH | Oscillateurs/ondes, mélange, filtre/cutoff, résonance, enveloppes, release, detune/unison, largeur/stéréo et paramètres de voix/polyphonie selon le design retenu |
 
-Sur chacune des huit voix, ajouter aussi les destinations communes pertinentes : niveau ; pan ; envoi delay ; envoi reverb. Les paramètres détaillés de BASS et POLY SYNTH sont des propositions de conception, pas des paramètres déjà implémentés.
+Sur chaque instance de piste, ajouter aussi les destinations communes pertinentes : niveau ; pan ; envoi delay ; envoi reverb. Les mêmes types de voix dupliqués doivent pouvoir avoir des modulations totalement différentes. Les paramètres détaillés de BASS et POLY SYNTH sont des propositions de conception, pas des paramètres déjà implémentés.
 
 Destinations globales à prévoir dans une matrice FX / Master séparée : temps, feedback, tonalité et retour du delay ; retour de reverb ; saturation et glue master ; volume master avec garde-fous de gain et de sécurité.
 
@@ -211,7 +223,7 @@ L'ergonomie doit permettre de créer une modulation simple rapidement, sans devo
 - Mesurer le coût avec les huit pistes actives, les modulations simultanées et les effets.
 - Si une route est désactivée, elle ne doit plus consommer inutilement de ressources significatives.
 
-La cible exacte du nombre de modulateurs et de routes simultanées sera arrêtée après un benchmark. Le minimum de deux LFO assignables par piste est une cible produit, pas une capacité déjà démontrée.
+La cible exacte du nombre de modulateurs et de routes simultanées sera arrêtée après un benchmark. Le minimum de deux LFO assignables par piste/instance est une cible produit, pas une capacité déjà démontrée. Le moteur doit gérer des nombres dynamiques de pistes et de routes, avec des limites de ressources mesurées plutôt qu'un plafond fonctionnel fixé à huit.
 
 ## 11. Plan de réintégration accéléré
 
@@ -278,4 +290,4 @@ Ces fonctions peuvent être étudiées après validation du socle huit pistes + 
 
 ---
 
-**Priorité pour la suite :** réintégrer le panneau et le moteur dev.3, construire les deux voix manquantes BASS et POLY SYNTH, étendre le mode Instrument aux huit pistes, puis mettre en place une matrice de modulation commune réellement assignable sur chacune d'elles.
+**Priorité pour la suite :** réintégrer le panneau et le moteur dev.3, construire BASS et POLY SYNTH, puis établir un système de pistes/instances dynamiques et duplicables avec une bibliothèque de percussions élargie. Les huit rôles initiaux sont un minimum ; chaque instance doit pouvoir recevoir son instrument, ses patterns, son routage MIDI et sa matrice de modulation indépendants.
