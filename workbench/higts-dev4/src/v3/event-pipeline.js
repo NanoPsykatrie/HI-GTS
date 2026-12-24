@@ -13,6 +13,7 @@ GTS3.createEventPipeline = function (options) {
     if (typeof id !== 'string' || !id.trim()) throw new TypeError('pipeline filter id must be a non-empty string');
     if (entries.has(id)) throw new Error('pipeline filter already registered: ' + id);
     if (!(typeof filter === 'function' || (filter && typeof filter.filter === 'function'))) throw new TypeError('pipeline filter must be a function or expose filter()');
+    for (const existing of entries.values()) if (existing.filter === filter) throw new Error('pipeline filter instance already registered: ' + existing.id);
     const priority = opts.priority == null ? 0 : Number(opts.priority);
     if (!Number.isFinite(priority)) throw new TypeError('pipeline priority must be finite');
     entries.set(id, { id, filter, priority, sequence: sequence++, enabled: opts.enabled !== false, failures: 0 });
