@@ -271,7 +271,11 @@ GTS3.synth = (function () {
         [HB.oscs, HB.nsrc, HB.bp, HB.out].flat().forEach(disconnect);
         HB = null;
       }
-      leadVoices.forEach(v => { try { v.kill(t); } catch (e) { } });
+      leadVoices.forEach(v => {
+        try { v.kill(t); } catch (e) { }
+        (v.oscs || []).forEach(node => { stop(node); disconnect(node); });
+        disconnect(v.lp); disconnect(v.amp);
+      });
       leadVoices.length = 0;
       stop(cL);
       const nodes = [
