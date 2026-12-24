@@ -3,7 +3,7 @@
    Elle n'installe rien (ni tickEvents, ni GTS3.onFault) : l'appelant décide où brancher instance.filter(S, evs, tk).
    Contrat de filtre : re-décide la HAUTEUR (note, et prev = hauteur du pas précédent) des événements acid/lead ; ne modifie jamais les événements reçus
    (copie superficielle des seuls événements changés) ; GHI inactif ou intensité 0 : le tableau d'origine est rendu TEL QUEL (même objet).
-   Limite connue : le cache de progression de ghi-core.js (MEMO) reste global ; il est indexé par (réglages, graine) donc sans effet sur la sortie, mais son cycle de vie n'est pas encore propre à l'instance. */
+   Chaque instance possède un FilterContext privé (cache harmonique dédié) et un cycle de vie explicite via dispose(). Le contexte historique GTS3.GHI.context reste réservé à l'adaptateur legacy. */
 GTS3.createGhiFilter = (initial) => {
   const C = GTS3.GHIConfig, DEF = C.DEF;
   const runtime = GTS3.GHI.createContext();
@@ -43,5 +43,5 @@ GTS3.createGhiFilter = (initial) => {
   const rebase = (S, tk) => { assertActive(); if (!cfg.on) { cfg.anchor = null; return; } const x = ctxAt(S, tk, cfg); cfg.anchor = { bar: Math.floor(tk / 16), root: x.root, scale: x.scale, chord: x.chord.slice(), home: x.home.slice() }; };
   if (initial) cfg = sane(Object.assign({}, cfg, initial));
   const dispose = () => { if (!disposed) { runtime.dispose(); disposed = true; } };
-  return { DEF, get: () => C.copy(cfg), set: c => { assertActive(); cfg = sane(Object.assign({}, cfg, c)); return C.copy(cfg); }, replace: c => { assertActive(); cfg = sane(c); return C.copy(cfg); }, rebase, clearAnchor: () => { assertActive(); cfg.anchor = null; }, disable: () => { assertActive(); cfg.on = false; }, sane, filter, compare, ctxAt, params, dispose, get disposed() { return disposed; } };
+  return { DEF, get: () => C.copy(cfg), set: c => { assertActive(); cfg = sane(Object.assign({}, cfg, c)); return C.copy(cfg); }, replace: c => { assertActive(); cfg = sane(c); return C.copy(cfg); }, rebase, clearAnchor: () => { assertActive(); cfg.anchor = null; }, disable: () => { assertActive(); cfg.on = false; }, sane, filter, compare, ctxAt, params, dispose, get cacheSize() { return runtime.size; }, get disposed() { return disposed; } };
 };
