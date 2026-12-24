@@ -46,3 +46,15 @@ Ce fallback est uniquement correct pour le modèle V2 actuel, qui a une piste fi
 - L'adaptateur legacy ne permet qu'une instance par rôle.
 
 L'intégration live attend donc les étapes suivantes : modèle de piste/instrument sauvegardable, registres de voix audio et destinations MIDI par ID, rendu hors-ligne partageant le pipeline, puis branchement scheduler opt-in. Ne pas contourner ces dépendances en patchant globalement `tickEvents`.
+
+## 5. Registre d'instances audio/MIDI V3
+
+`GTS3.createInstrumentRegistry()` ajoute un registre portable, sans singleton global :
+
+- `register({ instrumentId, trackId, roles, audio?, midi?, owned? })` associe une instance audio (interface `trigger()`) et/ou une route MIDI (interface `send()`) à des identifiants stables ;
+- `dispatchAudio()`, `dispatchMidi()` et `dispatch()` résolvent strictement `instrumentId + trackId + roleId` ;
+- deux instances Acid peuvent coexister avec des moteurs/routes séparés ; un événement dont l'identité ne correspond pas est refusé, sans fallback vers une autre instance ;
+- `allNotesOff()`, `unregister()`, `clear()` et `dispose()` assurent le cycle de vie ;
+- les moteurs restent possédés par l'appelant. Leur `dispose()` n'est appelé qu'avec `owned: true`.
+
+Le contrat automatisé utilise des moteurs et routes factices : il démontre le routage et l'isolation du registre, pas l'instanciation ni l'écoute de plusieurs synthés Web Audio réels. Le registre n'est pas encore connecté à `voice()`, au scheduler audio, au MIDI V4 ou au mixer. Il ne remplace donc pas encore les dispatchers live.
