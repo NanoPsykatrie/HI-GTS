@@ -10,7 +10,8 @@ Own sound generation, voices, oscillators, filters, envelopes, modulation, effec
 - The improved-synth and plugin/standalone architecture documents are retained in the versioned documentation.
 
 ## Specifications (proposals)
-- [Bass engines, kick/bass relations and style engines — spec V0.1](specs/BASS-ENGINES-AND-STYLE-ENGINES-SPEC-V0.1.md) — current documentation proposal (integrates the PR #15 review); awaiting owner review; no code or runtime change.
+- [Bass engines, kick/bass relations and style engines — spec V0.1.1](specs/BASS-ENGINES-AND-STYLE-ENGINES-SPEC-V0.1.1.md) — current documentation proposal; awaiting owner review; no code or runtime change.
+- [Spec V0.1](specs/BASS-ENGINES-AND-STYLE-ENGINES-SPEC-V0.1.md) — preserved unchanged.
 - [Spec V0](specs/BASS-ENGINES-AND-STYLE-ENGINES-SPEC-V0.md) — first version, preserved unchanged.
 
 ## Status
