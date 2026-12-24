@@ -46,7 +46,7 @@ Chaque appel à `createGhiFilter()` crée une configuration, une ancre et des m�
 
 | Niveau | Commande (dans `workbench/higts-dev4/`) | Ce que cela prouve | Résultat local |
 |---|---|---|---|
-| **Contrat** (Node, vm, sans navigateur) | `node tests/ghi/test-ghi-contract.js` | Propriétés du filtre et de `tickEvents()` sur des échantillons | 23/23 |
+| **Contrat** (Node, vm, sans navigateur) | `node tests/ghi/test-ghi-contract.js` | Propriétés du filtre et de `tickEvents()` sur des échantillons | 23/23 au prototype initial ; 37/37 en CI #49 (SHA `d459dade`) après les tests d'isolation/configuration/cycle de vie |
 | **Intégration** (Node, bundle complet) | `node tests/ghi/test-ghi.js` ; `node tests/v3/test-portabilite.js` ; `node tests/v3/test-v2-intact.js` ; suites `v3-*` | Le bundle construit se comporte comme avant | `ghi-integration` 67/67, `v3-portabilite` 35, `v3-unit` 126, `v3-compat` 59, `v3-musical` 14, `v3-transport` 55, `v3-cc` 33, `v3-audit` 30, `v3-midi-limites` 44 |
 | **Navigateur** (Chromium via Playwright) | `node tests/ghi/test-browser-higts.js` ; `v3-browser*` | Le HTML construit se charge et produit du signal audio **dans Chromium CI** (pas de qualité sonore) | `higts-browser` 25/25, `v3-browser` 39, `-midi` 44, `-synth` 45, `-dev3` 52 |
 
@@ -126,3 +126,18 @@ Chaque appel à `GTS3.createGhiFilter()` crée et possède un contexte privé. `
 Tests adversariaux ajoutés : caches distincts A/B, destruction répétée, cache vidé, accès runtime bloqué après destruction, et vérification que B continue à fonctionner après destruction de A.
 
 **Limites restantes :** l'adaptateur historique installe toujours un singleton et un wrapper global `tickEvents`. Aucun EventPipeline par instance, aucun branchement multi-instrument dans le transport, aucune séparation complète des bundles et aucune validation audio/DAW/matériel ne sont encore revendiqués.
+
+## 13. Validation FilterContext — CI #49
+
+Sur le SHA `d459dade837ddb25acf4f700f95bfdd34b8d49b1`, GitHub Actions run #49 (`51603951116`) : **success**, suite `tests/run-all.sh` avec **0 échec**.
+- `v2-intact` 11/11 ;
+- `ghi-integration` 67/67 ;
+- `ghi-contract` 37/37 ;
+- `v3-browser-midi` 44/44 ;
+- `v3-browser-synth` 45/45 ;
+- `higts-browser` 25/25 ;
+- build déterministe et artefact standalone téléversé (ID `17776565821`, SHA-256 `cfa002aa62b85bba37cb5c2728af8582e81227a3aebca3e9cf1144791ead2fbb`).
+
+Les cinq assertions ajoutées couvrent : destruction idempotente et cache vidé ; refus des appels runtime après destruction ; indépendance du cache B après destruction de A ; destruction séparée de B ; `clear()` suivi d'une réutilisation puis `dispose()`.
+
+Une première exécution de cette branche a échoué sur deux tests de panne qui injectaient encore l'erreur dans l'ancien point d'entrée global `GTS3.GHI.context()`. Le filtre factory utilisant maintenant un contexte privé, les tests ont été corrigés pour injecter la panne sur le chemin V2 effectivement appelé par `params()`. Le run final #49 passe. Cette validation automatisée ne remplace ni écoute, ni DAW, ni essai MIDI matériel.
