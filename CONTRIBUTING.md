@@ -8,7 +8,7 @@ Thanks for helping with GTS / HI-GTS. The goal is to make contributions traceabl
 2. Identify the component: CORE, HI-GTS/GHI, SYNTH, MIXER, PLUGIN, QUALITY or ARCHIVES.
 3. Check whether a similar implementation already exists in the historical packages or the active workbench.
 4. Choose the correct base:
-   - **Runtime workbench changes:** branch from the current approved integration/higts-dev3-ghi candidate and target that integration branch until the owner approves convergence.
+   - **Runtime workbench changes:** branch from the current integration/higts-dev3-ghi candidate (still experimental, not an approved production baseline) and target that integration branch until the owner approves convergence.
    - **Documentation/navigation changes:** branch from current main and target main.
 5. Create a dedicated branch. Do not work directly on main or edit another contributor's branch.
 6. Read the [reproducible setup guide](00-START-HERE/REPRODUCIBLE-SETUP.md) and run the relevant baseline before changing behavior.
