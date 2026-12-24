@@ -66,3 +66,11 @@ GTS3.createEventPipeline = function (options) {
     get disposed() { return disposed; }
   };
 };
+
+/* Explicit, opt-in generation path. It reads raw V2 events through the single adapter seam,
+   then applies only the caller-supplied pipeline. It never changes global tickEvents. */
+GTS3.tickEventsWithPipeline = function (S, P, B, tick, pipeline) {
+  if (!pipeline || typeof pipeline.process !== 'function') throw new TypeError('an EventPipeline instance is required');
+  const raw = GTS3.v2.rawTickEvents(S, P, B, tick);
+  return pipeline.process(S, raw, tick);
+};
