@@ -85,6 +85,24 @@ La commande Dupliquer crée une nouvelle piste/instance à partir d'une copie de
 
 Cas de test obligatoires : deux pistes Acid indépendantes avec motifs qui se répondent ; deux pistes de hats différentes simultanées ; hats et cymbale simultanés ; deux pistes de basse ou deux instances de Poly Synth simultanées. Le mixer et la matrice de modulation doivent créer un strip et une matrice par instance, et non par seul type d'instrument.
 
+### 3.5 Profils de drumkit et voix de percussion
+
+Le mode Instrument doit permettre de sélectionner un profil de drumkit sans enfermer le projet dans un kit monolithique. Le profil initialise une palette de voix et leurs réglages sonores ; chaque voix reste ensuite une piste/instance indépendante, duplicable et remplaçable. Le choix du kit ne modifie pas les patterns ou les événements musicaux.
+
+Familles de profil à prévoir :
+- TR-707-inspired : voix numériques/sample-based ;
+- TR-808-inspired : approche synthétique analog-style ;
+- TR-909-inspired : approche hybride ;
+- Analog Rytm-inspired : machines/algorithmes sélectionnables par voix, sample layer et traitements ;
+- Vermona DRM1-inspired : huit canaux analog-style spécialisés ;
+- Custom/Hybrid : choix libre du moteur et du preset pour chaque voix.
+
+Chaque voix doit déclarer un moteur possible (synthèse analog-style, synthèse numérique/FM, sample ou hybride), un contrat de paramètres, des sources/destinations de modulation et, si nécessaire, un groupe de choke. Le même kit peut contenir des hats, cymbales, toms, cloches et autres percussions provenant de familles de synthèse différentes.
+
+Le preset de kit ne doit pas masquer les réglages par voix : l'utilisateur doit pouvoir remplacer un kick 808-inspired par un kick de type DRM1-inspired, ajouter deux hats différents, empiler plusieurs cymbales ou utiliser deux voix Drum/Multi pour des toms accordés.
+
+Pour les voix échantillonnées, les paramètres modulables pourront inclure start/end, pitch, decay, envelope, filter, sample layer balance et drive, selon le moteur retenu. Pour les voix synthétiques, prévoir les paramètres pertinents de pitch contour, oscillateur, noise, FM, transient, decay, filter et drive. Ne déclarer comme modulable qu'un paramètre réellement relié au moteur audio et validé par test d'écoute.
+
 ## 4. Architecture de modulation
 
 ### 4.1 Une matrice par voix, un système commun
