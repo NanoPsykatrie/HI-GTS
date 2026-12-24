@@ -295,7 +295,7 @@ Le run #30 est confirmé `completed / success` avec toutes les étapes du job r�
 
 **Ce que cela établit :** la suite existante définie par `tests/run-all.sh` passe dans l'environnement CI déclaré, sur le SHA CEB34c9, et le build est reproductible deux fois dans ce run. Cela n'établit ni la qualité sonore, ni la correction musicale du GHI ON, ni la validation DAW/MIDI matériel.
 
-Pour le SHA actuel de la revue indépendante PR #13 (`abe9c9db65969d79886a6f43faec2e868781d5c6`), aucun run `pull_request` de ce workflow n'est retourné. C'est cohérent avec le filtre `on.pull_request.branches` : la PR #13 cible `feat/ghi-filter-factory-prototype`, branche qui ne figure pas dans la liste des branches cibles du workflow. La PR #13 ne change que ce rapport Markdown ; cette absence de run n'est pas un échec du code examiné.
+Pour la PR #13, aucun run `pull_request` de ce workflow n'est retourné. C'est cohérent avec le filtre `on.pull_request.branches` : la PR #13 cible `feat/ghi-filter-factory-prototype`, branche qui ne figure pas dans la liste des branches cibles du workflow. Cette revue ne change que le rapport Markdown ; l'absence de run propre à la PR #13 n'est pas un échec du code examiné.
 
 ## 6.2 Limitation du déclenchement manuel du workflow
 
