@@ -4,7 +4,7 @@
    load() -> { E, GTS3, ctx } ; E = API V2 exposée (fonctions/constantes d'engine.js nécessaires aux tests). */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.join(__dirname, '../..');
-const FILES = ['src/engine.js', 'src/styles.js', 'src/v3/core3.js', 'src/v3/event-identity.js', 'src/v3/instrument-registry.js', 'src/v3/event-pipeline.js', 'src/v3/instrument-runtime.js', 'src/v3/dna.js', 'src/v3/relations.js', 'src/v3/grammars.js',
+const FILES = ['src/engine.js', 'src/styles.js', 'src/v3/core3.js', 'src/v3/event-identity.js', 'src/v3/instrument-registry.js', 'src/v3/event-pipeline.js', 'src/v3/instrument-runtime.js', 'src/v3/track-model.js', 'src/v3/dna.js', 'src/v3/relations.js', 'src/v3/grammars.js',
   'src/v3/grammar-hardtek.js', 'src/v3/compose.js', 'src/v3/cc.js', 'src/v3/midi3.js', 'src/v3/transport.js', 'src/v3/ghi-core.js', 'src/v3/ghi-config.js', 'src/v3/serialize.js', 'src/v3/ports.js', 'src/v3/ghi-filter.js', 'src/v3/ghi-adapter.js'];
 function load(opts) {
   opts = opts || {};
