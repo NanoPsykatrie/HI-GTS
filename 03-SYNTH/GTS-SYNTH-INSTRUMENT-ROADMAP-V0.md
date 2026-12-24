@@ -64,7 +64,7 @@ Voix recensées :
 - **Acid** monophonique, avec accent, slide/legato et traitement de filtre ;
 - **Lead** polyphonique (8 voix), supersaw + sub, ADSR et chorus.
 
-Ces six voix décrivent strictement ce qui existe dans le moteur dev.3 consulté. Elles ne constituent pas le périmètre final du GTS Synth. La cible HI-GTS comporte **huit pistes instrumentales** : les six voix dev.3, auxquelles s'ajoutent une **BASS** indépendante et un **POLY SYNTH** indépendant. Ces deux moteurs sont à concevoir et intégrer ; ils ne sont pas présents dans le moteur dev.3 inventorié.
+Ces six voix décrivent strictement ce qui existe dans le moteur dev.3 consulté. Elles ne constituent pas le périmètre final du GTS Synth. Le socle comporte **au minimum huit rôles instrumentaux** : les six voix dev.3, auxquelles s'ajoutent une **BASS** indépendante et un **POLY SYNTH** indépendant. Ces deux moteurs sont à concevoir et intégrer ; ils ne sont pas présents dans le moteur dev.3 inventorié. **Huit est un minimum de départ, jamais une limite du nombre de pistes.** Le nombre de pistes/instances doit être extensible et l'utilisateur doit pouvoir dupliquer une piste puis changer librement son instrument et ses réglages.
 
 - **BASS** : instrument de basse/fondation fréquentielle et rythmique. Il ne doit pas être confondu avec la bassline Acid, ni être réduit à une ligne mélodique ou à un pattern unique. Il doit pouvoir servir des fonctions de sub, basse tenue, pulsation, contretemps, syncopes ou autres comportements dictés par la musique. Le comportement musical relève du CORE/HI-GTS ; la production du timbre et le traitement relèvent du SYNTH.
 - **POLY SYNTH** : instrument polyphonique généraliste, distinct du Lead dev.3 (supersaw + sub). Il doit couvrir des accords, nappes, stabs et textures polyphoniques avec ses propres paramètres, enveloppes, filtre et modulation. La polyphonie effective et l'architecture oscillateurs/voix seront décidées et mesurées pendant la conception, sans copier simplement le Lead existant.
@@ -152,7 +152,7 @@ Séparer cinq responsabilités, même si les premières étapes restent dans le 
 
 Le synthé reçoit les événements musicaux finalisés du CORE (et, le cas échéant, les événements transformés par GHI). Il ne lit pas directement l'état interne mutable du générateur, ne décide pas du style et ne réécrit pas les événements MIDI.
 
-Le mode Instrument MIDI externe est une autre entrée vers les voix du synthé ; il ne doit pas créer un deuxième chemin audio caché ni modifier le moteur musical.
+Le mode Instrument MIDI externe est une autre entrée vers les voix du synthé ; il ne doit pas créer un deuxième chemin audio caché ni modifier le moteur musical. Le modèle doit distinguer trois notions : **rôle instrumental de base** (les huit familles initiales), **type de voix/instrument** (par exemple Acid, Closed Hat, Crash ou Poly Synth) et **piste/instance** (une occurrence indépendante dans le projet). Il peut donc exister plusieurs pistes Acid, plusieurs hats ou plusieurs pistes Poly Synth simultanément.
 
 ### Compatibilité des moteurs
 
@@ -176,9 +176,31 @@ La direction à préserver est donc :
 
 Un wrapper de plugin autour du graphe Web Audio ne constitue pas à lui seul une solution native satisfaisante.
 
+### 5.1 Pistes extensibles, duplication et bibliothèque d'instruments
+
+Les huit rôles initiaux constituent un minimum fonctionnel, pas un nombre fixe de pistes. Le projet doit utiliser une collection de pistes dynamique : l'utilisateur peut ajouter, supprimer, réordonner et **dupliquer** une piste autant que les ressources disponibles le permettent. Ne pas coder le séquenceur, le mixer, les presets ou la modulation autour d'un tableau de longueur fixe égale à huit.
+
+La duplication crée une nouvelle instance indépendante. Elle peut reprendre au départ le pattern, les notes/événements, le type d'instrument, les paramètres, preset, routes de modulation, assignations MIDI, automation, niveau, pan, sends et effets de la piste source ; l'utilisateur peut ensuite modifier chacun de ces éléments sans modifier l'original. Les IDs de piste, identifiants de voix actives et états internes audio doivent être uniques. Une modification de preset, de LFO ou de paramètre sur la copie ne doit pas affecter la piste source.
+
+L'utilisateur doit pouvoir changer le type d'instrument d'une piste dupliquée sans perdre par défaut ses données musicales : proposer une conversion explicite lorsque certains événements ou paramètres ne sont pas compatibles, plutôt qu'une destruction silencieuse. Les pistes du même type doivent pouvoir jouer simultanément, avec des moteurs/états indépendants ou des instances correctement isolées.
+
+Exemples d'usage à valider : deux pistes Acid distinctes dont les basslines se répondent ; deux pistes de hats de timbres différents qui frappent ensemble ; une cymbale déclenchée en même temps que plusieurs hats ; plusieurs couches de basse et plusieurs synthés polyphoniques dans un même arrangement.
+
+### 5.2 Bibliothèque de percussions et voix supplémentaires
+
+La voix HAT de dev.3 — hat fermé/ouvert avec choke — est une base technique, pas une bibliothèque de batterie complète. Le GTS Synth doit proposer une palette instrumentale nettement plus large, avec des voix sélectionnables et duplicables indépendamment, notamment :
+
+- **Hi-hats / charleys** : fermé, ouvert, pédale, semi-ouvert et variantes de timbre/décroissance ; choke cohérent entre les variantes d'un même ensemble lorsque configuré.
+- **Cymbales** : crash, ride, splash, china et autres variantes à étudier.
+- **Toms** : graves, médiums et aigus, accordables et avec enveloppes distinctes.
+- **Cloches** : cowbell et autres sons métalliques/inharmoniques.
+- **Autres percussions** : rim/woodblock, shaker, tambourin et variantes à examiner selon les besoins et l'écoute.
+
+Il ne s'agit pas de transformer chaque son en piste obligatoire du socle : ce sont des types de voix disponibles dans la bibliothèque, qu'on peut affecter à une piste, dupliquer, empiler ou remplacer. La piste HAT de base reste disponible ; une piste Cymbal, Tom ou Bell peut coexister avec elle et jouer au même instant. Chaque voix déclare son propre contrat de paramètres, déclenchement, enveloppe, choke éventuel et destinations de modulation. Cette liste est un périmètre de conception, pas une déclaration que ces sons sont déjà implémentés.
+
 ## 6. Mixer — proposition fonctionnelle
 
-Le mixer V1 cible **huit strips instrumentaux** : les six bandes existantes du dev.3, plus BASS et POLY SYNTH. L'architecture doit rester extensible au-delà de ces huit pistes.
+Le mixer V1 doit afficher au minimum les **huit rôles instrumentaux de base** (six voix dev.3 + BASS + POLY SYNTH), puis autant de strips que de pistes/instances ajoutées ou dupliquées. Huit n'est pas une limite d'interface ni de routage ; le mixer doit suivre la collection dynamique du projet.
 
 ### Mixer V1 — première console utile
 
@@ -203,7 +225,7 @@ Vue master :
 
 Première disposition candidate :
 
-`KICK | CLAP | HAT | PERC | ACID | LEAD | BASS | POLY SYNTH | DELAY RETURN | REVERB RETURN | MASTER`
+`KICK | CLAP | HAT | PERC | ACID | LEAD | BASS | POLY SYNTH | ...pistes dupliquées / voix additionnelles... | DELAY RETURN | REVERB RETURN | MASTER`
 
 Cette disposition est une première vue, pas une limite de l'architecture. Les futures couches indépendantes (par exemple plusieurs fonctions de basse, sub, bassline ou synthés polyphoniques supplémentaires) devront pouvoir obtenir leurs propres canaux sans imposer une piste unique appelée « Bass ».
 
@@ -287,8 +309,8 @@ Les formats JSON existants doivent rester importables. Toute modification du for
 | **0 — Réactivation / baseline** | Réintégrer les sources dev.3 comme référence de travail isolée ; vérifier build, paramètres, presets, moteur Simple et moteur GTS Synth ; préparer un rendu A/B et un protocole d'écoute | Sources exactes identifiées ; tests reproduits sur SHA précis ; premier retour d'écoute Nano consigné |
 | **1 — Contrats, huit voix et contrôles** | Stabiliser les IDs, le registre des voix et les paramètres ; conserver les six voix dev.3 et concevoir/intégrer BASS et POLY SYNTH comme deux instruments distincts ; améliorer l'ergonomie du panneau | Huit voix enregistrées et adressables ; BASS et POLY SYNTH disposent chacune d'un prototype sonore pilotable ; preset import/export stable |
 | **2 — FX-A** | Exposer et tester les FX déjà existants, leurs sends et leurs retours | Tests de graphe, tests de changement en cours de lecture et écoute validés |
-| **3 — Mixer V1** | Console des huit pistes instrumentales (six voix dev.3 + BASS + POLY SYNTH), retours FX, master, mute/solo, niveaux, pan et mètres | Huit strips indépendants ; mute/solo/levels/pan/sends vérifiés individuellement et en combinaison ; CPU et niveaux contrôlés |
-| **4 — FX-B / canaux extensibles** | Inserts, ordre/bypass, nouveaux canaux d'instruments/couches | Routage déterministe, stabilité audio, presets et tests de charge |
+| **3 — Mixer V1** | Console dynamique avec les huit rôles de base et toutes les pistes/instances ajoutées ou dupliquées ; retours FX, master, mute/solo, niveaux, pan et mètres | Aucune limite codée à huit ; chaque strip agit sur sa propre instance ; mute/solo/levels/pan/sends validés en simultané ; CPU et niveaux contrôlés |
+| **4 — FX-B / bibliothèque et canaux extensibles** | Inserts, ordre/bypass, bibliothèque de percussions élargie (hi-hats/charleys, cymbales, toms, cloches et autres percussions), instruments additionnels et duplication de pistes | Routage déterministe, copies indépendantes, stabilité audio, presets et tests de charge |
 | **5 — Extension après le socle huit pistes** | Ajouter d'autres voix/couches indépendantes si les besoins musicaux le justifient (sub additionnel, autres familles de basses, basslines distinctes, synthés supplémentaires) | Les huit pistes de base restent distinctes ; extension sans topologie fixe ni confusion BASSE/BASSLINE |
 | **6 — Préparation standalone/plugin** | Définir et tester la frontière DSP/backend, paramètres automatisables, état save/restore | Backend cible et framework choisis ; prototype reproductible ; tests hôte/standalone |
 
@@ -317,8 +339,10 @@ Rendre un même matériau musical avec :
 2. GTS Synth avec paramètres par défaut ;
 3. GTS Synth avec un preset Acid ;
 4. GTS Synth avec un preset Lead ;
-5. pattern dense avec les huit couches simultanées ;
-6. pattern avec plusieurs effets et mouvements de contrôles en lecture.
+5. pattern dense avec les huit rôles de base simultanés ;
+6. plusieurs instances dupliquées du même instrument jouant simultanément (deux Acid, deux hats, etc.) ;
+7. combinaisons de hats, cymbales, toms et cloches jouant ensemble ;
+8. pattern avec plusieurs effets et mouvements de contrôles en lecture.
 
 Comparer niveau perçu, transitoires, grave, définition, fatigue, distorsion, bruit/grésillement, espace et stabilité. Garder les rendus et les réglages exacts. L'écoute décide de la qualité ; les métriques aident à comprendre les différences.
 
@@ -338,7 +362,7 @@ Comparer niveau perçu, transitoires, grave, définition, fatigue, distorsion, b
 - Ne pas faire dépendre le son du genre sélectionné sans choix explicite de l'utilisateur.
 - Ne pas modifier les événements musicaux pour compenser une limite de synthèse.
 - Ne pas faire dépendre le moteur de son de GHI ; GHI reste un filtre musical optionnel en amont.
-- Ne pas confondre les six voix actuellement présentes dans dev.3 avec la cible produit de huit pistes instrumentales (KICK, CLAP, HAT, PERC, ACID, LEAD, BASS, POLY SYNTH).
+- Ne pas confondre les six voix actuellement présentes dans dev.3 avec le socle de huit rôles instrumentaux (KICK, CLAP, HAT, PERC, ACID, LEAD, BASS, POLY SYNTH) ; le nombre réel de pistes et d'instances doit pouvoir dépasser huit.
 - Ne pas traiter une mesure hors-ligne comme une validation d'écoute.
 - Ne pas traiter Web Audio comme un DSP natif prêt pour VST3/CLAP.
 - Toute modification doit être livrée sur une branche dédiée, avec SHA, diff, tests, environnement, écoute réellement faite et limites.
