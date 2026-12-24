@@ -38,5 +38,5 @@ GTS3.createGhiFilter = (initial) => {
   /* Continuité au changement de comportement : la progression repart de l'état harmonique COURANT (ancre à la mesure courante) au lieu d'être recalculée depuis la mesure 0. */
   const rebase = (S, tk) => { if (!cfg.on) { cfg.anchor = null; return; } const x = ctxAt(S, tk, cfg); cfg.anchor = { bar: Math.floor(tk / 16), root: x.root, scale: x.scale, chord: x.chord.slice(), home: x.home.slice() }; };
   if (initial) cfg = sane(Object.assign({}, cfg, initial));
-  return { DEF, get: () => copyConfig(cfg), set: c => { cfg = sane(Object.assign({}, cfg, c)); return copyConfig(cfg); }, replace: c => { cfg = sane(c); return copyConfig(cfg); }, rebase, clearAnchor: () => { cfg.anchor = null; }, disable: () => { cfg.on = false; }, sane, filter, compare, ctxAt, params };
+  return { DEF, get: () => C.copy(cfg), set: c => { cfg = sane(Object.assign({}, cfg, c)); return C.copy(cfg); }, replace: c => { cfg = sane(c); return C.copy(cfg); }, rebase, clearAnchor: () => { cfg.anchor = null; }, disable: () => { cfg.on = false; }, sane, filter, compare, ctxAt, params };
 };
