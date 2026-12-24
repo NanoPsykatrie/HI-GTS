@@ -195,6 +195,8 @@ Chaque macro doit être assignable à un contrôleur physique ou à un CC via Le
 
 L'architecture détaillée des moteurs BASS, basslines, POLY SYNTH et LEAD est précisée dans [GTS-TONAL-SYNTH-ENGINE-ARCHITECTURE-V0.md](GTS-TONAL-SYNTH-ENGINE-ARCHITECTURE-V0.md). Elle complète la Mod Matrix avec les Machines et destinations propres aux synthés tonals.
 
+La console et le routage audio sont décrits dans [GTS-MIXER-ROUTING-FX-MASTER-ARCHITECTURE-V0.md](GTS-MIXER-ROUTING-FX-MASTER-ARCHITECTURE-V0.md). La Mod Matrix est distincte de la matrice de routage audio, mais peut piloter les destinations de mixage/FX/Master déclarées modulables.
+
 ## 7. Automatisation DAW et séquenceur
 
 Séparer trois chemins qui peuvent coexister :
