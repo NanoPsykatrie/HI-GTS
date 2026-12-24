@@ -14,12 +14,12 @@ GTS3.createGhiFilter = (initial) => {
   const ctxAt = (S, tk, c = cfg) => GTS3.GHI.context(params(S, c), S.seed >>> 0, Math.floor(tk / 16));
   function filter(S, evs, tk, c = cfg) {
     if (!c.on || c.amount <= 0 || !evs.length) return evs;
-    const seed = S.seed >>> 0, P = params(S, c), h = GTS3.v2.hash01, bar = Math.floor(tk / 16), ctx = GTS3.GHI.context(P, seed, bar); let ch = false;
+    const seed = S.seed >>> 0, h = GTS3.v2.hash01, bar = Math.floor(tk / 16), ctx = ctxAt(S, tk, c); let ch = false;
     const out = evs.map(e => {
       if (!((e.id === 'acid' && c.acid) || (e.id === 'lead' && c.lead))) return e;
       const t = S.tracks && S.tracks.find(x => x.id === e.id); if (t && t.lock && !c.lockToo) return e;
       if (h('ghisel' + e.id, tk, seed) * 100 >= c.amount) return e;
-      const mk = (p, k) => GTS3.GHI.resolve(k === tk ? ctx : GTS3.GHI.context(P, seed, Math.floor(k / 16)), { pitch: p, tick: k, strong: k % 4 === 0, accent: !!e.acc, rnd: (g, m) => h('ghi' + g + e.id + m, k, seed) });
+      const mk = (p, k) => GTS3.GHI.resolve(k === tk ? ctx : ctxAt(S, k, c), { pitch: p, tick: k, strong: k % 4 === 0, accent: !!e.acc, rnd: (g, m) => h('ghi' + g + e.id + m, k, seed) });
       const r = Object.assign({}, e, { note: mk(e.note, tk) }); if (e.prev != null && tk > 0) r.prev = mk(e.prev, tk - 1);
       if (r.note !== e.note || r.prev !== e.prev) ch = true; return r; });
     return ch ? out : evs;
