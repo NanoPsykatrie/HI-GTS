@@ -1,6 +1,6 @@
 # HI-GTS — Collaboration work queue
 
-**Last updated:** 2026-12-23  
+**Last updated:** 2026-12-24  
 **Purpose:** one shared hand-off point for Claude, OpenCode, Grok and project coordination.  
 **Status rule:** this page tracks assignments and evidence; it does not certify code. Merge decisions remain with the project owner.
 
@@ -26,9 +26,9 @@
 
 | Agent | Assignment | Current status | Required hand-off |
 |---|---|---|---|
-| Claude | Finish the started `createGhiFilter()` / `ghi-filter.js` integration and verify build order, loader, legacy tests, contract tests and CI wiring | **Incomplete; completion evidence not yet received** | Branch + commit SHA(s), diff, exact test commands, CI run IDs/logs, known limitations |
+| Claude | Preserve and publish the existing `createGhiFilter()` / `ghi-filter.js` prototype on a dedicated branch; document its contract and test evidence | **Awaiting publication; Claude reported local prototype and 23/23 contract tests, not yet independently verified** | Branch + full SHA, files, diff, exact 23 test names/commands, CI results, limitations; no merge |
 | OpenCode | Execute the CORE/GHI hardening mission in Build mode, beginning with a read-only inspection; make minimal fixes on a dedicated branch | **Assigned; implementation evidence not yet received** | Same evidence package, plus draft PR; do not merge |
-| Grok | Independently challenge the OpenCode result using the CORE/GHI counter-audit checklist | **Checklist received; final audit waiting for exact commits and CI evidence** | Finding-by-finding verdict with file/symbol/test evidence; overall PASS / PASS WITH CONDITIONS / FAIL |
+| Grok | Audit the published GHI factory prototype when Claude publishes it; independently verify per-instance isolation, import purity, OFF identity and integration safety | **Previous audits complete; factory audit waiting for exact branch/SHA** | Read-only report with file/symbol/test evidence, exact commands and verdict; do not modify or merge |
 
 ### Mandatory CORE/GHI acceptance gates
 
@@ -46,7 +46,7 @@ No CORE/GHI result is accepted solely from a test-count summary or an agent's ve
 
 ## 3. Pull request map
 
-Status snapshot: 2026-12-23, after PRs #6 and #8 were merged. Re-check live GitHub status before acting.
+Status snapshot: 2026-12-24, after PR #7 merged into the integration branch. PR #10 remains an open documentation draft; re-check live GitHub status before acting.
 
 | PR | Topic | Review / next action |
 |---|---|---|
@@ -56,7 +56,7 @@ Status snapshot: 2026-12-23, after PRs #6 and #8 were merged. Re-check live GitH
 | [#4](https://github.com/NanoPsykatrie/HI-GTS/pull/4) | Event Pipeline foundation | Prototype only; not yet the production path for live/MIDI/export |
 | [#5](https://github.com/NanoPsykatrie/HI-GTS/pull/5) | Live Chromium audio CI diagnostics | Diagnostic-only; inspect logs before drawing audio conclusions |
 | [#6](https://github.com/NanoPsykatrie/HI-GTS/pull/6) | Latest document organization and QUALITY area | **Merged into `main`**; documentation/archive changes only, no application source change |
-| [#7](https://github.com/NanoPsykatrie/HI-GTS/pull/7) | Browser audio measurement-point correction | Test-only; green CI proves signal measurement at the selected node, not listening quality |
+| [#7](https://github.com/NanoPsykatrie/HI-GTS/pull/7) | Browser audio measurement-point correction | **Merged into `integration/higts-dev3-ghi`** (merge commit `3221f2a6`); test-only; green CI proves signal presence at selected nodes, not listening quality |
 | [#8](https://github.com/NanoPsykatrie/HI-GTS/pull/8) | Architecture contracts and QA findings | **Merged into `main`** after reconciliation with PR #6; architecture contracts remain proposals, not implemented APIs |
 
 ### Safe PR sequencing
@@ -64,10 +64,10 @@ Status snapshot: 2026-12-23, after PRs #6 and #8 were merged. Re-check live GitH
 1. PR #6 was merged first as the document-organization foundation.
 2. PR #8 was reconciled on top of that exact `main` state and then merged separately. Its architecture contract, QA report, status and decision-log contributions are retained alongside the PR #6 navigation, work queue and QUALITY material.
 3. The architecture contract and decision entry remain proposals; merging their documentation did not approve or implement those APIs.
-4. Review technical PRs #2, #4, #5 and #7 on their own evidence.
+4. PR #7 is merged into the integration branch only; review remaining technical PRs #2, #4 and #5 on their own evidence.
 5. Keep all technical changes separate from documentation cleanup where practical.
 
-PRs #6 and #8 were merged sequentially, not concurrently. No technical PR is implicitly approved by this documentation sequence.
+PRs #6 and #8 were merged sequentially, not concurrently. PR #7 was separately merged into its base integration branch after independent audit. None of these merges promotes DEV.4 to `main` or approves another technical PR.
 
 ## 4. Test-build evidence and user validation
 
