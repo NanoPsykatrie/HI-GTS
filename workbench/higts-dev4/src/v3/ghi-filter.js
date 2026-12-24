@@ -6,13 +6,16 @@
    Limite connue : le cache de progression de ghi-core.js (MEMO) reste global ; il est indexé par (réglages, graine) donc sans effet sur la sortie, mais son cycle de vie n'est pas encore propre à l'instance. */
 GTS3.createGhiFilter = (initial) => {
   const C = GTS3.GHIConfig, DEF = C.DEF;
-  let cfg = C.copy(DEF);
+  const runtime = GTS3.GHI.createContext();
+  let cfg = C.copy(DEF), disposed = false;
   const sane = C.sane;
+  const assertActive = () => { if (disposed) throw new Error('GHI filter disposed'); };
   const nameOf = iv => { const s = iv.join(); for (const k in GTS3.GHI.SCALES) if (GTS3.GHI.SCALES[k].join() === s) return k; return iv[2] === 3 ? 'mineure' : 'majeure'; };
   const params = (S, c) => ({ beh: c.beh, en: c.amount / 100, root: c.root == null ? (((S.root | 0) % 12) + 12) % 12 : c.root,
     scale: c.structure || nameOf(GTS3.v2.scales()[S.scale] || [0, 2, 4, 5, 7, 9, 11]), bpc: c.bpc, anchor: c.anchor ? C.copyAnchor(c.anchor) : undefined });
-  const ctxAt = (S, tk, c = cfg) => GTS3.GHI.context(params(S, c), S.seed >>> 0, Math.floor(tk / 16));
+  const ctxAt = (S, tk, c = cfg) => { assertActive(); return runtime.context(params(S, c), S.seed >>> 0, Math.floor(tk / 16)); };
   function filter(S, evs, tk, c = cfg) {
+    assertActive();
     if (!c.on || c.amount <= 0 || !evs.length) return evs;
     const seed = S.seed >>> 0, h = GTS3.v2.hash01, bar = Math.floor(tk / 16), ctx = ctxAt(S, tk, c); let ch = false;
     const out = evs.map(e => {
@@ -28,6 +31,7 @@ GTS3.createGhiFilter = (initial) => {
   const rawTick = (...a) => (GTS3._rawTick || tickEvents)(...a);
   /* A/B : mêmes conditions (même projet, même graine), GHI OFF puis GHI ON, sur N mesures, sans évolution */
   function compare(S, bars = 8, c = cfg) {
+    assertActive();
     const on = Object.assign({}, c, { on: true }); let mel = 0, chg = 0, rhythmSame = true, samples = [];
     for (let tk = 0; tk < bars * 16; tk++) { const raw = rawTick(S, null, null, tk), f = filter(S, raw, tk, on);
       raw.forEach((e, i) => { const g = f[i]; if (e.id !== 'acid' && e.id !== 'lead') return; mel++;
@@ -36,7 +40,8 @@ GTS3.createGhiFilter = (initial) => {
     return { bars, melodic: mel, changed: chg, pct: mel ? Math.round(1000 * chg / mel) / 10 : 0, rhythmSame, samples };
   }
   /* Continuité au changement de comportement : la progression repart de l'état harmonique COURANT (ancre à la mesure courante) au lieu d'être recalculée depuis la mesure 0. */
-  const rebase = (S, tk) => { if (!cfg.on) { cfg.anchor = null; return; } const x = ctxAt(S, tk, cfg); cfg.anchor = { bar: Math.floor(tk / 16), root: x.root, scale: x.scale, chord: x.chord.slice(), home: x.home.slice() }; };
+  const rebase = (S, tk) => { assertActive(); if (!cfg.on) { cfg.anchor = null; return; } const x = ctxAt(S, tk, cfg); cfg.anchor = { bar: Math.floor(tk / 16), root: x.root, scale: x.scale, chord: x.chord.slice(), home: x.home.slice() }; };
   if (initial) cfg = sane(Object.assign({}, cfg, initial));
-  return { DEF, get: () => C.copy(cfg), set: c => { cfg = sane(Object.assign({}, cfg, c)); return C.copy(cfg); }, replace: c => { cfg = sane(c); return C.copy(cfg); }, rebase, clearAnchor: () => { cfg.anchor = null; }, disable: () => { cfg.on = false; }, sane, filter, compare, ctxAt, params };
+  const dispose = () => { if (!disposed) { runtime.dispose(); disposed = true; } };
+  return { DEF, get: () => C.copy(cfg), set: c => { assertActive(); cfg = sane(Object.assign({}, cfg, c)); return C.copy(cfg); }, replace: c => { assertActive(); cfg = sane(c); return C.copy(cfg); }, rebase, clearAnchor: () => { assertActive(); cfg.anchor = null; }, disable: () => { assertActive(); cfg.on = false; }, sane, filter, compare, ctxAt, params, dispose, get disposed() { return disposed; } };
 };
