@@ -218,8 +218,8 @@ GTS3.synth = (function () {
     }
 
     /* ---- API ---- */
-      assertActive();
     function trigger(e, when, sd) {                                   // événement du séquenceur (même forme que audio.js : id, note, vel, acc, slideIn, dur en pas, n)
+      assertActive();
       setStep(sd); refreshSat();
       const v = clamp(e.vel / 127, .02, 1), dur = e.dur * sd;
       if (e.id === 'kick') kick(when, v); else if (e.id === 'clap') clap(when, v);
@@ -227,13 +227,15 @@ GTS3.synth = (function () {
       else if (e.id === 'acid') { acidOn(when, e.note, e.vel, !!e.acc, !!e.slideIn); acidOff(when + Math.max(.01, dur)); }
       else if (e.id === 'lead') leadOn(when, e.note, e.vel, Math.max(.02, dur));
     }
+    function setStep(sd) {
       assertActive();
-    function setStep(sd) { if (sd && Math.abs(sd - state.sd) > 1e-6) { state.sd = sd; const dt = clamp(Math.round(p('fx.dsteps')) * sd, .01, 3.9), t = ac.currentTime; dL.delayTime.setTargetAtTime(dt, t, .03); dR.delayTime.setTargetAtTime(dt, t, .03); } }
+      if (sd && Math.abs(sd - state.sd) > 1e-6) { state.sd = sd; const dt = clamp(Math.round(p('fx.dsteps')) * sd, .01, 3.9), t = ac.currentTime; dL.delayTime.setTargetAtTime(dt, t, .03); dR.delayTime.setTargetAtTime(dt, t, .03); }
+    }
     /* MIDI temps réel (mode instrument) : cible = 'acid' | 'lead' | 'drums' */
     const DRUMS = { 36: ['kick'], 35: ['kick'], 37: ['perc', 0], 38: ['clap'], 39: ['clap'], 40: ['clap'], 42: ['hat', 0], 44: ['hat', 0], 46: ['hat', 1], 41: ['perc', 1], 43: ['perc', 2], 45: ['perc', 3], 47: ['perc', 3] };
     const held = { acid: [], lead: new Map() };
-      assertActive();
     function noteOn(target, midi, vel, t, o2) {
+      assertActive();
       t = t === undefined ? ac.currentTime + .005 : t; vel = clamp(vel | 0, 1, 127); refreshSat();
       if (target === 'drums') { const d = DRUMS[midi]; if (!d) return false; const v = vel / 127; if (d[0] === 'kick') kick(t, v); else if (d[0] === 'clap') clap(t, v); else if (d[0] === 'hat') hat(t, v, d[1] === 1); else perc(t, v, d[1]); return true; }
       if (target === 'acid') {
@@ -243,8 +245,8 @@ GTS3.synth = (function () {
       if (target === 'lead') { const old = held.lead.get(midi); if (old) old.kill(t); held.lead.set(midi, leadOn(t, midi, vel)); return true; }
       return false;
     }
-      assertActive();
     function noteOff(target, midi, t) {
+      assertActive();
       t = t === undefined ? ac.currentTime + .005 : t;
       if (target === 'acid') {
         const st = held.acid, i = st.findIndex(x => x.midi === midi); if (i < 0) return;
@@ -252,9 +254,10 @@ GTS3.synth = (function () {
         if (!st.length) acidOff(t); else if (wasTop) { const b = st[st.length - 1]; acidOn(t, b.midi, b.vel, false, true); }       // dernière note tenue qui reprend (priorité à la dernière note), glissée
       } else if (target === 'lead') { const v = held.lead.get(midi); if (v) { v.off(t); held.lead.delete(midi); } }
     }
+    function allNotesOff(t) {
       assertActive();
-    function allNotesOff(t) { t = t === undefined ? ac.currentTime : t; held.acid.length = 0; acidOff(t); held.lead.forEach(v => v.off(t)); held.lead.clear(); leadVoices.forEach(v => v.off(t)); }
-      assertActive();
+      t = t === undefined ? ac.currentTime : t; held.acid.length = 0; acidOff(t); held.lead.forEach(v => v.off(t)); held.lead.clear(); leadVoices.forEach(v => v.off(t));
+    }
     function dispose(t) {
       if (disposed) return;
       t = t === undefined ? ac.currentTime : t;
@@ -289,15 +292,18 @@ GTS3.synth = (function () {
       disposed = true;
     }
     function pitchBend(target, semis, t) {
+      assertActive();
       t = t === undefined ? ac.currentTime : t; if (target !== 'acid' && target !== 'lead') return;
       state.bend[target] = semis;
       if (target === 'acid' && A) [A.o1, A.o2].forEach(o => o.detune.setTargetAtTime(semis * 100, t, .004));
       if (target === 'lead') leadVoices.forEach(v => { if (!v.released) v.oscs.forEach((o, i) => { if (i < 5) o.detune.setTargetAtTime([-1, -.5, 0, .5, 1][i] * p('lead.detune') + semis * 100, t, .004); }); });
     }
+    function modWheel(target, x01) {
       assertActive();
-    function modWheel(target, x01) { if (target === 'acid' || target === 'lead') { state.mod[target] = clamp(x01, 0, 1); if (target === 'acid') acidLive(ac.currentTime); } }
-      assertActive();
+      if (target === 'acid' || target === 'lead') { state.mod[target] = clamp(x01, 0, 1); if (target === 'acid') acidLive(ac.currentTime); }
+    }
     function setParam(id, v) {
+      assertActive();
       const s = BYID[id]; if (!s || !Number.isFinite(+v)) return false; P[id] = clamp(+v, s.min, s.max); applyAll(); const t = ac.currentTime;
       if (id === 'acid.cut' || id === 'acid.res') acidLive(t);
       if (id === 'hat.tone') hatTune(t);
@@ -305,8 +311,8 @@ GTS3.synth = (function () {
       return true;
     }
     /* CC → paramètre de la cible : 'acid'/'lead' ; 'drums' → master */
-      assertActive();
     function cc(target, num, val) {
+      assertActive();
       let key = Object.keys(ccMap).find(k => ccMap[k] === num); if (target === 'drums') { target = 'master'; if (key === 'level') key = 'vol'; }
       if (num === 1) { modWheel(target, val / 127); return true; }
       if (!key) return false; let id = target + '.' + key; if (!BYID[id]) return false;
