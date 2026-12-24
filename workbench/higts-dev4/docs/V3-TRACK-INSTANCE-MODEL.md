@@ -43,3 +43,9 @@ Le séquenceur live utilise encore le générateur V2 (une piste par rôle). Il 
 5. un mixer dynamique et des groupes/bus réellement connectés.
 
 Le contrat de données ne prétend donc pas encore que toutes ces fonctions sont disponibles dans l'interface ou le moteur live.
+
+## Lecture des patterns V3
+
+`GTS3.TrackModel.eventsAtTick(tracks, tick, seed)` lit les patterns indépendants et produit des événements portant déjà `roleId`, `trackId`, `instrumentId` et l'alias `id`. La probabilité est déterministe par piste/tick/graine ; le ratchet produit plusieurs événements et le microtiming est conservé dans `offset`.
+
+Ce lecteur joue le contenu du pattern pour les types de générateur déclarés. Les générateurs procéduraux style/algorithme/IA restent à implémenter : le champ `generator` est aujourd'hui un contrat de données, pas la preuve de ces moteurs.
