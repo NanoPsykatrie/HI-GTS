@@ -8,7 +8,7 @@ Niveaux de preuve (vocabulaire du dépôt) : *implemented*, *unit-tested* (contr
 
 | Fichier | Rôle |
 |---|---|
-| `src/v3/ghi-core.js` | Mathématiques GHI, **inchangé** (identique au blob dev.1). |
+| `src/v3/ghi-core.js` | Mathématiques GHI et factory de runtimes harmoniques à cache isolé par instance (section 12). |
 | `src/v3/ghi-filter.js` (**nouveau**) | `GTS3.createGhiFilter(config?)` : fabrique d'instances autonomes. N'installe rien. |
 | `src/v3/ghi-adapter.js` (réécrit) | Couche de compatibilité mince : crée **une** instance, la publie en `GTS3.ghi`, branche `GTS3.onFault` et `GTS3.v2.installTickFilter`. Comportement observable identique à l'ancien adaptateur. |
 | `build.js`, `tests/v3/load.js` | Ordre explicite : `ghi-core.js` → `ghi-filter.js` → `ghi-adapter.js`. |
@@ -22,8 +22,8 @@ Chaque appel à `createGhiFilter()` crée une configuration, une ancre et des m�
 ## 3. Isolation des configurations
 `cfg` est une variable locale à la fermeture. `set`, `replace`, `rebase`, `clearAnchor` et `disable` n'agissent que sur l'instance appelée. Testé (instances A/B, réglages différents, sorties différentes, B inchangée après modification/rebase/désactivation de A).
 
-## 4. Isolation des caches — **NON isolée**
-`ghi-core.js` garde un cache de progression `MEMO` **global au module** (clé `JSON.stringify([réglages, graine])`, vidé au-delà de 24 entrées). Il n'a pas été modifié (le noyau reste identique à dev.1). La clé est déterministe et la valeur ne dépend que de la clé, donc le partage **ne devrait pas** changer les sorties ; cette hypothèse n'est testée qu'indirectement (deux instances aux réglages différents). Pas de test d'entrelacement intensif, pas de contrôle du cycle de vie par instance, pas de `dispose()`. À traiter avant tout usage multi-instance sérieux (plugin).
+## 4. Isolation des caches — état historique du prototype initial
+Dans le prototype initial (avant la section 12), `ghi-core.js` conservait un `MEMO` global au module. **Ce constat est corrigé dans la présente branche :** chaque `createGhiFilter()` possède désormais un runtime et un `Map` distincts. Le runtime de compatibilité `GTS3.GHI.context()` garde son propre cache par défaut, mais il n'est pas utilisé par les filtres d'instance. Les tests d'isolation et de cycle de vie sont détaillés en section 12.
 
 ## 5. Gestion des erreurs
 - La **fabrique ne rattrape pas** les exceptions : `instance.filter(null, …)` lève. L'appelant décide.
@@ -85,7 +85,7 @@ Précision : la plupart de ces assertions agrègent de nombreux appels (le nombr
 `compare()` de la fabrique (une régression y a été trouvée par `ghi-integration`, pas par ce test), `rebase()` avec ancre sur contenu réel, l'entrelacement d'instances sur le cache `MEMO`, la durée de vie/`dispose`, l'interface graphique.
 
 ## 9. Limites connues
-- Cache `MEMO` global (section 4).
+- Le runtime historique `GTS3.GHI.context()` conserve un cache de compatibilité global au module ; les filtres créés par `createGhiFilter()` n'utilisent plus ce cache.
 - Adaptateur de compatibilité à effet de bord à l'import et filtre global unique.
 - Pas de migration vers le pipeline événementiel (PR #4), pas de double chemin.
 - Les couvertures sont échantillonnées (4 styles × 4 graines, 64 mesures) : pas une preuve exhaustive.
