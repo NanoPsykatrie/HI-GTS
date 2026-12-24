@@ -50,7 +50,9 @@ GTS3.createInstrumentRuntime = function (options) {
     if (!GTS3.TrackModel || typeof GTS3.TrackModel.eventsAtTick !== 'function') {
       throw new Error('V3 TrackModel event source is unavailable');
     }
-    const raw = GTS3.TrackModel.eventsAtTick(tracks, tick, seed);
+    const raw = tracks && typeof tracks.eventsAtTick === 'function'
+      ? tracks.eventsAtTick(tick, seed)
+      : GTS3.TrackModel.eventsAtTick(tracks, tick, seed);
     return processEvents(S, raw, tick, when, stepDuration);
   }
 
