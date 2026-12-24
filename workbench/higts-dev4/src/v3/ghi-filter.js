@@ -6,7 +6,7 @@
    Limite connue : le cache de progression de ghi-core.js (MEMO) reste global ; il est indexé par (réglages, graine) donc sans effet sur la sortie, mais son cycle de vie n'est pas encore propre à l'instance. */
 GTS3.createGhiFilter = (initial) => {
   const own = GTS3.GHI.own, DEF = Object.freeze({ on: false, beh: 'STABLE', amount: 60, root: null, structure: null, bpc: 1, lockToo: false, acid: true, lead: true });
-  const copyAnchor = a => a ? { bar: a.bar, root: a.root, scale: a.scale, chord: a.chord.slice(), home: a.home.slice() } : null;
+  const copyAnchor = a => a && typeof a === 'object' ? { bar: a.bar, root: a.root, scale: a.scale, chord: Array.isArray(a.chord) ? a.chord.slice() : [], home: Array.isArray(a.home) ? a.home.slice() : [] } : null;
   const copyConfig = c => Object.assign({}, c, { anchor: copyAnchor(c.anchor) });
   let cfg = Object.assign({}, DEF);
   const sane = c => { const o = Object.assign({}, DEF, c || {}); o.on = !!o.on; if (!['STABLE', 'TENSION', 'TRANSFORM', 'EXPLORE'].includes(o.beh)) o.beh = 'STABLE';
