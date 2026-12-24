@@ -66,6 +66,11 @@ ok(GTS3.eventIdentity.assert(tickOut.events) && tickOut.dispatches.length === ti
 runtime.dispose();
 ok(runtime.disposed && reg.size === 2 && !pipeline.disposed,
   'dispose ne détruit pas les dépendances externes par défaut');
+const defaultOwned = GTS3.createInstrumentRuntime({ registry: reg });
+const defaultPipe = defaultOwned.pipeline;
+defaultOwned.dispose();
+ok(defaultPipe.disposed && reg.size === 2,
+  'le pipeline créé en interne appartient au runtime et est détruit par défaut');
 legacyRuntime.dispose();
 ok(legacyReg.size === 6,
   'le registre externe reste la propriété de son hôte après dispose du runtime');
