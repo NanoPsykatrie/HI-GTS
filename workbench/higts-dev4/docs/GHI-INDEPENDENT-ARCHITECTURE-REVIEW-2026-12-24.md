@@ -99,6 +99,66 @@ Limite : ce résultat dépend du stub déterministe utilisé ; il ne signifie pa
 
 
 
+
+Reproduction minimale à convertir en test de non-régression dans un clone local (exécuter depuis la racine du dépôt). Elle se limite à l'API du filtre et n'exécute pas le navigateur :
+
+```js
+const vm = require('node:vm');
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+
+const box = {
+  GTS3: {
+    v2: {
+      clamp: (x, a, b) => Math.max(a, Math.min(b, x)),
+      scales: () => [[0,2,4,5,7,9,11], [0,2,3,5,7,8,10]],
+      hash01: () => 0.137
+    }
+  },
+  tickEvents: () => []
+};
+vm.createContext(box);
+
+for (const file of [
+  'workbench/higts-dev4/src/v3/ghi-core.js',
+  'workbench/higts-dev4/src/v3/ghi-filter.js'
+]) {
+  vm.runInContext(fs.readFileSync(file, 'utf8'), box, { filename: file });
+}
+
+const { GTS3 } = box;
+const S = { root: 0, scale: 1, seed: 303, tracks: [] };
+const cfg = { on: true, beh: 'STABLE', amount: 100, root: 0, structure: 'mineure', bpc: 1 };
+const a = GTS3.createGhiFilter(cfg);
+const b = GTS3.createGhiFilter(cfg);
+
+// Same-key cache alias: A's returned context mutates what B sees.
+const ca = a.ctxAt(S, 16);
+ca.chord[0] = 11;
+assert.equal(b.ctxAt(S, 16).chord[0], 11);
+
+// get() exposes a nested anchor reference.
+const g = GTS3.createGhiFilter({
+  on: true,
+  anchor: { bar: 0, root: 0, scale: 'mineure', chord: [0, 'm'], home: [0, 'm'] }
+});
+g.get().anchor.chord[0] = 8;
+assert.equal(g.get().anchor.chord[0], 8);
+
+// set() returns the live internal config object.
+const returned = g.set({ on: true });
+returned.on = false;
+assert.equal(g.get().on, false);
+
+// DEF is exposed and mutable.
+const d = GTS3.createGhiFilter();
+d.DEF.amount = 99;
+d.replace({});
+assert.equal(d.get().amount, 99);
+
+console.log('CONFIRMED: mutable references escape from GHI filter API/cache');
+```
+
 La propriété `DEF` est elle aussi rendue directement dans l'objet public de l'instance. J'ai testé : `a.DEF.amount` vaut 60 ; en affectant `a.DEF.amount = 99`, puis en appelant `a.replace({})`, `a.get().amount` vaut 99. Cela permet de changer les valeurs par défaut internes de cette instance sans passer par le validateur. Le défaut ne contamine pas l'autre filtre, mais il rend le contrat de configuration moins prévisible. `DEF` devrait être exposé comme snapshot ou objet profondément gelé.
 
 #### Corrections minimales avant de revendiquer l'isolation
