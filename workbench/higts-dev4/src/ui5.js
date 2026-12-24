@@ -2,7 +2,7 @@
    Fichier NOUVEAU. Le moteur V2 (audio.js) n'est pas modifié : `voice` est ENVELOPPÉE (comme ui4.js enveloppe scheduleTick). Les réglages de son, d'instrument et de skin
    sont des préférences d'ordinateur (localStorage, jamais le projet) : le format de projet V3 est inchangé.
    STATUT : synthé mesuré en rendu hors-ligne ; mode instrument testé avec un FAUX Web MIDI. Rien n'a été écouté ni essayé avec un vrai DAW (niveaux S/mesure, pas C/M). */
-const I5 = { snd: 'gts', eng: null, params: {}, inst: null, learn: null, log: [], tab: 'kick', meterOk: false };
+const I5 = { snd: 'gts', eng: null, registry: null, runtime: null, params: {}, inst: null, learn: null, log: [], tab: 'kick', meterOk: false };
 const I5_SKIN_KEY = 'gts3-skin', I5_SND_KEY = 'gts3-sound', I5_INST_KEY = 'gts3-inst';
 const i5Load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
 const i5Store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
@@ -38,6 +38,16 @@ function i5Engine() {
   if (!ac) initAudio();
   if (!I5.eng) { I5.eng = GTS3.synth.create(ac, { params: I5.params, ccMap: I5.inst.ccMap }); I5.eng.out.connect(ac.destination);
     try { if (ac.renderCapacity) { ac.renderCapacity.addEventListener('update', e => { I5D.cpuAvg = e.averageLoad; I5D.cpuPeak = e.peakLoad; I5D.underrun = e.underrunRatio; }); ac.renderCapacity.start({ updateInterval: 1 }); } } catch (e) { } }
+  if (!I5.registry || !I5.runtime) {
+    I5.registry = GTS3.createInstrumentRegistry();
+    GTS3.v2.trackIds().forEach(role => I5.registry.register({
+      instrumentId: 'legacy-instrument:' + role,
+      trackId: 'legacy-track:' + role,
+      roles: role,
+      audio: I5.eng
+    }));
+    I5.runtime = GTS3.createInstrumentRuntime({ registry: I5.registry });
+  }
   return I5.eng;
 }
 const i5Targets = () => { const t = new Set(); if (I5.inst && I5.inst.enabled && I5.inst.takeover) Object.keys(I5.inst.map).forEach(c => { const v = I5.inst.map[c]; if (v === 'drums') ['kick', 'clap', 'hat', 'perc'].forEach(x => t.add(x)); else if (v) t.add(v); }); return t; };
@@ -48,6 +58,25 @@ voice = function (e, when, sd) {
   if (i5Targets().has(e.id)) return;                                         // piste « reprise » par l'entrée MIDI instrument : le séquenceur se tait (MIDI et export continuent)
   I5D.events++; { const late = (ac.currentTime - when) * 1000; if (late > 0) { I5D.late++; if (late > I5D.maxLateMs) I5D.maxLateMs = late; } }
   i5Engine().trigger(e, when, sd);
+};
+
+/* Le scheduler live passe désormais par la chaîne V3 identité → pipeline → registre pour GTS Synth.
+   Le wrapper historique reste le fallback V2 et les appels voice() hors scheduler. */
+const i5_scheduleTick = scheduleTick;
+scheduleTick = function (tk, t0) {
+  if (!internal || !ac || I5.snd !== 'gts') return i5_scheduleTick(tk, t0);
+  const sd = stepSec(S.bpm), when = t0 + swingOff(S, tk) * sd;
+  const events = tickEvents(S, PS.P, PS.B, tk);
+  const audioEvents = events.filter(e => !i5Targets().has(e.id));
+  if (audioEvents.length) {
+    I5D.events += audioEvents.length;
+    const late = (ac.currentTime - when) * 1000;
+    if (late > 0) { I5D.late += audioEvents.length; if (late > I5D.maxLateMs) I5D.maxLateMs = late; }
+    i5Engine();
+    I5.runtime.processEvents(S, audioEvents, tk, when, sd);
+  }
+  events.forEach(e => midiSend(e, when, sd)); // MIDI séquenceur/export conservent les événements, même en takeover audio
+  if (PS.P && tk > 0 && tk % 16 === 0) uiDirty = true;
 };
 
 /* ---------------- potards ---------------- */
