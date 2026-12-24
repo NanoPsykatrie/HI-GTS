@@ -13,7 +13,7 @@ let fail = 0, n = 0; const ok = (c, m) => { n++; if (!c) { fail++; console.log('
   ok(await ev(() => { const d = document.getElementById('ghiBox'); return !!d && !d.open && document.getElementById('ghipanel').getBoundingClientRect().top + scrollY < 1000; }), 'section GHI repliée par défaut et placée en haut de page (sous « Machine »)');
   await ev(() => { document.getElementById('ghiBox').open = true; });
   ok(await ev(() => ['ghiOn', 'ghiBeh', 'ghiRoot', 'ghiSt', 'ghiAmt', 'ghiBpc', 'ghiCmp', 'ghiCv', 'ghiState'].every(i => !!document.getElementById(i))), 'section GHI présente (marche/arrêt, comportement, tonique, structure, intensité, mesures/accord, comparer, état)');
-  ok(await ev(() => document.title.startsWith('HIGTS') && /HIGTS/.test(document.querySelector('h1').textContent) && !GTS3.ghi.get().on), 'titre HIGTS ; GHI OFF au démarrage');
+  ok(await ev(() => typeof GTS3.initGhiUI === 'function' && !!GTS3.ghi && document.title.startsWith('HIGTS') && /HIGTS/.test(document.querySelector('h1').textContent) && !GTS3.ghi.get().on), 'UI GHI initialisée par injection explicite du filtre au bootstrap ; titre HIGTS ; GHI OFF au démarrage');
   ok(/GHI OFF/.test(await p.textContent('#ghiState')), 'état affiché : « GHI OFF : génération actuelle de GTS »');
   await ev(() => { initAudio(); window.__anBus = ac.createAnalyser(); window.__anBus.fftSize = 2048; bus.connect(window.__anBus); return ac.resume(); });
   ok(await ev(() => I5.snd === 'gts'), 'mode son par défaut : GTS Synth (mesure sur I5.eng.analyser)');
