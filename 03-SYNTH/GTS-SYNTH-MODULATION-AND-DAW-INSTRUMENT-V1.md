@@ -25,7 +25,7 @@ Les sources consultées de dev.3 (synth3.js, ui5.js et docs/26-V3-DEV3-SON-INSTR
 
 1. Le routage MIDI par canal propose ACID, LEAD ou BATTERIE. Le canal batterie déclenche un ensemble de sons GM ; KICK, CLAP, HAT et PERC ne sont pas quatre cibles autonomes dans ce sélecteur.
 2. Le mapping CC pilote des paramètres connus du synthé. Ce n'est pas encore une matrice générale qui relie librement plusieurs sources à plusieurs destinations.
-3. Acid et Lead possèdent des fonctions de modulation intégrées, mais ce n'est pas un système cohérent disponible sur les six voix.
+3. Acid et Lead possèdent des fonctions de modulation intégrées, mais ce n'est pas un système cohérent disponible sur les six voix dev.3, et encore moins sur les deux nouvelles pistes BASS et POLY SYNTH à concevoir.
 4. Le MIDI externe est rapporté comme testé avec un faux Web MIDI, pas avec un vrai DAW ni loopMIDI/Ableton.
 5. Le document dev.3 indique explicitement que la qualité sonore n'a pas été évaluée par écoute.
 
@@ -208,7 +208,7 @@ L'ergonomie doit permettre de créer une modulation simple rapidement, sans devo
 - Préserver headroom, limiteur et comportement All Notes Off.
 - Ne pas créer un ensemble de nœuds audio coûteux à chaque pas si une source persistante peut être réutilisée.
 - Synchroniser les LFO avec le tempo sans dépendre de la précision d'un timer d'interface.
-- Mesurer le coût avec les six voix actives, les modulations simultanées et les effets.
+- Mesurer le coût avec les huit pistes actives, les modulations simultanées et les effets.
 - Si une route est désactivée, elle ne doit plus consommer inutilement de ressources significatives.
 
 La cible exacte du nombre de modulateurs et de routes simultanées sera arrêtée après un benchmark. Le minimum de deux LFO assignables par piste est une cible produit, pas une capacité déjà démontrée.
@@ -225,12 +225,12 @@ La cible exacte du nombre de modulateurs et de routes simultanées sera arrêté
 | **F — FX/Mixer et extension** | Appliquer la modulation aux sends/FX/Master puis mixer extensible | Routes audio et mixage vérifiés individuellement et ensemble |
 | **G — Préparation plugin** | Paramètres exposables à l'hôte et backend audio découplé | Prototype hôte/standalone reproductible, sans prétendre qu'un wrapper Web Audio est un DSP natif |
 
-**Chemin rapide recommandé : A → B → C → D.** Cela restaure d'abord le bon instrument, rend les six voix pilotables, puis apporte la différence principale recherchée : une modulation réellement assignable sur chacune des huit pistes. E, F et G progressent ensuite sans bloquer cette première version utile.
+**Chemin rapide recommandé : A → B → C → D.** Cela restaure d'abord le bon instrument, rend les huit pistes pilotables, puis apporte la différence principale recherchée : une modulation réellement assignable sur chacune des huit pistes. E, F et G progressent ensuite sans bloquer cette première version utile.
 
 ## 12. Tests obligatoires
 
 ### MIDI
-- routage de chacun des six canaux-cibles ;
+- routage de chacune des huit cibles instrumentales ;
 - DRUM KIT GM rétrocompatible ;
 - Note On/Off, vélocité, accent, pitch bend et All Notes Off ;
 - plusieurs canaux simultanés ;
