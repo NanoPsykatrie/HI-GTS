@@ -65,7 +65,7 @@ Le test ne montre pas que cela arrive dans l'interface actuelle ; il montre que 
 J'ai également exécuté un petit harness isolé dans un runtime JavaScript V8 (outil d'exécution, pas Node, Chromium ni le moteur complet). Il charge les **deux fichiers sources exacts** de la branche `feat/ghi-filter-factory-prototype`, avec des stubs minimaux pour `GTS3.v2` et `tickEvents`, puis appelle les API publiques. Blobs chargés :
 
 - `ghi-core.js` : `53f5ffbcac18b725b2b4d4216aa8f03e9f7ffd6f`
-- `ghi-filter.js` : `0a133cd6786e15fcde8f52d9da8f52d9da8f52d9` (voir note : blob exact vérifié ci-dessus dans l'en-tête de cette preuve).
+- `ghi-filter.js` : `0a133cd6786e15fcde8f52d9da8f52d9da8f52d9`.
 
 Résultat observé :
 
