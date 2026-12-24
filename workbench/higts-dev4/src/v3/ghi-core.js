@@ -62,9 +62,27 @@ function prog(P,seed,bar,memo){const key=JSON.stringify([P,seed]);let a=memo.get
 function makeContext(memo){return function(P,seed,bar){const a=prog(P,seed,bar+1,memo),c=a[bar],n=a[bar+1];return{root:c.root,scale:c.scale,chord:c.chord.slice(),ev:c.ev,home:c.home.slice(),scaleSet:scaleSet(c.root,c.scale),chordSet:triad(...c.chord),next:triad(...n.chord),nextChord:n.chord.slice(),beh:P.beh,en:P.en,dist:tdist(c.home,c.chord),fifths:fdist(c.home[0],c.root)}}}
 const context=makeContext(MEMO);
 function createContext(){const memo=new Map(),reader=makeContext(memo);let disposed=false;const read=(P,seed,bar)=>{if(disposed)throw new Error('GHI context disposed');return reader(P,seed,bar)};return Object.freeze({context:read,clear:()=>{if(!disposed)memo.clear()},dispose:()=>{if(!disposed){memo.clear();disposed=true}},get size(){return memo.size},get disposed(){return disposed}})}
+/* Immutable host snapshot: no V2 state, UI, transport or event-array reference crosses this boundary. */
+function hash01(label,index,seed){
+ let h=((seed>>>0)^2166136261)>>>0,s=String(label)+'|'+String(index);
+ for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619)>>>0;
+ h^=h>>>16;h=Math.imul(h,0x7feb352d)>>>0;h^=h>>>15;h=Math.imul(h,0x846ca68b)>>>0;h^=h>>>16;
+ return(h>>>0)/4294967296;
+}
+function createFilterContext(snapshot={}){
+ const x=snapshot&&typeof snapshot==='object'?snapshot:{};
+ const seed=Number.isFinite(+x.seed)?(+x.seed>>>0):0;
+ const root=Number.isFinite(+x.root)?mod(Math.trunc(+x.root)):0;
+ const scale=own(SCALES,x.scale)?x.scale:'majeure';
+ const locks=x.locks&&typeof x.locks==='object'?x.locks:{};
+ const instrumentId=typeof x.instrumentId==='string'&&x.instrumentId?x.instrumentId:null;
+ const trackId=typeof x.trackId==='string'&&x.trackId?x.trackId:null;
+ const hash=typeof x.hash01==='function'?x.hash01:hash01;
+ return Object.freeze({seed,root,scale,locks:Object.freeze({acid:!!locks.acid,lead:!!locks.lead}),instrumentId,trackId,hash01:hash});
+}
 function resolve(ctx,q){let best=q.pitch,bc=1e9;const pos=q.tick%16,strong=q.strong||q.accent,beh=ctx.beh,en=ctx.en,col=beh==='TENSION'||beh==='EXPLORE';
  for(let m=q.pitch-6;m<=q.pitch+6;m++){if(m<0||m>127)continue;const pc=mod(m),inC=ctx.chordSet.includes(pc),inS=ctx.scaleSet.includes(pc);let c=Math.abs(m-q.pitch)*.9;
   if(strong)c+=inC?-.8:2.2;if(!inS)c+=col?3.4-2.6*en*q.rnd('t',m):6;
   if(pos>=13){if(ctx.next.includes(pc))c-=1.1;if(beh==='TENSION'&&pc===mod(ctx.nextChord[0]-1))c-=.9}
   if(pos<=1&&inC)c-=.5;c+=.35*q.rnd('j',m);if(c<bc){bc=c;best=m}}return best}
-return{own,NAMES,SCALES,clock,mod,cycle,triad,PLR,mirrorSet,scaleSet,relative,fdist,tdist,torus,rng,bar,selfTest,context,createContext,resolve,nextRegion}})();
+return{own,NAMES,SCALES,clock,mod,cycle,triad,PLR,mirrorSet,scaleSet,relative,fdist,tdist,torus,rng,bar,selfTest,context,createContext,createFilterContext,resolve,nextRegion}})();
