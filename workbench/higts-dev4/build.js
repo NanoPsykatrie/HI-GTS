@@ -20,7 +20,7 @@ const R = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
 
 const head = R('src/head.html');            // <title>, <meta>, <link> polices, <style>, puis le HTML de la page
 /* V3 : modules du moteur V3 (src/v3/), chargés APRÈS engine.js + styles.js (V2, inchangés) et AVANT audio/ui. Ordre = dépendances. */
-const V3 = ['core3.js', 'dna.js', 'relations.js', 'grammars.js', 'grammar-hardtek.js', 'compose.js', 'cc.js', 'midi3.js', 'transport.js', 'serialize.js', 'ports.js', 'ghi-core.js', 'ghi-filter.js', 'ghi-adapter.js'];
+const V3 = ['core3.js', 'dna.js', 'relations.js', 'grammars.js', 'grammar-hardtek.js', 'compose.js', 'cc.js', 'midi3.js', 'transport.js', 'serialize.js', 'ports.js', 'ghi-core.js', 'ghi-config.js', 'ghi-filter.js', 'ghi-adapter.js'];
 const ENGINE_FILES = ['engine.js', 'styles.js'].map(f => R('src/' + f)).concat(V3.map(f => R('src/v3/' + f)));
 const scripts = ENGINE_FILES.concat(['audio.js', 'ui1.js', 'ui3.js', 'ui4.js', 'synth3.js', 'ui5.js', 'ui6.js', 'ui2.js'].map(f => R('src/' + f))).join('');
 const shim = R('src/standalone-shim.js');
