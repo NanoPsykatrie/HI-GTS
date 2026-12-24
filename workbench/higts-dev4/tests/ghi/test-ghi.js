@@ -48,8 +48,8 @@ const fs = require('fs'), fresh3 = (st, sd) => { const S = mk(st, sd); S.genVers
 { /* F2 : assainissement par clés propres + isolation de panne */
   for (const bad of ['__proto__', 'constructor', 'toString', 'hasOwnProperty', {}, 5]) { G.set(G.DEF); G.set({ structure: bad }); ok(G.get().structure === null, 'structure ' + J(bad) + ' refusée'); }
   G.replace({ anchor: { bar: 3, root: 1, scale: '__proto__', chord: [0, 'M'], home: [0, 'M'] } }); ok(G.get().anchor === null, 'ancre à gamme « __proto__ » refusée');
-  const S = mk('acid', 3); G.set(G.DEF); G.set({ on: true, amount: 100 }); const resolveO = GTS3.GHI.resolve; GTS3.GHI.resolve = () => { throw new Error('panne simulée'); };
-  let thrown = false, ev; try { ev = E.tickEvents(S, null, null, 4); } catch (e) { thrown = true; } GTS3.GHI.resolve = resolveO;
+  const S = mk('acid', 3); G.set(G.DEF); G.set({ on: true, amount: 100 }); const filterO = GTS3.ghi.filter; GTS3.ghi.filter = () => { throw new Error('panne simulée'); };
+  let thrown = false, ev; try { ev = E.tickEvents(S, null, null, 4); } catch (e) { thrown = true; } GTS3.ghi.filter = filterO;
   ok(!thrown && Array.isArray(ev) && ev.length >= 0, 'une exception dans le GHI ne casse pas tickEvents (événements d\'origine rendus)'); ok(G.get().on === false && /panne simulée/.test(GTS3._fault || ''), 'le GHI est désactivé et la panne est signalée (GTS3._fault)'); GTS3._fault = null; G.set(G.DEF); }
 { /* F3 : continuité au changement de comportement (ancre) */
   const S = mk('acid', 303); let worst = 0, sum = 0, n = 0, before = 0; const ds = []; for (let b = 8; b < 100; b++) for (const [b1, b2] of [['EXPLORE', 'STABLE'], ['TRANSFORM', 'EXPLORE'], ['STABLE', 'TENSION'], ['EXPLORE', 'TRANSFORM']]) {
