@@ -112,3 +112,18 @@ La suite du prototype introduit un module pur `src/v3/ghi-config.js` :
 L'interface `ui6.js` expose maintenant `GTS3.initGhiUI(filterInstance)` au lieu de capturer le singleton à l'import. Le fichier applicatif dédié `ui6-bootstrap.js`, chargé après `ui6.js` et avant `ui2.js`, lui injecte explicitement l'instance legacy. `ui2.js` reste strictement inchangé (contrat SHA V2). Le test navigateur HIGTS vérifie cette injection ; le contrat GHI vérifie la sérialisation d'un projet avec GHI sans adaptateur.
 
 **Limites restantes :** le build portable inclut encore `ghi-adapter.js`, le bootstrap web conserve donc son instance legacy globale ; le cache `MEMO` reste global ; `FilterContext`, EventPipeline, `dispose()` et la séparation des builds restent à réaliser dans des étapes dédiées. Cette extraction ne constitue pas encore une architecture plugin ni une preuve de multi-instance instrumentale.
+
+## 12. Runtime harmonique et cache possédés par instance
+
+Le correctif d'aliasing et le schéma de configuration ne suffisent pas à garantir l'isolation du cycle de vie. Le runtime de progression a donc été séparé :
+
+- `GTS3.GHI.createContextRuntime()` crée un runtime avec son propre `Map` de progression harmonique ;
+- chaque appel à `GTS3.createGhiFilter()` crée et possède un runtime distinct ;
+- `ctxAt()` et le filtrage des notes utilisent exclusivement le runtime de cette instance ;
+- `clearCache()` vide uniquement le cache de l'instance concernée ;
+- `dispose()` est idempotent, vide son cache et rend l'instance terminale ; le filtre renvoie alors les événements reçus sans les modifier, tandis que les accès contextuels lèvent une erreur explicite ;
+- le runtime historique `GTS3.GHI.context()` reste présent pour compatibilité/tests, mais il n'est plus utilisé par les instances de filtre.
+
+Les nouveaux contrats vérifient que consulter ou vider le cache de A n'affecte pas B, que les deux instances produisent le même contexte déterministe avec les mêmes paramètres, et que la destruction de A laisse B opérationnel.
+
+**Limites restantes :** le runtime de filtre possède maintenant son cache, mais l'adaptateur historique installe toujours un seul filtre global via `installTickFilter`. Il n'existe pas encore de pipeline événementiel multi-instance, d'identifiants stables de pistes/instruments, ni de remplacement du state global `S` par un `FilterContext` complet. La séparation des bundles portable/application/plugin reste également à faire. Cette étape ne prouve donc pas encore le multi-instrument ni une architecture plugin finalisée.
