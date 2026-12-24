@@ -64,6 +64,11 @@ Voix recensées :
 - **Acid** monophonique, avec accent, slide/legato et traitement de filtre ;
 - **Lead** polyphonique (8 voix), supersaw + sub, ADSR et chorus.
 
+Ces six voix décrivent strictement ce qui existe dans le moteur dev.3 consulté. Elles ne constituent pas le périmètre final du GTS Synth. La cible HI-GTS comporte **huit pistes instrumentales** : les six voix dev.3, auxquelles s'ajoutent une **BASS** indépendante et un **POLY SYNTH** indépendant. Ces deux moteurs sont à concevoir et intégrer ; ils ne sont pas présents dans le moteur dev.3 inventorié.
+
+- **BASS** : instrument de basse/fondation fréquentielle et rythmique. Il ne doit pas être confondu avec la bassline Acid, ni être réduit à une ligne mélodique ou à un pattern unique. Il doit pouvoir servir des fonctions de sub, basse tenue, pulsation, contretemps, syncopes ou autres comportements dictés par la musique. Le comportement musical relève du CORE/HI-GTS ; la production du timbre et le traitement relèvent du SYNTH.
+- **POLY SYNTH** : instrument polyphonique généraliste, distinct du Lead dev.3 (supersaw + sub). Il doit couvrir des accords, nappes, stabs et textures polyphoniques avec ses propres paramètres, enveloppes, filtre et modulation. La polyphonie effective et l'architecture oscillateurs/voix seront décidées et mesurées pendant la conception, sans copier simplement le Lead existant.
+
 ### 3.2 Paramètres déjà définis
 
 Un schéma unique `SCHEMA` alimente les contrôles, les valeurs par défaut, le mapping CC et les presets.
@@ -173,7 +178,7 @@ Un wrapper de plugin autour du graphe Web Audio ne constitue pas à lui seul une
 
 ## 6. Mixer — proposition fonctionnelle
 
-Le mixer doit pouvoir commencer avec les six bandes de dev.3, sans figer l'architecture à six pistes pour toujours.
+Le mixer V1 cible **huit strips instrumentaux** : les six bandes existantes du dev.3, plus BASS et POLY SYNTH. L'architecture doit rester extensible au-delà de ces huit pistes.
 
 ### Mixer V1 — première console utile
 
@@ -198,7 +203,7 @@ Vue master :
 
 Première disposition candidate :
 
-`KICK | CLAP | HAT | PERC | ACID | LEAD | DELAY RETURN | REVERB RETURN | MASTER`
+`KICK | CLAP | HAT | PERC | ACID | LEAD | BASS | POLY SYNTH | DELAY RETURN | REVERB RETURN | MASTER`
 
 Cette disposition est une première vue, pas une limite de l'architecture. Les futures couches indépendantes (par exemple plusieurs fonctions de basse, sub, bassline ou synthés polyphoniques supplémentaires) devront pouvoir obtenir leurs propres canaux sans imposer une piste unique appelée « Bass ».
 
@@ -282,9 +287,9 @@ Les formats JSON existants doivent rester importables. Toute modification du for
 | **0 — Réactivation / baseline** | Réintégrer les sources dev.3 comme référence de travail isolée ; vérifier build, paramètres, presets, moteur Simple et moteur GTS Synth ; préparer un rendu A/B et un protocole d'écoute | Sources exactes identifiées ; tests reproduits sur SHA précis ; premier retour d'écoute Nano consigné |
 | **1 — Contrats et contrôles** | Stabiliser les IDs de paramètres, plages, courbes, smoothing, CC ; améliorer l'ergonomie du panneau actuel | Chaque contrôle agit sur le bon paramètre, pendant lecture comprise ; preset import/export stable |
 | **2 — FX-A** | Exposer et tester les FX déjà existants, leurs sends et leurs retours | Tests de graphe, tests de changement en cours de lecture et écoute validés |
-| **3 — Mixer V1** | Console des six bandes initiales, retours FX, master, mute/solo, niveaux, pan et mètres | Mute/solo/levels/pan/sends vérifiés individuellement et en combinaison ; CPU et niveaux contrôlés |
+| **3 — Mixer V1** | Console des huit pistes instrumentales (six voix dev.3 + BASS + POLY SYNTH), retours FX, master, mute/solo, niveaux, pan et mètres | Huit strips indépendants ; mute/solo/levels/pan/sends vérifiés individuellement et en combinaison ; CPU et niveaux contrôlés |
 | **4 — FX-B / canaux extensibles** | Inserts, ordre/bypass, nouveaux canaux d'instruments/couches | Routage déterministe, stabilité audio, presets et tests de charge |
-| **5 — Instruments supplémentaires** | Étudier sub, basses distinctes, basslines et synthés polyphoniques additionnels | Besoins musicaux établis ; voix séparées et mixables sans imposer une topologie fixe |
+| **5 — Extension après le socle huit pistes** | Ajouter d'autres voix/couches indépendantes si les besoins musicaux le justifient (sub additionnel, autres familles de basses, basslines distinctes, synthés supplémentaires) | Les huit pistes de base restent distinctes ; extension sans topologie fixe ni confusion BASSE/BASSLINE |
 | **6 — Préparation standalone/plugin** | Définir et tester la frontière DSP/backend, paramètres automatisables, état save/restore | Backend cible et framework choisis ; prototype reproductible ; tests hôte/standalone |
 
 La phase 0 ne signifie pas copier aveuglément tout dev.3 dans le futur produit. Elle consiste à retrouver la référence, reproduire son état et rendre son comportement observable avant d'y ajouter des fonctions.
@@ -312,7 +317,7 @@ Rendre un même matériau musical avec :
 2. GTS Synth avec paramètres par défaut ;
 3. GTS Synth avec un preset Acid ;
 4. GTS Synth avec un preset Lead ;
-5. pattern dense avec les six couches simultanées ;
+5. pattern dense avec les huit couches simultanées ;
 6. pattern avec plusieurs effets et mouvements de contrôles en lecture.
 
 Comparer niveau perçu, transitoires, grave, définition, fatigue, distorsion, bruit/grésillement, espace et stabilité. Garder les rendus et les réglages exacts. L'écoute décide de la qualité ; les métriques aident à comprendre les différences.
@@ -323,7 +328,7 @@ Comparer niveau perçu, transitoires, grave, définition, fatigue, distorsion, b
 2. **Mixer :** démarrer avec les six strips de dev.3, mais prévoir dès le modèle des canaux extensibles. Proposition : oui.
 3. **FX :** d'abord exposer/fiabiliser delay, reverb, sends et master existants ; ajouter les inserts ensuite. Proposition : oui.
 4. **Sauvegarde sonore :** garder les préférences UI locales ; décider si le projet doit embarquer un snapshot sonore versionné ou référencer un preset externe. Proposition : rendre le snapshot global possible, sans le rendre obligatoire dans les premiers tests.
-5. **Instrument polyphonique :** confirmer plus tard le périmètre des nouvelles voix (sub/basses distinctes, poly synths, etc.) en cohérence avec les besoins musicaux. Ne pas réduire toutes les basses à une seule piste.
+5. **Huit pistes de base :** confirmer la conception sonore détaillée de BASS et POLY SYNTH pendant l'implémentation, mais leur présence comme deux pistes distinctes est actée dans le périmètre cible. Ne pas confondre BASS avec la bassline Acid et ne pas assimiler POLY SYNTH au Lead supersaw dev.3.
 6. **Plugin :** continuer à concevoir l'instrument HTML/Web Audio comme première étape, mais ne revendiquer ni VST3 ni DSP natif avant une architecture backend adaptée.
 
 ## 12. Garde-fous
@@ -333,7 +338,7 @@ Comparer niveau perçu, transitoires, grave, définition, fatigue, distorsion, b
 - Ne pas faire dépendre le son du genre sélectionné sans choix explicite de l'utilisateur.
 - Ne pas modifier les événements musicaux pour compenser une limite de synthèse.
 - Ne pas faire dépendre le moteur de son de GHI ; GHI reste un filtre musical optionnel en amont.
-- Ne pas imposer un nombre définitif de canaux à partir des six voix de dev.3.
+- Ne pas confondre les six voix actuellement présentes dans dev.3 avec la cible produit de huit pistes instrumentales (KICK, CLAP, HAT, PERC, ACID, LEAD, BASS, POLY SYNTH).
 - Ne pas traiter une mesure hors-ligne comme une validation d'écoute.
 - Ne pas traiter Web Audio comme un DSP natif prêt pour VST3/CLAP.
 - Toute modification doit être livrée sur une branche dédiée, avec SHA, diff, tests, environnement, écoute réellement faite et limites.
