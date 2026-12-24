@@ -29,10 +29,10 @@ This repository gathers the GTS / HI-GTS project: sequencer engine, harmonic int
 
 ## Current evidence snapshot (2026-12-23)
 
-- **CORE:** V2.2 remains a candidate compatibility baseline. V3 evolution is stateful; `tickEvents()` must not be treated as pure.
+- **CORE:** V2.2 remains a candidate compatibility baseline. V3 evolution is stateful; `tickEvents()` must not be treated as pure. PR #7's test-only correction is now on the integration branch, not `main`.
 - **HI-GTS:** GHI algorithmic tests are strong (67/67 reproduced in Grok's audit), but adapter singleton/context concerns remain under active review.
 - **Event Pipeline:** PR #4 is an isolated prototype, not accepted for live/export integration.
-- **SYNTH:** experimental; PR #7 corrects the browser test's signal measurement point, not audio-engine quality.
+- **SYNTH:** experimental; PR #7's browser test measurement correction is merged into `integration/higts-dev3-ghi` only. It does not validate audio-engine quality.
 - **PLUGIN:** architecture stage; native VST3/AU build is not established.
 
 ## Repository organization policy
