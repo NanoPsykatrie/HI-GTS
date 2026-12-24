@@ -193,13 +193,14 @@ console.log('== 6. Runtime GHI par instance : cache isolé et cycle de vie');
   ok(a.cacheSize === 0 && b.cacheSize === 1 && deepEq(b.ctxAt(S, 32), cb),
     'clearCache() : vider A ne purge ni ne modifie le cache de B');
   const raw = GTS3._rawTick(S, null, null, 32);
-  const activeOutput = a.filter(S, raw, 32);
+  const bExpected = b.filter(S, raw, 32);
+  a.filter(S, raw, 32);
   a.dispose(); a.dispose();
   ok(a.disposed && a.cacheSize === 0 && a.filter(S, raw, 32) === raw,
     'dispose() : idempotent, libère le cache et rend le filtre inactif sans muter les événements');
   let rejected = false; try { a.ctxAt(S, 32); } catch (e) { rejected = /disposed/.test(String(e)); }
-  ok(rejected && !b.disposed && b.cacheSize === 1 && deepEq(b.filter(S, raw, 32), b.filter(S, raw, 32)),
-    'dispose() : les accès contextuels à A sont rejetés, B reste opérationnel et isolé');
+  ok(rejected && !b.disposed && b.cacheSize === 1 && deepEq(b.filter(S, raw, 32), bExpected),
+    'dispose() : les accès contextuels à A sont rejetés, B reste opérationnel et conserve sa sortie');
   b.dispose();
   ok(b.disposed && b.cacheSize === 0,
     'dispose() : le cycle de vie du second runtime est indépendant');
