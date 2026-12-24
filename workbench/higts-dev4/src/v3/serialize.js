@@ -6,7 +6,7 @@
 GTS3.toProject = function (S) {
   const o = GTS3.util.deep(S);
   if (S.v3midi) o.v3midi = GTS3.midi.sanitizeConf(S.v3midi, []);
-  if (S.v3ghi) o.v3ghi = GTS3.ghi.sane(S.v3ghi);
+  if (S.v3ghi) o.v3ghi = GTS3.GHIConfig.sane(S.v3ghi);
   if (S.genVersion === 3) {
     o.v = 3; o.genVersion = 3;
     o.dna = GTS3.dna.sanitize(S.dna, []);
@@ -35,7 +35,7 @@ GTS3.sanitizeProject = function (o) {
       if (o.genVersion === 2) r.state.genVersion = 2;
       if (dna !== undefined) r.state.dna = GTS3.dna.sanitize(dna, r.notes);
       if (mc !== undefined) r.state.v3midi = GTS3.midi.sanitizeConf(mc, r.notes);
-      if (gc !== undefined) r.state.v3ghi = GTS3.ghi.sane(gc);
+      if (gc !== undefined) r.state.v3ghi = GTS3.GHIConfig.sane(gc);
       r.isV3 = false; return r;
     }
     const r = V.sanitizeState(o); r.isV3 = false; return r;
@@ -49,7 +49,7 @@ GTS3.sanitizeProject = function (o) {
   if (dna === undefined) notes.push('DNA absent : préréglage de la grammaire appliqué.');
   r.state.dna = GTS3.dna.sanitize(dna, notes);
   if (mconf !== undefined) r.state.v3midi = GTS3.midi.sanitizeConf(mconf, notes);
-  if (ghc !== undefined) r.state.v3ghi = GTS3.ghi.sane(ghc);
+  if (ghc !== undefined) r.state.v3ghi = GTS3.GHIConfig.sane(ghc);
   r.state.genVersion = 3;
   r.notes = notes; r.isV3 = true;
   return r;

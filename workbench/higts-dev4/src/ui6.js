@@ -1,8 +1,8 @@
 /* ---------- HIGTS : section GHI de l'interface (injectée, comme ui5.js) ----------
    N'écrit que dans GTS3.ghi (réglages) et dans S.v3ghi (clé facultative du projet, comme S.v3midi). Ne touche ni au transport, ni à l'audio, ni au MIDI, ni aux pistes.
    Placement : juste sous « Machine » ; repliée par défaut ; la ligne de titre indique l'état (GHI OFF / ON · comportement). */
-(function () {
-  const G = GTS3.ghi, first = document.querySelector('section.panel'); if (!first) return;
+GTS3.initGhiUI = function (G) {
+  const first = document.querySelector('section.panel'); if (!G || !first) return;
   const NAMES = GTS3.GHI.NAMES, sec = document.createElement('section'); sec.className = 'panel'; sec.id = 'ghipanel';
   sec.innerHTML = '<details id="ghiBox"><summary id="ghiSum">GHI — Intelligence harmonique géométrique · OFF</summary>' +
     '<div class="row" style="margin-top:8px"><label class="chk"><input id="ghiOn" type="checkbox"> GHI ON</label>' +
@@ -32,9 +32,9 @@
   $('ghiCmp').onclick = () => { const r = G.compare(S, 8, Object.assign(G.get(), { on: true, anchor: null }));
     $('ghiRes').textContent = 'Mêmes conditions, 8 mesures : ' + r.changed + ' / ' + r.melodic + ' notes Acid/Lead modifiées (' + r.pct + ' %) ; rythme identique : ' + (r.rhythmSame ? 'oui' : 'NON') + '. ' + r.samples.slice(0, 4).map(s => s.id + '@' + s.tick + ' ' + s.off + '→' + s.on).join(' · '); };
   function sync() {   // le projet (S.v3ghi) et les réglages restent cohérents : chargement d'un projet → réglages ; modification → projet
-    const sj = S.v3ghi ? JSON.stringify(G.sane(S.v3ghi)) : null, cur = JSON.stringify(G.get());
+    const sj = S.v3ghi ? JSON.stringify(GTS3.GHIConfig.sane(S.v3ghi)) : null, cur = JSON.stringify(G.get());
     if (sj !== null && sj !== last) { G.replace(S.v3ghi); last = JSON.stringify(G.get()); toUI(); }
-    else if (cur !== last) { if (cur === JSON.stringify(G.sane(null))) delete S.v3ghi; else S.v3ghi = G.get(); last = cur; if (typeof changed === 'function') changed(); }
+    else if (cur !== last) { if (cur === JSON.stringify(GTS3.GHIConfig.sane(null))) delete S.v3ghi; else S.v3ghi = G.get(); last = cur; if (typeof changed === 'function') changed(); }
   }
   function paint() { try { paintInner(); } catch (e) { GTS3._fault = String(e && e.message || e); G.set({ on: false }); try { paintInner(); } catch (e2) { } } }   /* l'interface elle-même ne doit jamais lever d'exception à cause du GHI */
   function paintInner() {
@@ -46,4 +46,4 @@
     if (GTS3._fault) { $('ghiFault').textContent = 'Le GHI a rencontré une erreur (' + GTS3._fault + ') : il a été désactivé et GTS joue sa génération d\'origine.'; $('ghiOn').checked = false; G.set({ on: false }); GTS3._fault = null; }
   }
   setInterval(paint, 250); setTimeout(paint, 0);
-})();
+};

@@ -13,7 +13,7 @@ let fail = 0, n = 0; const ok = (c, m) => { n++; if (!c) { fail++; console.log('
   ok(await ev(() => { const d = document.getElementById('ghiBox'); return !!d && !d.open && document.getElementById('ghipanel').getBoundingClientRect().top + scrollY < 1000; }), 'section GHI repliée par défaut et placée en haut de page (sous « Machine »)');
   await ev(() => { document.getElementById('ghiBox').open = true; });
   ok(await ev(() => ['ghiOn', 'ghiBeh', 'ghiRoot', 'ghiSt', 'ghiAmt', 'ghiBpc', 'ghiCmp', 'ghiCv', 'ghiState'].every(i => !!document.getElementById(i))), 'section GHI présente (marche/arrêt, comportement, tonique, structure, intensité, mesures/accord, comparer, état)');
-  ok(await ev(() => document.title.startsWith('HIGTS') && /HIGTS/.test(document.querySelector('h1').textContent) && !GTS3.ghi.get().on), 'titre HIGTS ; GHI OFF au démarrage');
+  ok(await ev(() => typeof GTS3.initGhiUI === 'function' && !!GTS3.ghi && document.title.startsWith('HIGTS') && /HIGTS/.test(document.querySelector('h1').textContent) && !GTS3.ghi.get().on), 'UI GHI initialisée par injection explicite du filtre au bootstrap ; titre HIGTS ; GHI OFF au démarrage');
   ok(/GHI OFF/.test(await p.textContent('#ghiState')), 'état affiché : « GHI OFF : génération actuelle de GTS »');
   await ev(() => { initAudio(); window.__anBus = ac.createAnalyser(); window.__anBus.fftSize = 2048; bus.connect(window.__anBus); return ac.resume(); });
   ok(await ev(() => I5.snd === 'gts'), 'mode son par défaut : GTS Synth (mesure sur I5.eng.analyser)');
@@ -31,7 +31,7 @@ let fail = 0, n = 0; const ok = (c, m) => { n++; if (!c) { fail++; console.log('
   await p.check('#ghiOn'); await p.waitForTimeout(300); ok(await ev(() => GTS3.ghi.get().on === true && playing === true), 'mode V2 : GHI ON activé PENDANT la lecture'); const v2on = await meas(1500, 'bus'); ok(v2on > 0.02, `mode V2, GHI ON : signal sur le bus V2 (${v2on.toFixed(3)})`);
   await p.uncheck('#ghiOn'); await p.waitForTimeout(200); await ev(() => { stopPlay(); I5.snd = 'gts'; });
   console.log('== Panne du GHI en pleine lecture : isolée');
-  await ev(() => { document.getElementById('ghiBox').open = true; GTS3.ghi.set({ on: true }); document.getElementById('ghiOn').checked = true; startPlay(); const o = GTS3.GHI.context; GTS3.GHI.context = () => { throw new Error('panne simulée'); }; setTimeout(() => { GTS3.GHI.context = o; }, 600); });
+  await ev(() => { document.getElementById('ghiBox').open = true; GTS3.ghi.set({ on: true }); document.getElementById('ghiOn').checked = true; startPlay(); const o = GTS3.v2.scales; GTS3.v2.scales = () => { throw new Error('panne simulée'); }; setTimeout(() => { GTS3.v2.scales = o; }, 600); });
   await p.waitForTimeout(1200); ok(await ev(() => playing === true), 'la lecture continue malgré l\'exception du GHI'); ok(/panne simulée/.test(await p.textContent('#ghiFault')) && await ev(() => !GTS3.ghi.get().on), 'message affiché et GHI désactivé'); await ev(() => stopPlay());
   console.log('== Frontière audio du candidat dev.4');
   ok(await ev(() => !!GTS3.synth && typeof GTS3.synth.create === 'function'), 'le moteur Web Audio dev.3 reste présent et indépendant du GHI');

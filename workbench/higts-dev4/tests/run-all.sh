@@ -18,6 +18,7 @@ node build.js >/dev/null && cmp -s index.html /tmp/_idx.first && cmp -s dist/art
   && echo "OK     build.js produit deux fois les mêmes artefacts" || { echo "ECHEC  build.js n'est pas déterministe"; FAIL=$((FAIL+1)); }
 echo "== V3 : garde-fou V2, moteur portable, compatibilité, musique (sans navigateur)"
 run v2-intact       node tests/v3/test-v2-intact.js
+run build-bundle-split node tests/v3/test-build-bundle-split.js
 run v3-portabilite  node tests/v3/test-portabilite.js
 run v3-unit         node tests/v3/test-v3-unit.js
 run v3-compat       node tests/v3/test-v3-compat.js
@@ -28,6 +29,9 @@ run v3-audit        node tests/v3/test-v3-audit.js
 run v3-midi-limites node tests/v3/test-v3-midi-limites.js
 echo "== HI-GTS : GHI optionnel, intégration et continuité"
 run ghi-integration node tests/ghi/test-ghi.js
+run v3-event-pipeline node tests/v3/test-event-pipeline.js
+run ghi-contract node tests/ghi/test-ghi-contract.js
+run ghi-portable-context node tests/ghi/test-ghi-portable-context.js
 echo "== Tests historiques (88 assertions = 41 + 30 + 17)"
 run test-engine node tests/test-engine.js
 run test-v2     node tests/test-v2.js
