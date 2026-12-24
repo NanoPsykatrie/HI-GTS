@@ -34,6 +34,8 @@ Il faut décomposer ce test en quatre assertions indépendantes :
 
 Le résultat « ÉCHEC R1 » doit être conservé comme échec jusqu'à ce qu'un cas minimal indique précisément laquelle de ces quatre propriétés échoue. Ne pas le reclasser automatiquement comme faux positif.
 
+**Point supplémentaire sur l'identifiant stable :** §6.2 propose `eventId` comme combinaison de `layerId + clipId + tick + index`. Or `tick` est précisément une propriété que la relation `move` peut changer. Le contrat doit dire que cet identifiant est **calculé une seule fois à la création de l'événement**, puis stocké et conservé même si son tick change ; il ne doit jamais être recalculé après transformation. Pour les événements dérivés, l'identité doit être nouvelle et déterministe, construite à partir de la clé R4 (relation/source/couche cible) et non en réutilisant l'identifiant source. Le test R1 doit donc inclure un événement déplacé et vérifier que son `eventId` reste identique alors que son `tick` change.
+
 ### P0 — R7 : l'ordre des phases n'est pas assez précis
 
 R7 (§5.4b, ligne 305) indique que les relations sont appliquées par priorité et que les dérivations arrivent après les modifications. Le test de Claude constate qu'un `gate` prioritaire ciblant une couche recevant des événements dérivés ne raccourcit pas ces dérivés ; huit notes peuvent donc recouvrir l'attaque du kick suivant.
