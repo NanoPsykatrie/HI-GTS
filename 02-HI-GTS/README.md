@@ -1,23 +1,27 @@
-# HI-GTS — Harmonic Intelligence
+# HI-GTS — Harmonic Intelligence (GHI)
 
 ## Mission
-HI-GTS adds the GHI harmonic-intelligence layer to the GTS engine. GHI should remain a separable, optional layer and must not silently change the legacy engine when disabled.
 
-## Reference material
-- GHI geometry sandbox: `GTS psykatrie groove lab/GTS-GHI-geometrie-harmonique.html`.
-- HI-GTS dev.0 and dev.1 packages: `GTS psykatrie groove lab/`.
-- The modular OpenCode passport prototype is in `GTS psykatrie groove lab/hi-gts-passport/` and its ZIP archive.
-- A separately filed dev.1 HTML snapshot is preserved at `90-ARCHIVES/received-snapshots/`; its Git blob is identical to the dev.1 HTML already inside the historical package. It is not evidence of a distinct OneDrive modification.
+GHI is an optional harmonic-intelligence layer. It may analyse and transform eligible note pitches, but it must remain separable from CORE generation, audio, MIDI output and transport. When disabled, the legacy GTS behavior must remain unchanged.
+
+## Source locations
+
+- Historical GHI dev.0/dev.1 packages and the geometry sandbox are preserved under GTS psykatrie groove lab/.
+- The dev.4 integration copy is under workbench/higts-dev4/src/v3/ on branch integration/higts-dev3-ghi.
+- An instance-oriented filter factory prototype is published in [PR #12](https://github.com/NanoPsykatrie/HI-GTS/pull/12).
 
 ## Status
-**GHI prototype and integration snapshots exist; canonical integration is not yet frozen here.**
 
-The geometry sandbox, a GHI core, an adapter and a full sequencer integration are distinct artifacts. Passing standalone GHI tests does not prove that the complete HI-GTS application is integrated or production-ready.
+**GHI is integrated experimentally in the dev.4 workbench; the factory and multi-instance/plugin architecture are not yet production-accepted.**
+
+The dev.4 legacy adapter has global/singleton integration. PR #12 improves the isolated factory boundary and has passing contract tests, but [the independent review in PR #13](https://github.com/NanoPsykatrie/HI-GTS/pull/13) identifies remaining UI/serialization, portable-build, context, cache/runtime lifecycle and double-application concerns.
 
 ## Acceptance checklist
-- [ ] Select the canonical GHI mathematical specification.
-- [ ] Reproduce standalone GHI tests.
-- [ ] Verify adapter behavior against the canonical CORE API.
-- [ ] Verify GHI OFF preserves legacy output and project compatibility.
-- [ ] Verify pitch behavior on Acid and Lead; document any later track expansion.
+
+- [ ] Reproduce standalone and integrated GHI tests at exact SHAs.
+- [ ] Verify GHI OFF preserves raw legacy output, including evolution and unknown fields.
+- [ ] Verify GHI ON changes only allowed pitch-related fields on eligible events.
+- [ ] Prove independent instances, caches, fault handling and disposal.
+- [ ] Remove hidden global installation from the portable build.
+- [ ] Decouple UI and serialization from a global GHI singleton.
 - [ ] Add reproducible musical examples and listening notes.
