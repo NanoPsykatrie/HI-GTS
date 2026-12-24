@@ -45,7 +45,8 @@ const page = '<!doctype html>\n<html lang="fr">\n<head>\n<meta charset="utf-8">\
   bodyPart + '<script>\n' + shim + '</script>\n<script>\n' + scripts + '</script>\n</body>\n</html>\n';
 fs.writeFileSync(path.join(__dirname, 'index.html'), page);
 /* 3. Bundle MOTEUR PORTABLE (sans audio ni interface) : ce que charge un test Node, ou le moteur JS embarqué d'un futur plugin. */
-const bundle = '/* GTS V3 — moteur portable (engine + styles V2 + src/v3 core). Aucun adaptateur UI/GHI singleton. Généré par build.js. */\\n' + PORTABLE_ENGINE_FILES.join('') +
+const bundle = '/* GTS V3 — moteur portable (engine + styles V2 + src/v3 core). Aucun adaptateur UI/GHI singleton. Généré par build.js. */\n' + PORTABLE_ENGINE_FILES.join('') +
+  '\n;if(typeof globalThis!=="undefined"){globalThis.GTS3=GTS3;}\n';
 fs.writeFileSync(path.join(__dirname, 'dist/gts3-engine.js'), bundle);
 console.log('dist/gts3-engine.js', bundle.length, 'octets');
 console.log('index.html', page.length, 'octets ; dist/artifact-fragment.html', fragment.length, 'octets');
