@@ -38,6 +38,8 @@ GTS3.v2 = {
       }
     };
   },
+  /* Explicit source for isolated V3 pipelines: bypasses the legacy global GHI wrapper when present. */
+  rawTickEvents: (S, P, B, tk) => (GTS3._rawTick || tickEvents)(S, P, B, tk),
 
   blank: n => blank(n),
   clamp: (x, a, b) => clamp(x, a, b),
