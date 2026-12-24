@@ -5,7 +5,9 @@
    (copie superficielle des seuls événements changés) ; GHI inactif ou intensité 0 : le tableau d'origine est rendu TEL QUEL (même objet).
    Limite connue : le cache de progression de ghi-core.js (MEMO) reste global ; il est indexé par (réglages, graine) donc sans effet sur la sortie, mais son cycle de vie n'est pas encore propre à l'instance. */
 GTS3.createGhiFilter = (initial) => {
-  const own = GTS3.GHI.own, DEF = { on: false, beh: 'STABLE', amount: 60, root: null, structure: null, bpc: 1, lockToo: false, acid: true, lead: true };
+  const own = GTS3.GHI.own, DEF = Object.freeze({ on: false, beh: 'STABLE', amount: 60, root: null, structure: null, bpc: 1, lockToo: false, acid: true, lead: true });
+  const copyAnchor = a => a ? { bar: a.bar, root: a.root, scale: a.scale, chord: a.chord.slice(), home: a.home.slice() } : null;
+  const copyConfig = c => Object.assign({}, c, { anchor: copyAnchor(c.anchor) });
   let cfg = Object.assign({}, DEF);
   const sane = c => { const o = Object.assign({}, DEF, c || {}); o.on = !!o.on; if (!['STABLE', 'TENSION', 'TRANSFORM', 'EXPLORE'].includes(o.beh)) o.beh = 'STABLE';
     o.amount = GTS3.v2.clamp(+o.amount || 0, 0, 100); o.bpc = [1, 2, 4].includes(+o.bpc) ? +o.bpc : 1;
@@ -14,7 +16,7 @@ GTS3.createGhiFilter = (initial) => {
     o.lockToo = !!o.lockToo; o.acid = o.acid !== false; o.lead = o.lead !== false; return o; };
   const nameOf = iv => { const s = iv.join(); for (const k in GTS3.GHI.SCALES) if (GTS3.GHI.SCALES[k].join() === s) return k; return iv[2] === 3 ? 'mineure' : 'majeure'; };
   const params = (S, c) => ({ beh: c.beh, en: c.amount / 100, root: c.root == null ? (((S.root | 0) % 12) + 12) % 12 : c.root,
-    scale: c.structure || nameOf(GTS3.v2.scales()[S.scale] || [0, 2, 4, 5, 7, 9, 11]), bpc: c.bpc, anchor: c.anchor || undefined });
+    scale: c.structure || nameOf(GTS3.v2.scales()[S.scale] || [0, 2, 4, 5, 7, 9, 11]), bpc: c.bpc, anchor: c.anchor ? copyAnchor(c.anchor) : undefined });
   const ctxAt = (S, tk, c = cfg) => GTS3.GHI.context(params(S, c), S.seed >>> 0, Math.floor(tk / 16));
   function filter(S, evs, tk, c = cfg) {
     if (!c.on || c.amount <= 0 || !evs.length) return evs;
@@ -42,5 +44,5 @@ GTS3.createGhiFilter = (initial) => {
   /* Continuité au changement de comportement : la progression repart de l'état harmonique COURANT (ancre à la mesure courante) au lieu d'être recalculée depuis la mesure 0. */
   const rebase = (S, tk) => { if (!cfg.on) { cfg.anchor = null; return; } const x = ctxAt(S, tk, cfg); cfg.anchor = { bar: Math.floor(tk / 16), root: x.root, scale: x.scale, chord: x.chord.slice(), home: x.home.slice() }; };
   if (initial) cfg = sane(Object.assign({}, cfg, initial));
-  return { DEF, get: () => Object.assign({}, cfg), set: c => { cfg = sane(Object.assign({}, cfg, c)); return cfg; }, replace: c => { cfg = sane(c); return cfg; }, rebase, clearAnchor: () => { cfg.anchor = null; }, disable: () => { cfg.on = false; }, sane, filter, compare, ctxAt, params };
+  return { DEF, get: () => copyConfig(cfg), set: c => { cfg = sane(Object.assign({}, cfg, c)); return copyConfig(cfg); }, replace: c => { cfg = sane(c); return copyConfig(cfg); }, rebase, clearAnchor: () => { cfg.anchor = null; }, disable: () => { cfg.on = false; }, sane, filter, compare, ctxAt, params };
 };
