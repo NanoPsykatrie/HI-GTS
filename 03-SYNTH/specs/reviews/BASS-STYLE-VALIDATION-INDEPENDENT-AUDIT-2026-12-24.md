@@ -1,0 +1,204 @@
+# Revue indépendante — validation musicale et relationnelle de la spec V0.1.1
+
+**Statut : audit documentaire indépendant, non normatif, sans modification du runtime.**  
+**Base examinée :** `docs/bass-engines-style-spec-2026-12-24` @ `187459a5e37ab2d2d7b119a1740cf3436946e261`.  
+**Spec examinée :** `03-SYNTH/specs/BASS-ENGINES-AND-STYLE-ENGINES-SPEC-V0.1.1.md` (blob `cff877d9be0d0b9d3f7dd14770ef5300309e597c`).  
+**Périmètre :** texte publié V0.1.1, Architecture Contracts V1 et extrait de session de génération/test transmis le 24 décembre. Le code de Claude (`relations_proto.py`, `gen_patterns.py`, `validate.py`) n'était pas disponible sur une branche distante au moment de cet audit ; ses résultats ne peuvent donc pas être reproduits ni certifiés ici.
+
+## 1. Verdict provisoire
+
+La V0.1.1 est une base de conception utile, mais **la validation montrée dans la session n'est pas encore une validation musicale concluante ni un feu vert d'implémentation**.
+
+Trois niveaux doivent rester séparés :
+
+1. **Vérification mécanique** : calculs de ticks, déterminisme d'un générateur, structure et provenance des événements, export/import MIDI. Ces propriétés peuvent être testées par code.
+2. **Différenciation musicale proposée** : motifs, hauteurs, densités, articulations et structures assignés à un style. Les scripts peuvent prouver que deux motifs diffèrent, pas que la différence représente réellement le style.
+3. **Validation par écoute/analyse de références** : nécessaire pour confirmer Mental Tribe, Acidcore et les profils psytrance. Elle n'a pas été effectuée dans les éléments transmis.
+
+Le journal Claude contient au moins un **ÉCHEC explicite (test R1)**. La sortie finale de `validate.py` est tronquée ; le nombre final de tests, le résumé, le code de sortie et les fichiers de résultats ne sont pas visibles. Il serait incorrect de présenter cette exécution comme « tous les tests passent ».
+
+## 2. Constatations prioritaires sur le prototype montré
+
+### P0 — R1 : le test d'immuabilité dépasse le texte de la règle
+
+La V0.1.1 définit R1 ainsi : « l'événement source garde son `eventId` ; une dérivation ne le remplace pas » (§5.4b, ligne 299). Elle autorise par ailleurs `modify`, `move`, `shorten` et `mask` (§5.4a, lignes 290–294).
+
+Le test affiché par Claude vérifie une propriété plus large : tous les événements d'origine des couches non masquées seraient strictement identiques après résolution. Ce n'est **pas équivalent** à R1. Un événement ciblé par une relation `modify`, `move` ou `shorten` peut légitimement différer dans le résultat tout en conservant son identité. Et « couche non masquée » ne signifie pas « événement non ciblé par une transformation ».
+
+Il faut décomposer ce test en quatre assertions indépendantes :
+
+- **Identité R1 :** tout événement source conservé dans le résultat garde exactement son `eventId` ; aucun dérivé ne le remplace.
+- **Non-mutation de l'entrée :** si le résolveur est conçu comme une fonction pure, l'objet d'entrée et ses sous-objets restent inchangés. Cette propriété doit être ajoutée explicitement au contrat.
+- **Transformations autorisées :** seules les propriétés déclarées par une relation activée peuvent changer ; la hauteur d'un événement d'origine reste intouchable conformément au §5.4a.
+- **Événements non ciblés :** les événements qui ne sont ni source ni cible d'une transformation restent identiques.
+
+Le résultat « ÉCHEC R1 » doit être conservé comme échec jusqu'à ce qu'un cas minimal indique précisément laquelle de ces quatre propriétés échoue. Ne pas le reclasser automatiquement comme faux positif.
+
+### P0 — R7 : l'ordre des phases n'est pas assez précis
+
+R7 (§5.4b, ligne 305) indique que les relations sont appliquées par priorité et que les dérivations arrivent après les modifications. Le test de Claude constate qu'un `gate` prioritaire ciblant une couche recevant des événements dérivés ne raccourcit pas ces dérivés ; huit notes peuvent donc recouvrir l'attaque du kick suivant.
+
+Ce comportement est cohérent avec une lecture stricte « modifications d'abord, dérivations ensuite », mais peut contredire l'intention musicale si le `gate` doit aussi contraindre le résultat dérivé. Le problème est contractuel : il faut décider si une relation agit sur les seuls événements d'origine ou sur le résultat final.
+
+Deux solutions propres :
+
+- **Solution A — dérivé autonome :** le `derive.durRule` doit calculer directement une durée sûre (par exemple jusqu'au prochain kick moins marge). Dans ce cas, un `gate` ultérieur ne doit pas être attendu sur ces dérivés.
+- **Solution B — contrainte finale explicite :** ajouter une phase post-dérivation autorisant certaines relations de contrainte sur les événements résultants. Elles ne peuvent jamais transformer un dérivé en source d'une nouvelle dérivation ; R3 reste absolu.
+
+Le contrat devrait publier une table « phase / types de relation autorisés / événements concernés », puis tester les deux ordres, les priorités égales, et le comportement aux frontières de boucle. Une simple liste triée par priorité ne suffit pas à définir ces dépendances.
+
+### P0 — Les étiquettes de preuve entrent en collision
+
+La spec fixe déjà les significations suivantes (§0, autour des lignes 20–40) :
+
+- `[F]` = opinion de forum ;
+- `[N]` = information fournie par Nano ;
+- `[S]` = source consultée ;
+- `[P]` = source de praticien ;
+- `[G]` = connaissance générale non sourcée ;
+- `[H]` = hypothèse ;
+- `[R]` = décision de relecture.
+
+Dans le script de motifs montré, les mêmes étiquettes sont réutilisées avec d'autres significations : `[F]` = fait documenté et `[N]` = proposition de conception. C'est une collision de provenance, pas un simple détail de présentation. Une personne relisant le dépôt pourrait attribuer une preuve à la mauvaise catégorie.
+
+**Correction obligatoire :** garder les définitions de la spec inchangées, ou adopter un namespace distinct pour le rapport de validation, par exemple `[VAL-DOC]`, `[VAL-OBS]`, `[VAL-HYP]`, `[VAL-DESIGN]`, `[VAL-TEST]`. Ne jamais redéfinir `[F]` ou `[N]` dans un document qui cite la V0.1.1.
+
+### P0 — Les « fonctions » F1–F10 regroupent des dimensions différentes
+
+Le titre §3.1 parle de fonctions de basse, mais la liste juxtapose :
+- des relations fonctionnelles au kick : `kick-tail`, `kick-body`, `kick-drive` ;
+- des placements/organisations rythmiques : `offbeat`, `rolling`, `triplet/swing` ;
+- une organisation de hauteur/mouvement : `moving` ;
+- une tenue/traitement : `pedal` ;
+- des comportements d'une famille instrumentale : `acid-as-bass`, `acid-lead`.
+
+À côté, §6.3 définit déjà les `roles` de couche (`kick-support`, `low-foundation`, `low-independent`, `independent-line`) et §6.4 les `motifType` (`rolling`, `offbeat`, `acid-step`). Il ne faut pas forcer une correspondance un-à-un entre ces listes : elles ne décrivent pas la même dimension.
+
+**Modèle recommandé :** des champs orthogonaux, avec vocabulaire explicite :
+1. `functionalRole` : soutien du kick, fondation grave, ligne grave indépendante, ligne indépendante ;
+2. `bassDeployment` : queue de kick, corps/sub, saturation partagée, pédale, etc. ;
+3. `rhythmicOrganization` : sur le temps, offbeat, rolling, triplet, swing, syncopé ;
+4. `pitchBehavior` : note fixe, mouvement conjoint, sauts d'octave, root-relative ;
+5. `instrumentFamily/behavior` : synthèse bass, 303, sample, etc.
+
+Une couche peut combiner plusieurs valeurs dans ces dimensions. C'est le moyen de préserver la distinction fondamentale BASSE ≠ BASSLINE ≠ ACID.
+
+### P0 — Automations et arrangement absents du modèle d'événement
+
+La spec décrit des mouvements de cutoff, résonance, accent, ENV MOD et improvisation/ruptures, mais le §6 ne définit que `NoteEvent`, `PatternClip`, `Relation` et `StyleProfile`. Aucun événement de paramètre n'est défini ; aucune structure d'arrangement ne représente sections, fills, breakdowns ou ruptures.
+
+C'est particulièrement important pour la 303 : le manuel Roland distingue cutoff, resonance, ENV MOD, decay et accent ; les slides relient des notes, ce n'est pas un simple booléen de portamento. Roland documente aussi l'automation de filtre et les séquences de longueur irrégulière. La spec doit donc décider comment représenter ces données sans les cacher dans des chaînes UI ou dans un état mutable de synthé.
+
+Ajouter au minimum des contrats séparés :
+- `ParameterAutomationEvent` : `eventId`, `targetInstanceId`, `parameterId` stable, temps/durée, valeur, unité/domaine, interpolation/courbe, priorité/source ;
+- `ArrangementSection` ou `PatternRegion` : position, longueur, clip/layers actifs, densités/variations, fills/breaks, transitions ;
+- la résolution des conflits entre automation séquenceur, automation DAW, CC MIDI, valeurs de preset et modulation.
+
+La relation d'une ligne de 303 peut rester un `NoteEvent`, tandis que ses mouvements de cutoff/résonance restent des événements de paramètre séparés.
+
+## 3. Autres défauts et points à trancher
+
+| ID | Constat | Risque | Action |
+|---|---|---|---|
+| G-02 | `slideTo` dans le NoteEvent (§6.2, ligne 362) alors que le contrat CORE V1 décrit `previousNote` et `slideIn` | Mapping incorrect du slide historique vers le futur format | Écrire un adaptateur sémantique explicite ; ne pas remplacer un champ par l'autre par simple renommage |
+| G-04 | Rôles, F1–F10 et `motifType` se recouvrent partiellement | Une même donnée peut être encodée de plusieurs façons incompatibles | Séparer les dimensions (voir P0) et publier une table de mapping |
+| G-05 | Le `gate` ne touche pas aux dérivés si les dérivations sont strictement postérieures | Queue au-delà du kick suivant ou résultat dépendant de l'ordre des relations | Résoudre R7 ; tester le cas minimal |
+| G-06 | `marginTicks=120` : le prototype produit 24 notes en borne stricte contre 9 en borne inclusive | Un événement exactement à la marge peut être masqué ou conservé selon une convention non écrite | Choisir `<` ou `≤`, puis tester `m-1`, `m`, `m+1` et le bouclage |
+| G-07 | Collisions d'étiquettes de preuve entre spec et mission | Provenance fausse | Namespace des étiquettes |
+| G-08 | Plusieurs motifs psy partagent les mêmes positions de basse ; différences affichées surtout par hauteurs | Les profils peuvent être des variations de pitch plutôt que des grammaires musicales distinctes | Comparer aussi kick, articulation, densité, durée, évolution/arrangement et relations ; documenter ce qui est source ou hypothèse |
+| G-09 | `kickRoot` est utilisé mais son propriétaire et sa nature ne sont pas définis | Confusion entre note MIDI de déclenchement du kick, fondamentale acoustique et tonique du morceau | Définir un `MusicalContext` explicite : référence tonale, fréquence fondamentale de kick si connue, source et confiance |
+| G-10 | Les événements générés utilisent `idx=0` dans plusieurs helpers visibles | Collision possible d'`eventId` si deux notes d'une même couche/clip tombent au même tick | Test adversarial de deux notes simultanées ; index stable par événement, pas constante |
+| G-11 | Les tests MIDI annoncés vérifient surtout début/hauteur/vélocité | Une conversion peut perdre durée, Note Off, articulation ou ordre des événements simultanés tout en passant | Vérifier cardinalité, Note On/Off, durées, égalités temporelles, notes identiques chevauchantes, tempo, canaux et vélocités |
+| G-12 | `entropy=0.25` est utilisé comme paramètre d'improvisation, mais sa définition mathématique n'est pas exposée dans l'extrait | Confusion entre entropie informationnelle, taux de mutation et probabilité de changement | Définir la distribution et l'unité ; sinon préférer `variationRate`/`mutationProbability` |
+
+### Note sur `kickRoot`
+
+La spec §5.4a dit correctement que `kickRoot` est une valeur de contexte transmise au générateur de la couche cible ; elle ne doit pas réécrire un NoteEvent de kick. Il faut cependant distinguer au moins trois choses :
+- le numéro de note MIDI utilisé pour déclencher un échantillon de kick ;
+- la fondamentale acoustique estimée ou configurée du son de kick ;
+- la référence tonale choisie pour les couches graves.
+
+Ces valeurs peuvent coïncider, mais ne sont pas interchangeables. Un kick sample ou fortement distordu n'a pas forcément une fondamentale stable. Le contexte doit donc porter la valeur, sa provenance et son niveau de confiance, pas seulement un entier MIDI nommé `kickRoot`.
+
+## 4. Relecture musicale indépendante
+
+### 4.1 Psytrance : le prototype couvre quelques grilles plausibles, pas encore les sous-genres
+
+Une source de production consultée (Bonedo, atelier publié le 10 avril 2024) décrit comme pratique courante une kick sur chaque noire suivie de trois notes de basse en doubles croches, avec queue de kick courte et notes de basse qui ne se recouvrent pas. La même source précise que d'autres formes existent, notamment offbeat en progressive psytrance, triplets et swing ; elle insiste sur le contrôle de phase entre kick et basse. C'est une référence de pratique de production, pas une loi universelle du genre.
+
+Conséquence : le motif « kick + trois doubles croches » est un excellent cas de test. Mais le même onset de basse dans psytrance générique, Full-On et Darkpsy ne prouve pas une différence de style. Le rapport doit également comparer :
+- contour de hauteur et répétition ;
+- vélocité/accent et articulation ;
+- durées/gates et phase du kick ;
+- densité du kick et des couches ;
+- progression sur 4/8/16/32 mesures, breaks et transitions ;
+- couches de textures/percussions et évolution ;
+- relations entre basses indépendantes et kick.
+
+La spec décrit Full-On avec une basse qui peut bouger sur plusieurs hauteurs/octaves ; elle reconnaît que les sources ne documentent pas correctement la basse Forest et Progressive Psytrance. Il faut conserver cette incertitude. Une distinction de hauteur seule ne suffit pas à dire que les grammaires rythmiques sont validées.
+
+### 4.2 Acid / 303 : le modèle doit intégrer articulation et automation
+
+Les documents Roland confirment l'importance conjointe de la hauteur, longueur, accents et slides dans la programmation de la TB-303. Le manuel sépare explicitement pitch, length, accent et portamento/slide ; ses commandes sonores comprennent cutoff, resonance, ENV MOD, decay et accent. Roland documente également la 303 en ligne de basse, en lead, en sub ou en texture, ainsi que l'usage de l'automation de filtre.
+
+Cela conforte la séparation de la spec entre famille instrumentale et fonction de la couche : une 303 peut être basse fondatrice ou ligne indépendante. En revanche, un simple `slideIn: bool` ou `slideTo: midi` ne suffit pas sans sémantique temporelle de liaison entre note source et note cible. Et une grille de notes seule n'est pas un motif Acid complet sans ses accents, slides et mouvements de filtre.
+
+### 4.3 Mental Tribe, Acidcore et Hardtek : preuve insuffisante sans références choisies et écoutées
+
+Les prototypes A/B/C de Mental Tribe (soutien seul, ligne indépendante seule, coexistence) testent correctement des combinaisons fonctionnelles possibles. Ils ne démontrent pas que ces trois configurations sont représentatives d'une identité Mental Tribe. La rupture de kick à 4/2/1 frappes par mesure et `entropy=0.25` doivent rester des hypothèses de conception tant que des morceaux représentatifs ne sont pas choisis, écoutés et relevés.
+
+Même prudence pour Acidcore : la coexistence d'une basse de soutien et d'une 303 indépendante est une exigence de conception issue du brief, mais le corpus cité par la spec ne suffit pas à établir une grammaire rythmique universelle. Hardtek repose aussi trop souvent sur des généralités de kick répétitif pour produire un moteur stylistique fiable.
+
+**Conclusion musicale :** les motifs générés doivent être nommés « exemples d'audition / propositions » et non « profils validés ». La validation de ces styles nécessite des références audio précises et une fiche de relevé par morceau.
+
+## 5. Tests qui doivent être ajoutés avant d'accepter le prototype
+
+### Relations
+1. Événement source transformé : `eventId` inchangé, seules les propriétés autorisées changent.
+2. Événement source non ciblé : empreinte complète inchangée.
+3. Entrée du résolveur : non-mutée, si la pureté est retenue.
+4. Dérivé : nouvel identifiant unique, `origin="relation"`, provenance complète et profondeur 1.
+5. Aucun dérivé n'est source d'une autre dérivation.
+6. Désactivation/silence cible : tous les dérivés concernés disparaissent, aucune source n'est effacée.
+7. Ordre R7 : cas `derive → gate`, `gate → derive`, priorités égales, événements simultanés et wrap de boucle.
+8. `alternate` : offsets `m-1`, `m`, `m+1`, deux kicks proches et distance circulaire en fin de boucle.
+9. `gate` : durée nulle/négative, double kick, absence de kick suivant, longueur de boucle et triplets.
+
+### MIDI
+1. Chaque Note On a son Note Off, durée et canal corrects.
+2. Deux notes identiques qui se chevauchent sur la même piste/canal restent correctement appariées.
+3. Ordre stable quand Note Off et Note On tombent au même tick.
+4. PPQ, tempo, mesures, canaux et éventuels changements de tempo préservés.
+5. Le test de round-trip compare tous les champs représentables, et documente les propriétés non représentables directement dans un fichier MIDI standard (accent/slide propriétaires, provenance, paramètres de filtre).
+
+### Musical
+1. Au moins deux motifs contrastés par sous-profil, avec une justification sourcée ou marquée comme hypothèse.
+2. Un rapport de différence mesurée : positions, durées, pitch contour, vélocités, accents, densité, breaks.
+3. Écoute humaine des exports MIDI rendus avec un synthé déclaré ; consigner le moteur, presets, BPM, durée et ce qui a réellement été écouté.
+4. Au moins une référence audio choisie par Nano pour chaque famille qui reste insuffisamment documentée.
+
+## 6. Règle de restitution des tests
+
+Les sorties actuelles mélangent des tests qui réussissent et des tests dont l'objectif est de confirmer une lacune de la spec. Un `OK` sur `[CONSTAT G-01]` signifie « la lacune a bien été détectée », pas « la spécification passe ».
+
+Utiliser désormais quatre statuts distincts :
+- `PASS` : contrat vérifié ;
+- `GAP CONFIRMED` : lacune ou ambiguïté confirmée ;
+- `FAIL` : propriété attendue non satisfaite ;
+- `NOT RUN / UNVERIFIED` : code ou preuve indisponible.
+
+La sortie finale doit inclure le nombre de chacun, les commandes exactes, le code de sortie, l'environnement, les chemins des résultats et les SHA des sources. Un seul `FAIL` non expliqué interdit le verdict global PASS.
+
+## 7. Sources complémentaires vérifiées pour cet audit
+
+- Bonedo, Pascal Blunk, « Psytrance produzieren Workshop #1: Kick, Bass, Percussion », 10 avril 2024 : https://www.bonedo.de/artikel/psytrance-produzieren-workshop-1-kick-bass-percussion/
+- Roland Articles, « Beyond Acid: Pushing the TB-303 into New Sonic Territory », 3 mars 2025 : https://articles.roland.com/beyond-acid-pushing-the-tb-303-into-new-sonic-territory/
+- Roland Articles, « Mastering the TB-303 Sequencer in Roland Cloud », 3 mars 2025 : https://articles.roland.com/mastering-the-tb-303-sequencer-in-roland-cloud/
+- Roland, TB-303 Owner's Manual, sections « Bass and the TB-303 », « Writing and playing a bass line », « Tone Control Section » : https://cdn.roland.com/assets/media/pdf/TB-303_OM.pdf
+- HI-GTS, Architecture Contracts V1, §2 (événements canoniques) et §7–8 (GHI/compatibilité), révision consultée : `f35db8f8588313ef1384cf5f3db0bc5a5da948ff`.
+
+## 8. Limites et prochaine étape
+
+Cet audit ne prétend pas avoir exécuté les scripts non publiés de Claude, généré ses 40 fichiers MIDI, écouté les 32 motifs, analysé des références Mental Tribe/Acidcore, ni vérifié un moteur audio. Les sorties de sa session sont traitées comme des résultats rapportés, pas comme des résultats reproduits.
+
+**Décision recommandée :** garder la PR #15 en draft ; ne pas commencer l'implémentation. Corriger d'abord les P0 contractuels, publier le code et les résultats bruts de validation, puis effectuer une vraie passe d'écoute avec des références choisies. V0, V0.1 et V0.1.1 restent intacts.
