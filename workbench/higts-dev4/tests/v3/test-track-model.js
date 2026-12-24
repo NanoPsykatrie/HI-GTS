@@ -85,5 +85,45 @@ ok(v2export.v === 2 && !Object.prototype.hasOwnProperty.call(v2export, 'v3tracks
 ok(throws(() => GTS3.toProject(Object.assign(E.newState(), { v3tracks: [{ trackId: 'bad' }] })), /roleId|instrumentId/),
   'une piste V3 invalide ne peut pas être silencieusement sauvegardée');
 
+const patternA = M.create({
+  trackId: 'multi-acid-A', instrumentId: 'multi-inst-A', roleId: 'acid',
+  pattern: { length: 4, steps: [{ on: true, note: 45, velocity: 110, duration: 1, probability: 100 }] }
+});
+const patternB = M.create({
+  trackId: 'multi-acid-B', instrumentId: 'multi-inst-B', roleId: 'acid',
+  pattern: { length: 4, steps: [{ on: true, note: 52, velocity: 95, duration: 1, probability: 100 }] }
+});
+const multiEvents = M.eventsAtTick([patternA, patternB], 0, 303);
+ok(multiEvents.length === 2 && multiEvents[0].roleId === 'acid' && multiEvents[1].roleId === 'acid' &&
+  multiEvents[0].trackId !== multiEvents[1].trackId &&
+  multiEvents[0].instrumentId !== multiEvents[1].instrumentId &&
+  multiEvents[0].note === 45 && multiEvents[1].note === 52,
+  'eventsAtTick génère deux pistes du même rôle avec des identités et hauteurs distinctes');
+ok(M.eventsAtTick([patternA, patternB], 1, 303).length === 0 &&
+  JSON.stringify(M.eventsAtTick([patternA, patternB], 0, 303)) === JSON.stringify(multiEvents),
+  'lecture cyclique, pas vide et déterminisme par graine');
+
+const ratchetTrack = M.create({
+  trackId: 'ratchet-track', instrumentId: 'ratchet-inst', roleId: 'hat',
+  pattern: { length: 4, steps: [{ on: true, note: 42, duration: 1, ratchet: 3, offset: -.1, probability: 100 }] }
+});
+const ratchetEvents = M.eventsAtTick([ratchetTrack], 0, 1);
+ok(ratchetEvents.length === 3 && ratchetEvents[0].offset === -.1 &&
+  Math.abs(ratchetEvents[1].offset - (1 / 3 - .1)) < 1e-9 &&
+  Math.abs(ratchetEvents[2].dur - 1 / 3) < 1e-9,
+  'ratchet produit plusieurs événements horodatables et divise la durée du pas');
+
+const improbable = M.create({
+  trackId: 'prob-track', instrumentId: 'prob-inst', roleId: 'perc',
+  pattern: { length: 4, steps: [{ on: true, probability: 0 }] }
+});
+const muted = M.create({
+  trackId: 'muted-track', instrumentId: 'muted-inst', roleId: 'kick',
+  enabled: true, mixer: { mute: true },
+  pattern: { length: 4, steps: [{ on: true, probability: 100 }] }
+});
+ok(M.eventsAtTick([improbable, muted], 0, 303).length === 0,
+  'probabilité 0 et mute empêchent la génération de l’événement');
+
 console.log('Résumé TrackModel : ' + pass + ' réussite(s), ' + fail + ' échec(s)');
 if (fail) process.exit(1);
