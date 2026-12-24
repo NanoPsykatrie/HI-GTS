@@ -184,3 +184,14 @@ pipeline.add('acid-B', (S, events, tick) =>
 ```
 
 Le test `tests/v3/test-event-pipeline.js` vérifie deux instances Acid routées vers des IDs d'instrument et de piste différents, ainsi qu'un événement de même instrument mais d'une autre piste qui doit rester inchangé. Cela prouve le routage de la primitive sur des événements synthétiques, pas encore l'émission de ces IDs par le générateur réel ni leur branchement dans le scheduler audio/UI.
+
+## 15. Séparation du bundle portable et de l'adaptateur application
+
+Le build distingue désormais deux périmètres :
+
+- `index.html` et `dist/artifact-fragment.html` utilisent `APP_ENGINE_FILES`, qui inclut l'adaptateur historique `ghi-adapter.js` et conserve le branchement singleton `GTS3.ghi → tickEvents` nécessaire à l'application actuelle ;
+- `dist/gts3-engine.js` utilise `PORTABLE_ENGINE_FILES`, qui inclut CORE/CONFIG/FILTER GHI et EventPipeline, mais exclut `ghi-adapter.js`. Il ne crée donc pas de singleton GHI ni de wrapper automatique autour de `tickEvents`.
+
+Un test de contrat dédié inspecte les deux artefacts, puis charge réellement `dist/gts3-engine.js` sous Node sans navigateur. Il vérifie l'exposition des API GHI/FilterContext/EventPipeline, l'absence de `GTS3.ghi`, et le fonctionnement d'un filtre GHI routé.
+
+**Portée exacte :** ce bundle portable reste le moteur GTS V3 actuel (avec ses adaptateurs V2 internes) et n'est pas encore un SDK GHI autonome, un moteur DSP, un plugin natif ou un standalone audio. Cette étape retire seulement l'effet de bord singleton GHI de l'artefact moteur portable.
