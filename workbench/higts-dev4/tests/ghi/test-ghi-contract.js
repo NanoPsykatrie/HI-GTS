@@ -84,6 +84,12 @@ console.log('== 3. Champs inconnus, non-mutation, fabrique sans effet de bord');
 }
 { const lite = load({ files: FILES.filter(f => !f.endsWith('ghi-adapter.js')) }), L = lite.GTS3;
   ok(typeof L.createGhiFilter === 'function' && L.ghi === undefined && L._rawTick === undefined && L.onFault === undefined, 'sans ghi-adapter.js : la fabrique existe, mais aucun GTS3.ghi, aucun filtre global installé, aucun GTS3.onFault (aucun effet de bord à l\'import)');
+  ok(!!L.GHIConfig && Object.isFrozen(L.GHIConfig.DEF), 'le schéma GHI pur est disponible sans adaptateur ni singleton');
+  const projectNoAdapter = mk(lite.E, 'acid', 303);
+  projectNoAdapter.v3ghi = { on: true, beh: 'INVALID', amount: 72, anchor: { bar: 0, root: 0, scale: 'mineure', chord: [0, 'm'], home: [0, 'm'] } };
+  const savedNoAdapter = L.toProject(projectNoAdapter), loadedNoAdapter = L.sanitizeProject(savedNoAdapter);
+  ok(loadedNoAdapter.ok && loadedNoAdapter.state.v3ghi.on && loadedNoAdapter.state.v3ghi.beh === 'STABLE' && loadedNoAdapter.state.v3ghi.amount === 72 && L.ghi === undefined,
+    'sérialisation et validation du projet GHI fonctionnent sans GTS3.ghi (schéma pur uniquement)');
   const S = mk(lite.E, 'acid', 303), Sh = mk(H, 'acid', 303), a = L.createGhiFilter({ on: true, beh: 'TRANSFORM', amount: 100 }), b = L.createGhiFilter({ on: true, beh: 'STABLE', amount: 30, root: 5 });
   let same = true, diffAB = 0, ctxIso = true; for (let tk = 0; tk < 256; tk++) { if (!deepEq(lite.E.tickEvents(S, null, null, tk), H.tickEvents(Sh, null, null, tk))) same = false; const ev = lite.E.tickEvents(S, null, null, tk); if (!deepEq(a.filter(S, ev, tk), b.filter(S, ev, tk))) diffAB++; }
   ok(same, 'créer des instances ne modifie pas tickEvents : sortie identique au V2 historique');
