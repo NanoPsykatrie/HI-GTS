@@ -18,6 +18,7 @@ ok(kit.engineId==='drum-808-v1'&&kit.out&&kit.voiceOut.kick&&kit.voiceOut.snare&
 ok(kit.VOICE_IDS.join(',')==='kick,snare,hat,tom'&&kit.SCHEMA['kick.cut'].min===120&&kit.SCHEMA['kick.cut'].default===18000,'schéma de voix et paramètres exposé au host');
 ok(kit.voiceOut.kick!==kit.voiceOut.snare&&kit.voiceOut.hat!==kit.voiceOut.tom,'bus indépendants par voix');
 const second=GTS3.createDrumEngine808(ac);
+kit.trigger({voiceId:'snare',velocity:80},0); // initialise le cache partagé avant de vérifier la seconde instance
 const buffersBeforeSecond=ac.created.buffer; second.trigger({voiceId:'snare',velocity:80},0);
 ok(second.out!==kit.out&&second.voiceOut.kick!==kit.voiceOut.kick,'deux kits possèdent des sorties et états distincts');
 ok(ac.created.buffer===buffersBeforeSecond,'le buffer de bruit immuable est partagé entre kits du même AudioContext');
