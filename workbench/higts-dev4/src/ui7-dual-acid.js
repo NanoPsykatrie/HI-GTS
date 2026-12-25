@@ -85,8 +85,8 @@ scheduleTick = function (tk, t0) {
     });
     if (!legacyAudioIsolated) {
       V3DUAL.error = 'Impossible d’isoler le traitement audio legacy ; fallback V2 pour ce tick.';
-      if (typeof msg === 'function') msg('Dual Acid suspendu : runtime audio legacy indisponible.');
-      return;
+      if (typeof msg === 'function') msg('Dual Acid suspendu : runtime audio legacy indisponible ; retour au scheduler V2.');
+      return v3DualPreviousScheduleTick(tk, t0);
     }
     const sd = stepSec(S.bpm);
     const when = t0 + swingOff(S, tk) * sd;
