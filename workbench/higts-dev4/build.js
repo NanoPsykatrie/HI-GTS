@@ -20,14 +20,14 @@ const R = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
 
 const head = R('src/head.html');            // <title>, <meta>, <link> polices, <style>, puis le HTML de la page
 /* V3 : modules du moteur V3 (src/v3/), chargés APRÈS engine.js + styles.js (V2, inchangés) et AVANT audio/ui. Ordre = dépendances. */
-const V3_CORE = ['core3.js', 'event-identity.js', 'instrument-registry.js', 'event-pipeline.js', 'instrument-runtime.js', 'track-model.js', 'dna.js', 'relations.js', 'grammars.js', 'grammar-hardtek.js', 'compose.js', 'cc.js', 'midi3.js', 'transport.js', 'ghi-core.js', 'ghi-config.js', 'serialize.js', 'ports.js', 'ghi-filter.js'];
+const V3_CORE = ['core3.js', 'event-identity.js', 'instrument-registry.js', 'event-pipeline.js', 'instrument-runtime.js', 'track-model.js', 'instance-model.js', 'instrument-factory.js', 'dna.js', 'relations.js', 'grammars.js', 'grammar-hardtek.js', 'compose.js', 'cc.js', 'midi3.js', 'transport.js', 'ghi-core.js', 'ghi-config.js', 'serialize.js', 'ports.js', 'ghi-filter.js'];
 /* L'adaptateur GHI qui accroche tickEvents est réservé au bundle application.
    Le moteur portable expose EventPipeline, la factory GHI et les API FilterContext,
    sans créer GTS3.ghi ni installer le wrapper global sur tickEvents. */
 const V2_FILES = ['engine.js', 'styles.js'].map(f => R('src/' + f));
 const PORTABLE_ENGINE_FILES = V2_FILES.concat(V3_CORE.map(f => R('src/v3/' + f)));
 const APP_ENGINE_FILES = PORTABLE_ENGINE_FILES.concat(R('src/v3/ghi-adapter.js'));
-const scripts = APP_ENGINE_FILES.concat(['audio.js', 'ui1.js', 'ui3.js', 'ui4.js', 'synth3.js', 'ui5.js', 'ui6.js', 'ui6-bootstrap.js', 'ui2.js'].map(f => R('src/' + f))).join('');
+const scripts = APP_ENGINE_FILES.concat(['audio.js', 'ui1.js', 'ui3.js', 'ui4.js', 'synth3.js', 'ui5.js', 'ui6.js', 'ui6-bootstrap.js', 'ui2.js', 'ui7-dual-acid.js'].map(f => R('src/' + f))).join('');
 const shim = R('src/standalone-shim.js');
 
 // 1. Fragment « claude.ai » : strictement head.html + <script> (octet pour octet la version publiée).
