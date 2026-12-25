@@ -14,6 +14,12 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(URL);
   await page.waitForSelector('#v3dualacid');
+  await page.evaluate(() => {
+    const acid = S.tracks.find(t => t.id === 'acid');
+    if (!acid || !Array.isArray(acid.steps)) throw new Error('Piste Acid V2 introuvable pour le test MIDI');
+    acid.steps.forEach((s, i) => { s.on = i % 2 === 0; s.v = 105; s.l = 1; s.p = 100; });
+    changed();
+  });
   await page.locator('#v3dualacid button').filter({ hasText: 'Créer deux Acid indépendants' }).click();
   await page.evaluate(() => {
     S.v3tracks.forEach((t, i) => {
@@ -39,6 +45,26 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
 
   await page.locator('#play').click();
   await page.waitForFunction(() => V3DUAL.ready && V3DUAL.manager && V3DUAL.manager.list().length === 2, null, { timeout: 8000 });
+  await page.waitForFunction(() => I5 && I5.eng && I5.runtime && typeof I5.runtime.processEvents === 'function', null, { timeout: 8000 });
+  await page.evaluate(() => {
+    window.__dualMidiProbe = { generated: 0, sent: 0, legacyAcidAudio: 0 };
+    const originalTickEvents = tickEvents;
+    tickEvents = function () {
+      const events = originalTickEvents.apply(this, arguments);
+      window.__dualMidiProbe.generated += events.filter(e => e.id === 'acid').length;
+      return events;
+    };
+    const originalMidiSend = midiSend;
+    midiSend = function (event) {
+      if (event.id === 'acid') window.__dualMidiProbe.sent++;
+      return originalMidiSend.apply(this, arguments);
+    };
+    const originalTrigger = I5.eng.trigger;
+    I5.eng.trigger = function (event) {
+      if (event.id === 'acid') window.__dualMidiProbe.legacyAcidAudio++;
+      return originalTrigger.apply(this, arguments);
+    };
+  });
   const setup = await page.evaluate(() => {
     const m = V3DUAL.manager.current, list = m.list();
     const ids = list.map(x => x.instanceId);
@@ -63,6 +89,10 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
   ok(sustained.length === 2 && sustained.every((count, i) => count >= setup.dispatches[i] + 4),
     'lecture continue : les deux instances reçoivent au moins 4 nouveaux dispatchs chacune en 1600 ms (A=' +
       (sustained[0] - setup.dispatches[0]) + ', B=' + (sustained[1] - setup.dispatches[1]) + ')');
+  const midiRouting = await page.evaluate(() => Object.assign({}, window.__dualMidiProbe));
+  ok(midiRouting.generated > 0 && midiRouting.sent === midiRouting.generated && midiRouting.legacyAcidAudio === 0,
+    'routage Acid V2 : ' + midiRouting.generated + ' événement(s) généré(s), ' + midiRouting.sent +
+      ' MIDI transmis exactement une fois, ' + midiRouting.legacyAcidAudio + ' déclenchement(s) audio legacy');
   await page.waitForTimeout(350);
   const measure = await page.evaluate(() => {
     const rms = an => { const a = new Float32Array(an.fftSize); an.getFloatTimeDomainData(a); return Math.sqrt(a.reduce((s, x) => s + x*x, 0) / a.length); };
