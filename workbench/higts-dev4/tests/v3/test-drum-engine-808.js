@@ -16,6 +16,10 @@ const ac={currentTime:0,sampleRate:44100,created:{gain:0,osc:0,filter:0,buffer:0
 const kit=GTS3.createDrumEngine808(ac);
 ok(kit.engineId==='drum-808-v1'&&kit.out&&kit.voiceOut.kick&&kit.voiceOut.snare&&kit.voiceOut.hat&&kit.voiceOut.tom,'création du moteur et sorties par voix');
 ok(kit.voiceOut.kick!==kit.voiceOut.snare&&kit.voiceOut.hat!==kit.voiceOut.tom,'bus indépendants par voix');
+const second=GTS3.createDrumEngine808(ac);
+const buffersBeforeSecond=ac.created.buffer; second.trigger({voiceId:'snare',velocity:80},0);
+ok(second.out!==kit.out&&second.voiceOut.kick!==kit.voiceOut.kick,'deux kits possèdent des sorties et états distincts');
+ok(ac.created.buffer===buffersBeforeSecond,'le buffer de bruit immuable est partagé entre kits du même AudioContext');
 ok(kit.trigger({voiceId:'kick',velocity:120,accent:true},0),'déclenchement kick 808');
 ok(kit.trigger({voiceId:'snare',velocity:100},.1),'déclenchement snare tonal + bruit');
 const oscBefore=ac.created.osc, sourceBefore=ac.created.source;
@@ -28,8 +32,8 @@ ok(kit.setParam('kick.cut',4200)&&kit.getParam('kick.cut')===4200,'filtre par vo
 ok(!kit.setParam('kick.notAParam',1)&&!kit.trigger({voiceId:'unknown'},2),'paramètres et voix inconnus refusés');
 kit.allNotesOff(2.1);
 ok(kit.activeNodeCount>=0,'panic disponible sans exception');
-kit.dispose(2.2);
-ok(kit.disposed,'dispose libère le moteur');
+second.dispose(2.2); kit.dispose(2.2);
+ok(kit.disposed&&second.disposed,'dispose libère les deux moteurs indépendants');
 let threw=false;try{kit.trigger({voiceId:'kick'},3);}catch(e){threw=/disposed/.test(e.message);}
 ok(threw,'aucun déclenchement après dispose');
 console.log('Résumé Drum Engine 808 : '+pass+' réussite(s), '+fail+' échec(s)');
