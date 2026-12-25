@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HI-GTS — Modèle testable (v2)</title>
+<style>
+:root{--bg:#0e1116;--panel:#161b22;--border:#30363d;--accent:#58a6ff;--acid:#f0883e;--lead:#a371f7;--ok:#3fb950;--err:#f85149;--text:#e6edf3;--dim:#8b949e}
+*{box-sizing:border-box}body{margin:0;padding:20px;font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--bg);color:var(--text)}
+h1{font-size:1.3rem}h2{font-size:1rem;color:var(--accent);margin:20px 0 8px}.panel{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:16px;margin-bottom:16px}
+.row{display:flex;gap:16px;flex-wrap:wrap;align-items:center}label{font-size:.85rem;color:var(--dim);display:flex;flex-direction:column;gap:4px}
+select,input{background:#0d1117;color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font:inherit}
+button{background:var(--accent);color:#0d1117;border:0;border-radius:6px;padding:8px 16px;font:600 .9rem inherit;cursor:pointer}.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+.events{display:flex;flex-direction:column;gap:6px}.ev{display:grid;grid-template-columns:60px 100px 60px 70px 100px 1fr;gap:8px;padding:6px 10px;font-size:.85rem;border-radius:6px}
+.acid{border-left:3px solid var(--acid);background:#1c1408}.lead{border-left:3px solid var(--lead);background:#150f24}.other{background:#12161c}
+.changed{color:var(--ok);font-weight:bold}.test{padding:8px 12px;margin:6px 0;font-size:.85rem}.pass{color:var(--ok);background:#0d2818}.fail{color:var(--err);background:#2d0e0e}
+code{color:var(--accent)}.dim{color:var(--dim);font-size:.85rem}table{width:100%;border-collapse:collapse;font-size:.85rem}td,th{text-align:left;padding:6px;border-bottom:1px solid var(--border)}
+</style></head><body>
+<h1>HI-GTS — Modèle testable <span style="color:var(--ok)">v2</span></h1>
+<p class="dim">Modèle réduit de NanoPsykatrie/HI-GTS. Démonstrateur autonome ; ne constitue pas une intégration au CORE de production.</p>
+<div class="panel"><h2>Contrôles</h2><div class="row">
+<label>GHI<select id="ghiEnabled"><option value="off">OFF (legacy)</option><option value="on" selected>ON</option></select></label>
+<label>Comportement<select id="behavior"><option>STABLE</option><option>TENSION</option><option>TRANSFORM</option><option>EXPLORE</option></select></label>
+<label>Amount<input id="amount" type="number" value="0.5" step="0.1" min="0" max="1"></label>
+<label>Seed<input id="seed" type="number" value="42" step="1"></label>
+<label>Évolution CORE<select id="evolution"><option value="off">OFF</option><option value="on" selected>ON</option></select></label>
+<button id="runBtn">▶ Générer une mesure</button><button id="resetBtn" class="ghost">↺ Réinitialiser</button></div>
+<p class="dim">Acid (orange) et Lead (violet) sont les seules pistes transformées. Vert = hauteur modifiée.</p></div>
+<div class="panel"><h2>Modes GHI — référence</h2><table><tr><th>Mode</th><th>Transformation</th><th>Champs</th></tr>
+<tr><td>STABLE</td><td>Interpolation vers root, poids 0.2 × amount</td><td>note, prev_note</td></tr>
+<tr><td>TENSION</td><td>Interpolation vers root + 1, poids 0.5 × amount</td><td>note, prev_note</td></tr>
+<tr><td>TRANSFORM</td><td>Transposition floor(2 × amount)</td><td>note, prev_note</td></tr>
+<tr><td>EXPLORE</td><td>Déplacement [-3..+3] dérivé de seed et index</td><td>note, prev_note</td></tr></table></div>
+<div class="panel"><h2>État de lecture</h2><div id="stateBox" class="dim">—</div></div>
+<div class="panel"><h2>Événements</h2><div id="eventsBox" class="events dim">Clique sur Générer une mesure.</div></div>
+<div class="panel"><h2>Tests unitaires</h2><button id="testBtn">▶ Lancer les tests</button><div id="testBox"></div></div>
+<script>
+const SCALE=[0,3,5,7,10],processedBatches=new WeakSet();
+function makeEvent(o){return{track_id:o.track_id,tick:o.tick,note:o.note,velocity:o.velocity??100,duration_ticks:o.duration_ticks??120,accent:o.accent??false,slide_in:o.slide_in??false,prev_note:o.prev_note??null,extensions:o.extensions??{}}}
+function copyEvent(e){return{track_id:e.track_id,tick:e.tick,note:e.note,velocity:e.velocity,duration_ticks:e.duration_ticks,accent:e.accent,slide_in:e.slide_in,prev_note:e.prev_note,extensions:JSON.parse(JSON.stringify(e.extensions))}}
+function copyBatch(b){const out=b.map(copyEvent);if(processedBatches.has(b))processedBatches.add(out);return out}
+function makeProject(e){return{style_id:"tekno",root:60,scale:SCALE.slice(),seed:42,evolution_enabled:e}}
+function makePlaybackState(){return{tick:0,bar:0,evolution_counter:0,pattern_offset:0}}
+class CoreEngine{
+constructor(p){this.project=p}
+_generatePattern(s){const out=[];for(let step=0;step<4;step++){const tick=s.bar*480+step*120,degree=(step+s.pattern_offset)%this.project.scale.length,note=this.project.root+this.project.scale[degree],track=step%2===0?"Acid":"Lead";out.push(makeEvent({track_id:track,tick,note,velocity:step%2===0?100:80,duration_ticks:120,accent:step===0,slide_in:step===2,prev_note:step===2?note-2:null}))}return out}
+peekEvents(s){return this._generatePattern(s)}
+advanceState(s){if(this.project.evolution_enabled){s.pattern_offset=(s.pattern_offset+1)%this.project.scale.length;s.evolution_counter++}s.bar++;s.tick=s.bar*480}
+tickEvents(s){const b=this.peekEvents(s);this.advanceState(s);return b}
+}
+function clamp(n,a,b){return Math.max(a,Math.min(b,n))}
+function mulberry32(seed){let a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function eventRng(seed,index){return mulberry32((seed^(index*2654435761))>>>0)}
+class GHIFilter{
+constructor(behavior,amount,seed){this.behavior=behavior;this.amount=amount;this.seed=seed>>>0}
+_transform(n,i,c){if(n==null)return n;if(this.behavior==="STABLE"){const s=.2*this.amount;return Math.round(n*(1-s)+(c.root??60)*s)}if(this.behavior==="TENSION"){const s=.5*this.amount;return Math.round(n*(1-s)+((c.root??60)+1)*s)}if(this.behavior==="TRANSFORM")return clamp(n+Math.floor(2*this.amount),0,127);if(this.behavior==="EXPLORE")return clamp(n+Math.floor(eventRng(this.seed,i)()*7)-3,0,127);return n}
+apply(batch,context){if(processedBatches.has(batch))return batch;const out=copyBatch(batch);out.forEach((e,i)=>{if(e.track_id!=="Acid"&&e.track_id!=="Lead")return;e.note=this._transform(e.note,i,context);if(e.prev_note!==null)e.prev_note=this._transform(e.prev_note,i,context)});processedBatches.add(out);return out}
+}
+class EventPipeline{
+constructor(){this.filters=[]}addFilter(f){this.filters.push(f)}
+run(raw,context){const snapshot=copyBatch(raw);let current=copyBatch(raw);try{for(const f of this.filters)current=f.apply(current,context);return current}catch(e){return snapshot}}
+}
+let project,core,playback;
+function initModel(){project=makeProject(document.getElementById("evolution").value==="on");core=new CoreEngine(project);playback=makePlaybackState()}
+function renderState(){document.getElementById("stateBox").textContent="bar "+playback.bar+" · tick "+playback.tick+" · pattern_offset (P) "+playback.pattern_offset+" · evolution_counter "+playback.evolution_counter}
+function runOne(){const raw=core.tickEvents(playback);let processed;if(document.getElementById("ghiEnabled").value==="on"){const f=new GHIFilter(document.getElementById("behavior").value,parseFloat(document.getElementById("amount").value)||0,parseInt(document.getElementById("seed").value)||0);const p=new EventPipeline();p.addFilter(f);processed=p.run(raw,{root:project.root})}else processed=copyBatch(raw);const box=document.getElementById("eventsBox");box.innerHTML="";raw.forEach((e,i)=>{const m=processed[i],d=document.createElement("div");d.className="ev "+e.track_id.toLowerCase();d.textContent="t="+e.tick+" · "+e.track_id+" · vel "+e.velocity+" · dur "+e.duration_ticks+" · note "+e.note+(m.note!==e.note?" → "+m.note:"")+" · prev "+(e.prev_note??"—")+(m.prev_note!==e.prev_note?" → "+m.prev_note:"");box.appendChild(d)});renderState()}
+function runTests(){
+const box=document.getElementById("testBox");box.innerHTML="";const results=[];
+function check(name,fn){try{fn();results.push({name,pass:true})}catch(e){results.push({name,pass:false,msg:e.message})}}
+function assert(x,m){if(!x)throw Error(m||"assertion échouée")}
+function eq(a,b,m){if(JSON.stringify(a)!==JSON.stringify(b))throw Error(m||"égalité")}
+check("T1 — GHI OFF : batch strictement identique au brut",()=>{const p=makeProject(false),c=new CoreEngine(p),s=makePlaybackState(),raw=c.tickEvents(s),out=copyBatch(raw);eq(out,raw)})
+check("T2 — GHI ON : seuls note et prev_note changent sur Acid/Lead",()=>{const c=new CoreEngine(makeProject(false)),raw=c.tickEvents(makePlaybackState()),p=new EventPipeline();p.addFilter(new GHIFilter("TRANSFORM",.5,1));const out=p.run(raw,{root:60});out.forEach((m,i)=>{const o=raw[i];assert(o.tick===m.tick&&o.velocity===m.velocity&&o.duration_ticks===m.duration_ticks&&o.accent===m.accent&&o.slide_in===m.slide_in);if(o.track_id!=="Acid"&&o.track_id!=="Lead")eq(o,m)})})
+check("T3 — peekEvents() ne mute pas l'état de lecture",()=>{const c=new CoreEngine(makeProject(true)),s=makePlaybackState(),before=JSON.stringify(s),a=c.peekEvents(s),b=c.peekEvents(s);eq(s,JSON.parse(before));eq(a,b)})
+check("T4 — advanceState() mute l'état et tickEvents = peek + advance",()=>{const p=makeProject(true),c=new CoreEngine(p),s=makePlaybackState(),s2=makePlaybackState(),a=c.peekEvents(s2);c.advanceState(s2);const b=c.tickEvents(s);eq(a,b);eq(s,s2);assert(s.pattern_offset!==0)})
+check("T5 — Pipeline : rollback si un filtre lève une exception",()=>{const raw=new CoreEngine(makeProject(false)).tickEvents(makePlaybackState()),before=copyBatch(raw),p=new EventPipeline();p.addFilter({apply(batch){batch.forEach(e=>e.note=0);throw Error("boom")}});const out=p.run(raw,{});eq(out,before,"sortie != snapshot");eq(raw,before,"entrée mutée")})
+check("T6 — GHI EXPLORE : déterminisme pour une même graine",()=>{const mk=()=>{const raw=new CoreEngine(makeProject(false)).tickEvents(makePlaybackState()),p=new EventPipeline();p.addFilter(new GHIFilter("EXPLORE",1,7));return p.run(raw,{root:60})};eq(mk(),mk())})
+check("T7 — GHI : idempotence apply(apply(b)) = apply(b)",()=>{const raw=new CoreEngine(makeProject(false)).tickEvents(makePlaybackState()),f=new GHIFilter("TRANSFORM",.5,1),once=f.apply(raw,{root:60}),twice=f.apply(once,{root:60});eq(twice,once)})
+check("T8 — GHI : prev_note transformé et null préservé",()=>{const raw=new CoreEngine(makeProject(false)).tickEvents(makePlaybackState()),p=new EventPipeline();p.addFilter(new GHIFilter("TRANSFORM",.5,1));const out=p.run(raw,{root:60});out.forEach((e,i)=>{if(raw[i].prev_note===null)assert(e.prev_note===null);else assert(e.prev_note===raw[i].prev_note+1)})})
+results.forEach(r=>{const d=document.createElement("div");d.className="test "+(r.pass?"pass":"fail");d.textContent=(r.pass?"✓ ":"✗ ")+r.name+(r.pass?"":" — "+r.msg);box.appendChild(d)});const n=results.filter(r=>r.pass).length,d=document.createElement("div");d.textContent=n+"/"+results.length+" tests réussis";box.appendChild(d)
+}
+document.getElementById("runBtn").addEventListener("click",runOne);
+document.getElementById("resetBtn").addEventListener("click",()=>{initModel();renderState();document.getElementById("eventsBox").textContent="État réinitialisé."});
+document.getElementById("testBtn").addEventListener("click",runTests);
+initModel();renderState();
+</script></body></html>
