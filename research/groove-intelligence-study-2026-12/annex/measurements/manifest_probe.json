@@ -1,0 +1,233 @@
+{
+  "emix-foxybrown": {
+    "path": "audio/raw/emix-foxybrown.mp3",
+    "size_bytes": 12216960,
+    "sha256": "022bbd402e611da764fba3b06165b432069cc5320cdaeaefeb46f981c44f39a0",
+    "md5": "cb28a7e519726c15cc6e50aeafd0ed66",
+    "tags": null,
+    "duration_ffprobe_s": "305.388000",
+    "bit_rate": "320037",
+    "streams": [
+      [
+        "32000",
+        2
+      ]
+    ]
+  },
+  "tura-lacedemone": {
+    "path": "audio/raw/tura-lacedemone.mp3",
+    "size_bytes": 3776000,
+    "sha256": "278f50fcff5aed738c3da7ddae5652398ead0afb95bdc6c60d0feb2be7162814",
+    "md5": "f28e59357583fffff098fe22bd6375cc",
+    "tags": {
+      "title": "Tura - Lacedemone"
+    },
+    "duration_ffprobe_s": "241.292875",
+    "bit_rate": "125192",
+    "streams": [
+      [
+        "48000",
+        2
+      ],
+      [
+        null,
+        null
+      ]
+    ]
+  },
+  "davidoid-insanity": {
+    "path": "audio/raw/davidoid-insanity.mp3",
+    "size_bytes": 6166413,
+    "sha256": "1eaa56defaa370199bdfc8abcbd22198f785867337312fcf973cced082e0a745",
+    "md5": "35990ff7e8561656b109cf668748dcd6",
+    "tags": {},
+    "duration_ffprobe_s": "330.514286",
+    "bit_rate": "149256",
+    "streams": [
+      [
+        "44100",
+        2
+      ]
+    ]
+  },
+  "hardwarist-panic-room15": {
+    "path": "audio/raw/hardwarist-panic-room15.mp3",
+    "size_bytes": 6769802,
+    "sha256": "cc00715e879623e4cb591cb365d8521d14f1681fbd9bdbb25165036804f48f3e",
+    "md5": "edb6f9fe83d33ae78159eb8c482ca27c",
+    "tags": {
+      "artist": "The HardWarist",
+      "album": "The HardWarist Enforcing Tribecore EP",
+      "title": "Panic Room15",
+      "date": "2010"
+    },
+    "duration_ffprobe_s": "273.281333",
+    "bit_rate": "198178",
+    "streams": [
+      [
+        "32000",
+        2
+      ],
+      [
+        null,
+        null
+      ]
+    ]
+  },
+  "quimtek-mental-tekno-tribes": {
+    "path": "audio/raw/quimtek-mental-tekno-tribes.mp3",
+    "size_bytes": 7775423,
+    "sha256": "3047ebf74313cfee06c1ab3141a9912ec90747840eb7d863de6de8702f727703",
+    "md5": "4e2fb7c7fd58d23c60ae8a61eda391cd",
+    "tags": {
+      "title": "Quimtek  Tribe On It 2014  b1",
+      "artist": "QuimTek",
+      "date": "2014"
+    },
+    "duration_ffprobe_s": "485.963938",
+    "bit_rate": "127999",
+    "streams": [
+      [
+        "44100",
+        2
+      ]
+    ]
+  },
+  "craptop-corrosive": {
+    "path": "audio/raw/craptop-corrosive.mp3",
+    "size_bytes": 6834897,
+    "sha256": "0fa209830eb74bf321be79593b2619ba4c04db0e83ca3c4fd59817a94b04a40e",
+    "md5": "0095f44bd7d8a27c60eaf7cbe4bfead3",
+    "tags": {
+      "title": "Corrosive",
+      "artist": "craptop"
+    },
+    "duration_ffprobe_s": "231.000000",
+    "bit_rate": "236706",
+    "streams": [
+      [
+        "44100",
+        2
+      ],
+      [
+        null,
+        null
+      ]
+    ]
+  },
+  "mascalito-rhythmical-disorder": {
+    "path": "audio/raw/unzipped/mascalito/01 - Mascalito - Rhythmical Disorder.mp3",
+    "size_bytes": 18485248,
+    "sha256": "d681d97df196c6c9ef5e9970ac57de3b372dbbbec39323dd6d5b588b96b66b26",
+    "md5": "edda71a13d403b3704a8e00d58f7de3d",
+    "tags": {
+      "artist": "Mascalito",
+      "album": "The Twilight Zone",
+      "title": "Rhythmical Disorder",
+      "date": "2018"
+    },
+    "duration_ffprobe_s": "433.600023",
+    "bit_rate": "341056",
+    "streams": [
+      [
+        "44100",
+        2
+      ],
+      [
+        null,
+        null
+      ]
+    ]
+  },
+  "intrafrekishvoid-void-momentum": {
+    "path": "audio/raw/unzipped/intrafrekishvoid/01 - Intra Frekish Void - Void Momentum.mp3",
+    "size_bytes": 13903872,
+    "sha256": "e21e91639f28e80d9a6d7121f443084df815b552f66803b32c1a9073c244af55",
+    "md5": "6d4111d8c47799458838b545cc50ece1",
+    "tags": {
+      "artist": "Intra Frekish Void",
+      "album": "Synthetik Innards",
+      "title": "Void Momentum",
+      "date": "2018"
+    },
+    "duration_ffprobe_s": "344.128594",
+    "bit_rate": "323225",
+    "streams": [
+      [
+        "44100",
+        2
+      ],
+      [
+        null,
+        null
+      ]
+    ]
+  },
+  "golomp-carnival-station": {
+    "path": "audio/raw/unzipped/golomp/01 - Golomp - Carnival Station.mp3",
+    "size_bytes": 21942272,
+    "sha256": "3a3c598743406aef35faabbf044c3bdca7777e3b6cedc9e3306b77eeeae96cf9",
+    "md5": "60ebb6c97d3e8e53d91bd03d06dd73de",
+    "tags": {
+      "artist": "Golomp",
+      "album": "Tribos do Mato",
+      "title": "Carnival Station",
+      "date": "2017"
+    },
+    "duration_ffprobe_s": "546.000000",
+    "bit_rate": "321498",
+    "streams": [
+      [
+        "44100",
+        2
+      ],
+      [
+        null,
+        null
+      ]
+    ]
+  },
+  "codetherapy-scape-from-reality": {
+    "path": "audio/raw/unzipped/codetherapy/01 - Code Therapy - Scape From Reality.mp3",
+    "size_bytes": 19044352,
+    "sha256": "ed54c63307db23921f11defff8cd9c58de4c7a94977e91dcfa1fe3af60f79857",
+    "md5": "ed8db67d7f4aa26e3cbb16cce34ed92e",
+    "tags": {
+      "artist": "Code Therapy",
+      "album": "Scape From Reality",
+      "title": "Scape From Reality",
+      "date": "2018"
+    },
+    "duration_ffprobe_s": "474.197914",
+    "bit_rate": "321289",
+    "streams": [
+      [
+        "44100",
+        2
+      ],
+      [
+        null,
+        null
+      ]
+    ]
+  },
+  "marcburt-aerial-photograph-a": {
+    "path": "audio/raw/marcburt-aerial-photograph-a.mp3",
+    "size_bytes": 9138176,
+    "sha256": "3ae1ff35c107bec3ee6a11703da3e40f514e2353e447daaaff72a69797e3c4a3",
+    "md5": "ff3f23ed624a04e3118cbfbffe2a1152",
+    "tags": {
+      "artist": "Marc Burt & Beat Doctor",
+      "title": "Aerial Photograph (Marc Burt mix)",
+      "date": "2006"
+    },
+    "duration_ffprobe_s": "380.724958",
+    "bit_rate": "192016",
+    "streams": [
+      [
+        "44100",
+        2
+      ]
+    ]
+  }
+}

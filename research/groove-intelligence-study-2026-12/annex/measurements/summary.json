@@ -1,0 +1,3467 @@
+[
+  {
+    "label": "emix-foxybrown",
+    "file": "emix-foxybrown.mp3",
+    "duration_s": 305.39,
+    "analysis_method": "3 fenêtres de 45 s à 15 %, 40 %, 65 % de la durée ; synthèse = médiane [min–max] ; aucune écoute",
+    "windows": [
+      {
+        "fraction": 0.15,
+        "start_s": 45.81,
+        "end_s": 90.81
+      },
+      {
+        "fraction": 0.4,
+        "start_s": 122.16,
+        "end_s": 167.16
+      },
+      {
+        "fraction": 0.65,
+        "start_s": 198.5,
+        "end_s": 243.5
+      }
+    ],
+    "pulse_bpm_windows": [
+      89.88,
+      181.33,
+      181.33
+    ],
+    "pulse_autocorr_r_windows": [
+      0.671,
+      0.965,
+      0.91
+    ],
+    "pulse_bpm_median_if_stable": null,
+    "pulse_bpm_range": [
+      89.88,
+      181.33
+    ],
+    "bpm_status": "ambiguous_octave_or_unstable",
+    "band_energy_shares_median": {
+      "sub": 0.7952,
+      "bass": 0.1354,
+      "lowmid": 0.0394,
+      "mid": 0.0202,
+      "high": 0.0057,
+      "air": 0.0004
+    },
+    "band_energy_shares_range": {
+      "sub": [
+        0.7475,
+        0.8285
+      ],
+      "bass": [
+        0.1346,
+        0.1394
+      ],
+      "lowmid": [
+        0.0195,
+        0.0551
+      ],
+      "mid": [
+        0.0118,
+        0.0363
+      ],
+      "high": [
+        0.0044,
+        0.023
+      ],
+      "air": [
+        0.0001,
+        0.0036
+      ]
+    },
+    "sub_plus_bass_share_median": 0.9346,
+    "sub_plus_bass_share_range": [
+      0.8821,
+      0.9639
+    ],
+    "mid_plus_high_share_median": 0.0259,
+    "mid_plus_high_share_range": [
+      0.0162,
+      0.0593
+    ],
+    "profiles_16_median_normalized": {
+      "sub": [
+        0.9559,
+        0.9744,
+        0.9504,
+        0.9524,
+        0.8904,
+        0.7252,
+        0.4774,
+        0.3064,
+        0.1591,
+        0.1138,
+        0.1454,
+        0.4904,
+        0.9081,
+        0.6624,
+        0.5373,
+        0.8099
+      ],
+      "bass": [
+        0.9147,
+        0.9204,
+        0.9159,
+        0.9151,
+        0.4903,
+        0.2851,
+        0.1888,
+        0.1937,
+        0.197,
+        0.2101,
+        0.3536,
+        0.8966,
+        0.6127,
+        0.8494,
+        0.9336,
+        0.9279
+      ],
+      "lowmid": [
+        0.9601,
+        0.8881,
+        0.8726,
+        0.9567,
+        0.6745,
+        0.5917,
+        0.617,
+        0.6467,
+        0.6264,
+        0.6086,
+        0.6929,
+        0.9344,
+        0.7943,
+        0.9011,
+        0.9633,
+        0.9536
+      ],
+      "mid": [
+        0.9153,
+        0.9054,
+        0.9257,
+        0.9286,
+        0.6717,
+        0.567,
+        0.575,
+        0.5916,
+        0.6037,
+        0.6169,
+        0.6716,
+        0.9285,
+        0.8785,
+        0.9784,
+        0.9594,
+        0.943
+      ],
+      "high": [
+        0.8099,
+        0.822,
+        0.8464,
+        0.9284,
+        0.7831,
+        0.754,
+        0.7356,
+        0.7011,
+        0.6614,
+        0.6776,
+        0.7144,
+        0.9289,
+        0.9134,
+        1.0,
+        0.9564,
+        0.8578
+      ],
+      "air": [
+        0.9505,
+        0.9277,
+        0.9222,
+        0.9265,
+        0.8921,
+        0.877,
+        0.9002,
+        0.8679,
+        0.8529,
+        0.8335,
+        0.8446,
+        0.8991,
+        0.9379,
+        0.9503,
+        0.973,
+        0.9433
+      ],
+      "full": [
+        0.9375,
+        0.9351,
+        0.9302,
+        0.9475,
+        0.747,
+        0.6534,
+        0.6179,
+        0.5945,
+        0.5591,
+        0.5615,
+        0.6074,
+        0.9297,
+        0.8267,
+        0.9392,
+        0.9552,
+        0.9528
+      ]
+    },
+    "flux_distribution_4points_median": {
+      "sub": [
+        1.0,
+        0.9244,
+        0.1664,
+        0.9223
+      ],
+      "bass": [
+        0.9986,
+        0.8667,
+        0.2325,
+        0.9991
+      ],
+      "lowmid": [
+        1.0,
+        0.9263,
+        0.6463,
+        0.9274
+      ],
+      "mid": [
+        1.0,
+        0.7697,
+        0.6729,
+        0.963
+      ],
+      "high": [
+        0.8835,
+        0.9615,
+        0.724,
+        1.0
+      ],
+      "air": [
+        0.9541,
+        0.9387,
+        0.8973,
+        0.9867
+      ],
+      "full": [
+        0.9808,
+        0.9926,
+        0.5987,
+        0.9294
+      ]
+    },
+    "profile_contrast_median": {
+      "sub": 0.8862,
+      "bass": 0.8112,
+      "lowmid": 0.4083,
+      "mid": 0.433,
+      "high": 0.3386,
+      "air": 0.1665,
+      "full": 0.4409
+    },
+    "profile_contrast_range": {
+      "sub": [
+        0.0987,
+        0.9512
+      ],
+      "bass": [
+        0.1173,
+        0.9383
+      ],
+      "lowmid": [
+        0.0727,
+        0.6349
+      ],
+      "mid": [
+        0.1006,
+        0.7764
+      ],
+      "high": [
+        0.0956,
+        0.9036
+      ],
+      "air": [
+        0.0998,
+        0.8548
+      ],
+      "full": [
+        0.0834,
+        0.7864
+      ]
+    },
+    "triplet_offbeat_to_binary_mid_flux_ratio_median": 1.859,
+    "triplet_subdiv_vs_binary_subdiv_flux_ratio_median": 0.983,
+    "triplet_subdiv_vs_binary_subdiv_flux_ratio_range": [
+      0.858,
+      1.044
+    ],
+    "triplet_grid_closer_share_median": 0.257,
+    "onsets_per_s_median": 8.756,
+    "onsets_per_s_range": [
+      8.311,
+      8.933
+    ],
+    "onset_grid_resid_ms_std_median": 5.93,
+    "onset_abs_resid_ms_median_median": 5.12,
+    "onset_share_within_15ms_median": 1.0,
+    "sub_band_sustain_fraction_within_12db_median": 0.914,
+    "sub_band_sustain_fraction_within_12db_range": [
+      0.839,
+      0.999
+    ],
+    "sub_band_min_relative_db_median_median": -8.8
+  },
+  {
+    "label": "tura-lacedemone",
+    "file": "tura-lacedemone.mp3",
+    "duration_s": 241.29,
+    "analysis_method": "3 fenêtres de 45 s à 15 %, 40 %, 65 % de la durée ; synthèse = médiane [min–max] ; aucune écoute",
+    "windows": [
+      {
+        "fraction": 0.15,
+        "start_s": 36.19,
+        "end_s": 81.19
+      },
+      {
+        "fraction": 0.4,
+        "start_s": 96.52,
+        "end_s": 141.52
+      },
+      {
+        "fraction": 0.65,
+        "start_s": 156.84,
+        "end_s": 201.84
+      }
+    ],
+    "pulse_bpm_windows": [
+      94.83,
+      191.41,
+      94.83
+    ],
+    "pulse_autocorr_r_windows": [
+      0.527,
+      0.513,
+      0.581
+    ],
+    "pulse_bpm_median_if_stable": null,
+    "pulse_bpm_range": [
+      94.83,
+      191.41
+    ],
+    "bpm_status": "ambiguous_octave_or_unstable",
+    "band_energy_shares_median": {
+      "sub": 0.3892,
+      "bass": 0.4048,
+      "lowmid": 0.0625,
+      "mid": 0.0681,
+      "high": 0.0439,
+      "air": 0.0035
+    },
+    "band_energy_shares_range": {
+      "sub": [
+        0.3751,
+        0.4408
+      ],
+      "bass": [
+        0.3755,
+        0.4557
+      ],
+      "lowmid": [
+        0.0536,
+        0.0712
+      ],
+      "mid": [
+        0.0546,
+        0.0946
+      ],
+      "high": [
+        0.0349,
+        0.0655
+      ],
+      "air": [
+        0.0024,
+        0.004
+      ]
+    },
+    "sub_plus_bass_share_median": 0.8308,
+    "sub_plus_bass_share_range": [
+      0.7647,
+      0.8456
+    ],
+    "mid_plus_high_share_median": 0.112,
+    "mid_plus_high_share_range": [
+      0.0895,
+      0.1601
+    ],
+    "profiles_16_median_normalized": {
+      "sub": [
+        0.8297,
+        0.8531,
+        0.7121,
+        0.5136,
+        0.3833,
+        0.5401,
+        0.8078,
+        0.8903,
+        0.974,
+        0.8126,
+        0.6797,
+        0.4661,
+        0.3399,
+        0.522,
+        0.6705,
+        0.7757
+      ],
+      "bass": [
+        0.6056,
+        0.4368,
+        0.4924,
+        0.4134,
+        0.4232,
+        0.7586,
+        0.7528,
+        0.726,
+        0.7056,
+        0.4201,
+        0.4529,
+        0.3597,
+        0.3769,
+        0.5912,
+        0.766,
+        0.8217
+      ],
+      "lowmid": [
+        0.6054,
+        0.4913,
+        0.5431,
+        0.4531,
+        0.5064,
+        0.8837,
+        0.9675,
+        0.8093,
+        0.5992,
+        0.3901,
+        0.4228,
+        0.371,
+        0.4105,
+        0.7565,
+        0.8901,
+        0.8635
+      ],
+      "mid": [
+        0.4615,
+        0.504,
+        0.4619,
+        0.3317,
+        0.4837,
+        0.7995,
+        0.7717,
+        0.5287,
+        0.3948,
+        0.2844,
+        0.3593,
+        0.3595,
+        0.5639,
+        0.961,
+        0.9107,
+        0.6827
+      ],
+      "high": [
+        0.6289,
+        0.8503,
+        0.8093,
+        0.6298,
+        0.5515,
+        0.7796,
+        0.7518,
+        0.5382,
+        0.482,
+        0.8479,
+        0.8591,
+        0.6801,
+        0.583,
+        0.9128,
+        0.9784,
+        0.7793
+      ],
+      "air": [
+        0.4512,
+        0.7451,
+        0.8577,
+        0.64,
+        0.4077,
+        0.4962,
+        0.5344,
+        0.3707,
+        0.4491,
+        0.9506,
+        1.0,
+        0.784,
+        0.4374,
+        0.7094,
+        0.6887,
+        0.4641
+      ],
+      "full": [
+        0.602,
+        0.7443,
+        0.7098,
+        0.565,
+        0.5786,
+        0.8388,
+        0.8313,
+        0.7153,
+        0.5332,
+        0.6632,
+        0.7029,
+        0.5622,
+        0.5866,
+        0.938,
+        0.9768,
+        0.8132
+      ]
+    },
+    "flux_distribution_4points_median": {
+      "sub": [
+        0.8341,
+        0.3886,
+        1.0,
+        0.35
+      ],
+      "bass": [
+        0.8637,
+        1.0,
+        0.8579,
+        0.8141
+      ],
+      "lowmid": [
+        1.0,
+        0.939,
+        0.8675,
+        0.8066
+      ],
+      "mid": [
+        1.0,
+        0.8583,
+        0.685,
+        0.9627
+      ],
+      "high": [
+        1.0,
+        0.8743,
+        0.7754,
+        0.932
+      ],
+      "air": [
+        0.8161,
+        0.8924,
+        0.9576,
+        1.0
+      ],
+      "full": [
+        1.0,
+        0.9476,
+        0.8898,
+        0.9802
+      ]
+    },
+    "profile_contrast_median": {
+      "sub": 0.7132,
+      "bass": 0.7078,
+      "lowmid": 0.6881,
+      "mid": 0.7156,
+      "high": 0.5869,
+      "air": 0.7621,
+      "full": 0.5592
+    },
+    "profile_contrast_range": {
+      "sub": [
+        0.2825,
+        0.8001
+      ],
+      "bass": [
+        0.3147,
+        0.7194
+      ],
+      "lowmid": [
+        0.1907,
+        0.7357
+      ],
+      "mid": [
+        0.2283,
+        0.7675
+      ],
+      "high": [
+        0.2204,
+        0.7565
+      ],
+      "air": [
+        0.5038,
+        0.8624
+      ],
+      "full": [
+        0.1854,
+        0.6629
+      ]
+    },
+    "triplet_offbeat_to_binary_mid_flux_ratio_median": 0.765,
+    "triplet_subdiv_vs_binary_subdiv_flux_ratio_median": 1.068,
+    "triplet_subdiv_vs_binary_subdiv_flux_ratio_range": [
+      0.978,
+      1.157
+    ],
+    "triplet_grid_closer_share_median": 0.318,
+    "onsets_per_s_median": 6.756,
+    "onsets_per_s_range": [
+      6.644,
+      6.8
+    ],
+    "onset_grid_resid_ms_std_median": 11.32,
+    "onset_abs_resid_ms_median_median": 10.16,
+    "onset_share_within_15ms_median": 0.778,
+    "sub_band_sustain_fraction_within_12db_median": 0.923,
+    "sub_band_sustain_fraction_within_12db_range": [
+      0.906,
+      0.974
+    ],
+    "sub_band_min_relative_db_median_median": -9.4
+  },
+  {
+    "label": "davidoid-insanity",
+    "file": "davidoid-insanity.mp3",
+    "duration_s": 330.51,
+    "analysis_method": "3 fenêtres de 45 s à 15 %, 40 %, 65 % de la durée ; synthèse = médiane [min–max] ; aucune écoute",
+    "windows": [
+      {
+        "fraction": 0.15,
+        "start_s": 49.58,
+        "end_s": 94.58
+      },
+      {
+        "fraction": 0.4,
+        "start_s": 132.21,
+        "end_s": 177.21
+      },
+      {
+        "fraction": 0.65,
+        "start_s": 214.83,
+        "end_s": 259.83
+      }
+    ],
+    "pulse_bpm_windows": [
+      175.19,
+      175.19,
+      175.19
+    ],
+    "pulse_autocorr_r_windows": [
+      0.51,
+      0.82,
+      0.593
+    ],
+    "pulse_bpm_median_if_stable": 175.19,
+    "pulse_bpm_range": [
+      175.19,
+      175.19
+    ],
+    "bpm_status": "stable",
+    "band_energy_shares_median": {
+      "sub": 0.574,
+      "bass": 0.1376,
+      "lowmid": 0.0405,
+      "mid": 0.1153,
+      "high": 0.056,
+      "air": 0.0557
+    },
+    "band_energy_shares_range": {
+      "sub": [
+        0.4944,
+        0.6039
+      ],
+      "bass": [
+        0.1286,
+        0.1695
+      ],
+      "lowmid": [
+        0.0229,
+        0.0407
+      ],
+      "mid": [
+        0.0897,
+        0.1284
+      ],
+      "high": [
+        0.0484,
+        0.1744
+      ],
+      "air": [
+        0.0423,
+        0.0777
+      ]
+    },
+    "sub_plus_bass_share_median": 0.7325,
+    "sub_plus_bass_share_range": [
+      0.632,
+      0.7435
+    ],
+    "mid_plus_high_share_median": 0.1713,
+    "mid_plus_high_share_range": [
+      0.1381,
+      0.3028
+    ],
+    "profiles_16_median_normalized": {
+      "sub": [
+        0.5192,
+        0.58,
+        0.8475,
+        0.9496,
+        0.8722,
+        0.5211,
+        0.2393,
+        0.1774,
+        0.1715,
+        0.1954,
+        0.2221,
+        0.2864,
+        0.4067,
+        0.5756,
+        0.6153,
+        0.7229
+      ],
+      "bass": [
+        0.9916,
+        0.9911,
+        0.9168,
+        0.5972,
+        0.3503,
+        0.2199,
+        0.201,
+        0.2254,
+        0.2146,
+        0.2393,
+        0.2412,
+        0.2726,
+        0.4103,
+        0.478,
+        0.6833,
+        0.9201
+      ],
+      "lowmid": [
+        0.9997,
+        0.9739,
+        0.7836,
+        0.5406,
+        0.4138,
+        0.4061,
+        0.4065,
+        0.3991,
+        0.4094,
+        0.4031,
+        0.4055,
+        0.3898,
+        0.413,
+        0.4703,
+        0.7265,
+        0.8741
+      ],
+      "mid": [
+        0.971,
+        0.9355,
+        0.6721,
+        0.4804,
+        0.4432,
+        0.3933,
+        0.3956,
+        0.4123,
+        0.3953,
+        0.4634,
+        0.4892,
+        0.5131,
+        0.5058,
+        0.5654,
+        0.5897,
+        0.8074
+      ],
+      "high": [
+        0.9321,
+        0.9095,
+        0.6158,
+        0.5325,
+        0.5333,
+        0.5046,
+        0.3876,
+        0.506,
+        0.6272,
+        0.6407,
+        0.6196,
+        0.6731,
+        0.6236,
+        0.5991,
+        0.5454,
+        0.8296
+      ],
+      "air": [
+        1.0,
+        0.8165,
+        0.4353,
+        0.5023,
+        0.5857,
+        0.477,
+        0.4504,
+        0.748,
+        0.9628,
+        0.869,
+        0.5705,
+        0.6171,
+        0.5996,
+        0.5107,
+        0.4536,
+        0.7342
+      ],
+      "full": [
+        0.9666,
+        0.9204,
+        0.6584,
+        0.5334,
+        0.5222,
+        0.4772,
+        0.391,
+        0.5117,
+        0.5937,
+        0.576,
+        0.5098,
+        0.5391,
+        0.5762,
+        0.5451,
+        0.5676,
+        0.8193
+      ]
+    },
+    "flux_distribution_4points_median": {
+      "sub": [
+        0.5993,
+        1.0,
+        0.2039,
+        0.4624
+      ],
+      "bass": [
+        1.0,
+        0.3545,
+        0.226,
+        0.4321
+      ],
+      "lowmid": [
+        1.0,
+        0.4149,
+        0.4081,
+        0.4514
+      ],
+      "mid": [
+        1.0,
+        0.4794,
+        0.4019,
+        0.5651
+      ],
+      "high": [
+        1.0,
+        0.5689,
+        0.6809,
+        0.6649
+      ],
+      "air": [
+        1.0,
+        0.5855,
+        0.9684,
+        0.6096
+      ],
+      "full": [
+        1.0,
+        0.5386,
+        0.6125,
+        0.6165
+      ]
+    },
+    "profile_contrast_median": {
+      "sub": 0.8285,
+      "bass": 0.799,
+      "lowmid": 0.6269,
+      "mid": 0.6349,
+      "high": 0.6124,
+      "air": 0.5647,
+      "full": 0.609
+    },
+    "profile_contrast_range": {
+      "sub": [
+        0.8039,
+        0.8418
+      ],
+      "bass": [
+        0.7962,
+        0.8377
+      ],
+      "lowmid": [
+        0.5677,
+        0.7552
+      ],
+      "mid": [
+        0.5366,
+        0.6827
+      ],
+      "high": [
+        0.4729,
+        0.6221
+      ],
+      "air": [
+        0.5496,
+        0.7881
+      ],
+      "full": [
+        0.5383,
+        0.6346
+      ]
+    },
+    "triplet_offbeat_to_binary_mid_flux_ratio_median": 1.75,
+    "triplet_subdiv_vs_binary_subdiv_flux_ratio_median": 0.814,
+    "triplet_subdiv_vs_binary_subdiv_flux_ratio_range": [
+      0.67,
+      0.917
+    ],
+    "triplet_grid_closer_share_median": 0.134,
+    "onsets_per_s_median": 9.756,
+    "onsets_per_s_range": [
+      8.422,
+      11.044
+    ],
+    "onset_grid_resid_ms_std_median": 6.24,
+    "onset_abs_resid_ms_median_median": 5.84,
+    "onset_share_within_15ms_median": 1.0,
+    "sub_band_sustain_fraction_within_12db_median": 0.873,
+    "sub_band_sustain_fraction_within_12db_range": [
+      0.865,
+      0.895
+    ],
+    "sub_band_min_relative_db_median_median": -17.8
+  },
+  {
+    "label": "hardwarist-panic-room15",
+    "file": "hardwarist-panic-room15.mp3",
+    "duration_s": 273.28,
+    "analysis_method": "3 fenêtres de 45 s à 15 %, 40 %, 65 % de la durée ; synthèse = médiane [min–max] ; aucune écoute",
+    "windows": [
+      {
+        "fraction": 0.15,
+        "start_s": 40.99,
+        "end_s": 85.99
+      },
+      {
+        "fraction": 0.4,
+        "start_s": 109.31,
+        "end_s": 154.31
+      },
+      {
+        "fraction": 0.65,
+        "start_s": 177.63,
+        "end_s": 222.63
+      }
+    ],
+    "pulse_bpm_windows": [
+      187.93,
+      187.93,
+      187.93
+    ],
+    "pulse_autocorr_r_windows": [
+      0.837,
+      0.934,
+      0.881
+    ],
+    "pulse_bpm_median_if_stable": 187.93,
+    "pulse_bpm_range": [
+      187.93,
+      187.93
+    ],
+    "bpm_status": "stable",
+    "band_energy_shares_median": {
+      "sub": 0.5377,
+      "bass": 0.232,
+      "lowmid": 0.0239,
+      "mid": 0.072,
+      "high": 0.1068,
+      "air": 0.0261
+    },
+    "band_energy_shares_range": {
+      "sub": [
+        0.5063,
+        0.5518
+      ],
+      "bass": [
+        0.2286,
+        0.2406
+      ],
+      "lowmid": [
+        0.0221,
+        0.0255
+      ],
+      "mid": [
+        0.0708,
+        0.0983
+      ],
+      "high": [
+        0.0952,
+        0.1124
+      ],
+      "air": [
+        0.0177,
+        0.0323
+      ]
+    },
+    "sub_plus_bass_share_median": 0.7697,
+    "sub_plus_bass_share_range": [
+      0.7349,
+      0.7924
+    ],
+    "mid_plus_high_share_median": 0.1788,
+    "mid_plus_high_share_range": [
+      0.166,
+      0.2107
+    ],
+    "profiles_16_median_normalized": {
+      "sub": [
+        0.9604,
+        0.9427,
+        0.8059,
+        0.7452,
+        0.6387,
+        0.5612,
+        0.521,
+        0.5026,
+        0.4828,
+        0.3935,
+        0.3565,
+        0.4406,
+        0.544,
+        0.6691,
+        0.6063,
+        0.8489
+      ],
+      "bass": [
+        0.7362,
+        0.7593,
+        0.6526,
+        0.7107,
+        0.7928,
+        0.7938,
+        0.7554,
+        0.7225,
+        0.6841,
+        0.6702,
+        0.6679,
+        0.8049,
+        0.9052,
+        0.9889,
+        0.9031,
+        0.7768
+      ],
+      "lowmid": [
+        0.7397,
+        0.701,
+        0.6558,
+        0.6091,
+        0.6605,
+        0.6813,
+        0.6888,
+        0.6924,
+        0.7563,
+        0.9009,
+        0.9744,
+        1.0,
+        0.9603,
+        0.9205,
+        0.8255,
+        0.7912
+      ],
+      "mid": [
+        0.9561,
+        0.8902,
+        0.8146,
+        0.7608,
+        0.6747,
+        0.6593,
+        0.7239,
+        0.6287,
+        0.6252,
+        0.7336,
+        0.832,
+        0.9455,
+        0.9867,
+        0.9444,
+        0.9446,
+        0.9412
+      ],
+      "high": [
+        0.9468,
+        0.9456,
+        0.9361,
+        0.9248,
+        0.9295,
+        0.9059,
+        0.7824,
+        0.7067,
+        0.7403,
+        0.836,
+        0.9191,
+        0.9136,
+        0.9643,
+        0.9904,
+        0.9531,
+        0.9106
+      ],
+      "air": [
+        0.8657,
+        0.8844,
+        0.915,
+        0.9144,
+        0.9237,
+        0.8488,
+        0.6891,
+        0.6328,
+        0.5916,
+        0.6082,
+        0.7156,
+        0.7161,
+        0.709,
+        0.6785,
+        0.6517,
+        0.702
+      ],
+      "full": [
+        0.9754,
+        0.9424,
+        0.9532,
+        0.9303,
+        0.9348,
+        0.8981,
+        0.7814,
+        0.7152,
+        0.7292,
+        0.8089,
+        0.8791,
+        0.9168,
+        0.9476,
+        0.9574,
+        0.9186,
+        0.9146
+      ]
+    },
+    "flux_distribution_4points_median": {
+      "sub": [
+        1.0,
+        0.6582,
+        0.4823,
+        0.5471
+      ],
+      "bass": [
+        0.7367,
+        0.8308,
+        0.6841,
+        1.0
+      ],
+      "lowmid": [
+        0.7599,
+        0.6962,
+        0.785,
+        1.0
+      ],
+      "mid": [
+        0.9748,
+        0.6915,
+        0.6269,
+        1.0
+      ],
+      "high": [
+        0.9498,
+        0.9483,
+        0.743,
+        0.9839
+      ],
+      "air": [
+        0.9333,
+        0.9923,
+        0.618,
+        0.7638
+      ],
+      "full": [
+        1.0,
+        0.9607,
+        0.7505,
+        0.9739
+      ]
+    },
+    "profile_contrast_median": {
+      "sub": 0.6876,
+      "bass": 0.3474,
+      "lowmid": 0.4891,
+      "mid": 0.4274,
+      "high": 0.2933,
+      "air": 0.4084,
+      "full": 0.3022
+    },
+    "profile_contrast_range": {
+      "sub": [
+        0.6623,
+        0.7601
+      ],
+      "bass": [
+        0.3418,
+        0.438
+      ],
+      "lowmid": [
+        0.3909,
+        0.5102
+      ],
+      "mid": [
+        0.3407,
+        0.4492
+      ],
+      "high": [
+        0.1531,
+        0.3562
+      ],
+      "air": [
+        0.3483,
+        0.5031
+      ],
+      "full": [
+        0.1032,
+        0.3211
+      ]
+    },
+    "triplet_offbeat_to_binary_mid_flux_ratio_median": 1.008,
+    "triplet_subdiv_vs_binary_subdiv_flux_ratio_median": 0.992,
+    "triplet_subdiv_vs_binary_subdiv_flux_ratio_range": [
+      0.955,
+      1.012
+    ],
+    "triplet_grid_closer_share_median": 0.286,
+    "onsets_per_s_median": 8.4,
+    "onsets_per_s_range": [
+      6.911,
+      10.2
+    ],
+    "onset_grid_resid_ms_std_median": 5.8,
+    "onset_abs_resid_ms_median_median": 4.93,
+    "onset_share_within_15ms_median": 1.0,
+    "sub_band_sustain_fraction_within_12db_median": 0.698,
+    "sub_band_sustain_fraction_within_12db_range": [
+      0.652,
+      0.803
+    ],
+    "sub_band_min_relative_db_median_median": -23.9
+  },
+  {
+    "label": "quimtek-mental-tekno-tribes",
+    "file": "quimtek-mental-tekno-tribes.mp3",
+    "duration_s": 485.91,
+    "analysis_method": "3 fenêtres de 45 s à 15 %, 40 %, 65 % de la durée ; synthèse = médiane [min–max] ; aucune écoute",
+    "windows": [
+      {
+        "fraction": 0.15,
+        "start_s": 72.89,
+        "end_s": 117.89
+      },
+      {
+        "fraction": 0.4,
+        "start_s": 194.36,
+        "end_s": 239.36
+      },
+      {
+        "fraction": 0.65,
+        "start_s": 315.84,
+        "end_s": 360.84
+      }
+    ],
+    "pulse_bpm_windows": [
+      195.02,
+      195.02,
+      195.02
+    ],
+    "pulse_autocorr_r_windows": [
+      0.832,
+      0.903,
+      0.841
+    ],
+    "pulse_bpm_median_if_stable": 195.02,
+    "pulse_bpm_range": [
+      195.02,
+      195.02
+    ],
+    "bpm_status": "stable",
+    "band_energy_shares_median": {
+      "sub": 0.3022,
+      "bass": 0.5888,
+      "lowmid": 0.0327,
+      "mid": 0.0336,
+      "high": 0.018,
+      "air": 0.0011
+    },
+    "band_energy_shares_range": {
+      "sub": [
+        0.2799,
+        0.3397
+      ],
+      "bass": [
+        0.4825,
+        0.6124
+      ],
+      "lowmid": [
+        0.0325,
+        0.0801
+      ],
+      "mid": [
+        0.0181,
+        0.1457
+      ],
+      "high": [
+        0.0107,
+        0.0187
+      ],
+      "air": [
+        0.0011,
+        0.0022
+      ]
+    },
+    "sub_plus_bass_share_median": 0.9146,
+    "sub_plus_bass_share_range": [
+      0.7624,
+      0.9285
+    ],
+    "mid_plus_high_share_median": 0.0516,
+    "mid_plus_high_share_range": [
+      0.0368,
+      0.1564
+    ],
+    "profiles_16_median_normalized": {
+      "sub": [
+        0.3381,
+        0.4734,
+        0.6868,
+        1.0,
+        0.9499,
+        0.8216,
+        0.5638,
+        0.5675,
+        0.5221,
+        0.405,
+        0.5339,
+        0.5864,
+        0.7428,
+        0.6556,
+        0.4791,
+        0.2821
+      ],
+      "bass": [
+        1.0,
+        0.9726,
+        0.7534,
+        0.3769,
+        0.2355,
+        0.21,
+        0.2271,
+        0.3815,
+        0.3871,
+        0.395,
+        0.3784,
+        0.338,
+        0.3648,
+        0.3128,
+        0.3895,
+        0.6485
+      ],
+      "lowmid": [
+        1.0,
+        0.8537,
+        0.5581,
+        0.3544,
+        0.3677,
+        0.4208,
+        0.604,
+        0.6495,
+        0.6393,
+        0.6437,
+        0.5676,
+        0.4897,
+        0.4187,
+        0.4335,
+        0.5979,
+        0.8706
+      ],
+      "mid": [
+        1.0,
+        0.7697,
+        0.4464,
+        0.2956,
+        0.2848,
+        0.2735,
+        0.5601,
+        0.579,
+        0.5971,
+        0.5873,
+        0.476,
+        0.3971,
+        0.3357,
+        0.4068,
+        0.6908,
+        0.9756
+      ],
+      "high": [
+        1.0,
+        0.7452,
+        0.4165,
+        0.2495,
+        0.2008,
+        0.2555,
+        0.4123,
+        0.4476,
+        0.4597,
+        0.4481,
+        0.2936,
+        0.2163,
+        0.2759,
+        0.4071,
+        0.6377,
+        0.904
+      ],
+      "air": [
+        1.0,
+        0.7208,
+        0.5068,
+        0.3094,
+        0.2884,
+        0.337,
+        0.394,
+        0.421,
+        0.4348,
+        0.3304,
+        0.2403,
+        0.2512,
+        0.3019,
+        0.4279,
+        0.68,
+        0.8522
+      ],
+      "full": [
+        1.0,
+        0.9004,
+        0.59,
+        0.4195,
+        0.3665,
+        0.3804,
+        0.4835,
+        0.4931,
+        0.5035,
+        0.4799,
+        0.4696,
+        0.4369,
+        0.4208,
+        0.4379,
+        0.6267,
+        0.8967
+      ]
+    },
+    "flux_distribution_4points_median": {
+      "sub": [
+        0.3522,
+        1.0,
+        0.5472,
+        0.7855
+      ],
+      "bass": [
+        1.0,
+        0.238,
+        0.3824,
+        0.3641
+      ],
+      "lowmid": [
+        1.0,
+        0.3685,
+        0.6391,
+        0.4191
+      ],
+      "mid": [
+        1.0,
+        0.286,
+        0.5913,
+        0.3359
+      ],
+      "high": [
+        1.0,
+        0.2017,
+        0.4593,
+        0.2756
+      ],
+      "air": [
+        1.0,
+        0.2891,
+        0.4378,
+        0.302
+      ],
+      "full": [
+        1.0,
+        0.3683,
+        0.4996,
+        0.4194
+      ]
+    },
+    "profile_contrast_median": {
+      "sub": 0.7367,
+      "bass": 0.79,
+      "lowmid": 0.6456,
+      "mid": 0.7265,
+      "high": 0.7992,
+      "air": 0.783,
+      "full": 0.6335
+    },
+    "profile_contrast_range": {
+      "sub": [
+        0.6619,
+        0.7412
+      ],
+      "bass": [
+        0.739,
+        0.9126
+      ],
+      "lowmid": [
+        0.5503,
+        0.8499
+      ],
+      "mid": [
+        0.4991,
+        0.9334
+      ],
+      "high": [
+        0.7305,
+        0.8975
+      ],
+      "air": [
+        0.7597,
+        0.8479
+      ],
+      "full": [
+        0.5774,
+        0.7996
+      ]
+    },
+    "triplet_offbeat_to_binary_mid_flux_ratio_median": 1.0,
+    "triplet_subdiv_vs_binary_subdiv_flux_ratio_median": 0.905,
+    "triplet_subdiv_vs_binary_subdiv_flux_ratio_range": [
+      0.881,
+      0.917
+    ],
+    "triplet_grid_closer_share_median": 0.219,
+    "onsets_per_s_median": 9.8,
+    "onsets_per_s_range": [
+      8.333,
+      10.156
+    ],
+    "onset_grid_resid_ms_std_median": 5.72,
+    "onset_abs_resid_ms_median_median": 5.18,
+    "onset_share_within_15ms_median": 1.0,
+    "sub_band_sustain_fraction_within_12db_median": 0.78,
+    "sub_band_sustain_fraction_within_12db_range": [
+      0.72,
+      0.82
+    ],
+    "sub_band_min_relative_db_median_median": -19.2
+  },
+  {
+    "label": "craptop-corrosive",
+    "file": "craptop-corrosive.mp3",
+    "duration_s": 231.0,
+    "analysis_method": "3 fenêtres de 45 s à 15 %, 40 %, 65 % de la durée ; synthèse = médiane [min–max] ; aucune écoute",
+    "windows": [
+      {
+        "fraction": 0.15,
+        "start_s": 34.65,
+        "end_s": 79.65
+      },
+      {
+        "fraction": 0.4,
+        "start_s": 92.4,
+        "end_s": 137.4
+      },
+      {
+        "fraction": 0.65,
+        "start_s": 150.15,
+        "end_s": 195.15
+      }
+    ],
+    "pulse_bpm_windows": [
+      72.79,
+      123.05,
+      95.7
+    ],
+    "pulse_autocorr_r_windows": [
+      0.687,
+      0.347,
+      0.287
+    ],
+    "pulse_bpm_median_if_stable": null,
+    "pulse_bpm_range": [
+      72.79,
+      123.05
+    ],
+    "bpm_status": "ambiguous_octave_or_unstable",
+    "band_energy_shares_median": {
+      "sub": 0.5597,
+      "bass": 0.2115,
+      "lowmid": 0.1247,
+      "mid": 0.0581,
+      "high": 0.0397,
+      "air": 0.0064
+    },
+    "band_energy_shares_range": {
+      "sub": [
+        0.5379,
+        0.571
+      ],
+      "bass": [
+        0.1729,
+        0.2227
+      ],
+      "lowmid": [
+        0.1189,
+        0.1582
+      ],
+      "mid": [
+        0.0461,
+        0.0666
+      ],
+      "high": [
+        0.0353,
+        0.0504
+      ],
+      "air": [
+        0.0061,
+        0.0141
+      ]
+    },
+    "sub_plus_bass_share_median": 0.7712,
+    "sub_plus_bass_share_range": [
+      0.7108,
+      0.7937
+    ],
+    "mid_plus_high_share_median": 0.0978,
+    "mid_plus_high_share_range": [
+      0.0814,
+      0.117
+    ],
+    "profiles_16_median_normalized": {
+      "sub": [
+        0.4611,
+        0.7343,
+        0.7881,
+        0.8154,
+        0.8395,
+        0.8224,
+        0.5644,
+        0.7501,
+        0.9465,
+        0.7194,
+        0.5363,
+        0.4441,
+        0.707,
+        0.8909,
+        0.9105,
+        0.5907
+      ],
+      "bass": [
+        0.7897,
+        0.738,
+        0.6361,
+        0.8266,
+        0.8598,
+        0.5139,
+        0.6918,
+        0.9186,
+        0.8355,
+        0.5462,
+        0.4889,
+        0.6516,
+        0.9821,
+        0.8301,
+        0.6799,
+        0.8007
+      ],
+      "lowmid": [
+        0.8719,
+        0.658,
+        0.7785,
+        0.8581,
+        0.8081,
+        0.586,
+        0.7896,
+        0.8971,
+        0.8986,
+        0.7335,
+        0.8296,
+        0.8861,
+        0.8679,
+        0.6957,
+        0.7866,
+        0.8183
+      ],
+      "mid": [
+        0.9577,
+        0.7911,
+        0.7662,
+        0.8558,
+        0.9206,
+        0.6976,
+        0.732,
+        0.83,
+        0.8313,
+        0.7159,
+        0.6903,
+        0.8464,
+        0.8465,
+        0.7916,
+        0.8468,
+        0.9164
+      ],
+      "high": [
+        0.939,
+        0.5931,
+        0.6402,
+        0.8894,
+        0.9231,
+        0.5625,
+        0.5505,
+        0.7022,
+        0.8041,
+        0.5795,
+        0.5918,
+        0.9371,
+        0.985,
+        0.5809,
+        0.831,
+        0.925
+      ],
+      "air": [
+        0.9287,
+        0.6563,
+        0.5959,
+        0.6779,
+        0.5984,
+        0.3724,
+        0.4209,
+        0.5659,
+        0.6178,
+        0.4276,
+        0.5644,
+        0.8011,
+        0.8172,
+        0.4186,
+        0.7676,
+        0.9684
+      ],
+      "full": [
+        0.9579,
+        0.6914,
+        0.71,
+        0.8538,
+        0.8743,
+        0.6277,
+        0.6709,
+        0.8537,
+        0.8566,
+        0.6622,
+        0.6636,
+        0.8664,
+        0.9858,
+        0.7499,
+        0.8549,
+        0.9738
+      ]
+    },
+    "flux_distribution_4points_median": {
+      "sub": [
+        0.6356,
+        0.9392,
+        1.0,
+        0.9057
+      ],
+      "bass": [
+        0.8132,
+        0.9232,
+        0.8432,
+        1.0
+      ],
+      "lowmid": [
+        0.9249,
+        0.8631,
+        0.9546,
+        0.9493
+      ],
+      "mid": [
+        0.9943,
+        0.9227,
+        0.8652,
+        0.8599
+      ],
+      "high": [
+        0.9922,
+        0.9271,
+        0.8041,
+        1.0
+      ],
+      "air": [
+        1.0,
+        0.7655,
+        0.7709,
+        0.8358
+      ],
+      "full": [
+        1.0,
+        0.8761,
+        0.8566,
+        0.9923
+      ]
+    },
+    "profile_contrast_median": {
+      "sub": 0.5559,
+      "bass": 0.5384,
+      "lowmid": 0.44,
+      "mid": 0.4194,
+      "high": 0.4497,
+      "air": 0.6276,
+      "full": 0.4219
+    },
+    "profile_contrast_range": {
+      "sub": [
+        0.2657,
+        0.759
+      ],
+      "bass": [
+        0.2201,
+        0.6932
+      ],
+      "lowmid": [
+        0.245,
+        0.4777
+      ],
+      "mid": [
+        0.2083,
+        0.6102
+      ],
+      "high": [
+        0.2254,
+        0.7995
+      ],
+      "air": [
+        0.2461,
+        0.7947
+      ],
+      "full": [
+        0.1463,
+        0.5801
+      ]
+    },
+    "triplet_offbeat_to_binary_mid_flux_ratio_median": 0.81,
+    "triplet_subdiv_vs_binary_subdiv_flux_ratio_median": 0.757,
+    "triplet_subdiv_vs_binary_subdiv_flux_ratio_range": [
+      0.718,
+      0.99
+    ],
+    "triplet_grid_closer_share_median": 0.187,
+    "onsets_per_s_median": 7.267,
+    "onsets_per_s_range": [
+      5.111,
+      7.889
+    ],
+    "onset_grid_resid_ms_std_median": 11.37,
+    "onset_abs_resid_ms_median_median": 9.45,
+    "onset_share_within_15ms_median": 0.716,
+    "sub_band_sustain_fraction_within_12db_median": 0.798,
+    "sub_band_sustain_fraction_within_12db_range": [
+      0.67,
+      0.822
+    ],
+    "sub_band_min_relative_db_median_median": -21.1
+  },
+  {
+    "label": "mascalito-rhythmical-disorder",
+    "file": "01 - Mascalito - Rhythmical Disorder.mp3",
+    "duration_s": 433.6,
+    "analysis_method": "3 fenêtres de 45 s à 15 %, 40 %, 65 % de la durée ; synthèse = médiane [min–max] ; aucune écoute",
+    "windows": [
+      {
+        "fraction": 0.15,
+        "start_s": 65.04,
+        "end_s": 110.04
+      },
+      {
+        "fraction": 0.4,
+        "start_s": 173.44,
+        "end_s": 218.44
+      },
+      {
+        "fraction": 0.65,
+        "start_s": 281.84,
+        "end_s": 326.84
+      }
+    ],
+    "pulse_bpm_windows": [
+      149.8,
+      149.8,
+      149.8
+    ],
+    "pulse_autocorr_r_windows": [
+      0.966,
+      0.915,
+      0.925
+    ],
+    "pulse_bpm_median_if_stable": 149.8,
+    "pulse_bpm_range": [
+      149.8,
+      149.8
+    ],
+    "bpm_status": "stable",
+    "band_energy_shares_median": {
+      "sub": 0.6624,
+      "bass": 0.2179,
+      "lowmid": 0.0469,
+      "mid": 0.0481,
+      "high": 0.022,
+      "air": 0.0015
+    },
+    "band_energy_shares_range": {
+      "sub": [
+        0.6378,
+        0.6939
+      ],
+      "bass": [
+        0.2093,
+        0.2202
+      ],
+      "lowmid": [
+        0.0393,
+        0.048
+      ],
+      "mid": [
+        0.0331,
+        0.0656
+      ],
+      "high": [
+        0.0126,
+        0.0389
+      ],
+      "air": [
+        0.001,
+        0.0015
+      ]
+    },
+    "sub_plus_bass_share_median": 0.8803,
+    "sub_plus_bass_share_range": [
+      0.8471,
+      0.9141
+    ],
+    "mid_plus_high_share_median": 0.0701,
+    "mid_plus_high_share_range": [
+      0.0457,
+      0.1045
+    ],
+    "profiles_16_median_normalized": {
+      "sub": [
+        0.7063,
+        1.0,
+        0.9852,
+        0.7559,
+        0.5033,
+        0.3268,
+        0.376,
+        0.5066,
+        0.4714,
+        0.3141,
+        0.2902,
+        0.3611,
+        0.3937,
+        0.289,
+        0.1938,
+        0.317
+      ],
+      "bass": [
+        0.9763,
+        0.6067,
+        0.3291,
+        0.3255,
+        0.2633,
+        0.2091,
+        0.2919,
+        0.4077,
+        0.3408,
+        0.2042,
+        0.2124,
+        0.3163,
+        0.2876,
+        0.2325,
+        0.5761,
+        1.0
+      ],
+      "lowmid": [
+        0.6258,
+        0.269,
+        0.2765,
+        0.3453,
+        0.2394,
+        0.1649,
+        0.2475,
+        0.3031,
+        0.2195,
+        0.1467,
+        0.2198,
+        0.268,
+        0.1985,
+        0.3506,
+        0.7431,
+        1.0
+      ],
+      "mid": [
+        0.6177,
+        0.2383,
+        0.2433,
+        0.2849,
+        0.2421,
+        0.2246,
+        0.3028,
+        0.3315,
+        0.2673,
+        0.197,
+        0.279,
+        0.3051,
+        0.2589,
+        0.4363,
+        0.8373,
+        1.0
+      ],
+      "high": [
+        0.6847,
+        0.3554,
+        0.3117,
+        0.3015,
+        0.2371,
+        0.2379,
+        0.4145,
+        0.4941,
+        0.4014,
+        0.2512,
+        0.2433,
+        0.2573,
+        0.2268,
+        0.4858,
+        0.8847,
+        1.0
+      ],
+      "air": [
+        0.5269,
+        0.4047,
+        0.411,
+        0.3731,
+        0.2369,
+        0.3389,
+        0.7904,
+        1.0,
+        0.7776,
+        0.3572,
+        0.2107,
+        0.2166,
+        0.1738,
+        0.3301,
+        0.6007,
+        0.7051
+      ],
+      "full": [
+        0.7178,
+        0.414,
+        0.3672,
+        0.4018,
+        0.3198,
+        0.2655,
+        0.4204,
+        0.5212,
+        0.4202,
+        0.2661,
+        0.2881,
+        0.3353,
+        0.2895,
+        0.4413,
+        0.8016,
+        1.0
+      ]
+    },
+    "flux_distribution_4points_median": {
+      "sub": [
+        1.0,
+        0.6666,
+        0.6244,
+        0.5215
+      ],
+      "bass": [
+        1.0,
+        0.2697,
+        0.3444,
+        0.2903
+      ],
+      "lowmid": [
+        1.0,
+        0.3611,
+        0.3259,
+        0.3146
+      ],
+      "mid": [
+        1.0,
+        0.4184,
+        0.4619,
+        0.4475
+      ],
+      "high": [
+        1.0,
+        0.3804,
+        0.6441,
+        0.364
+      ],
+      "air": [
+        0.6776,
+        0.3324,
+        1.0,
+        0.235
+      ],
+      "full": [
+        1.0,
+        0.4586,
+        0.6041,
+        0.4162
+      ]
+    },
+    "profile_contrast_median": {
+      "sub": 0.8062,
+      "bass": 0.8016,
+      "lowmid": 0.8533,
+      "mid": 0.803,
+      "high": 0.7732,
+      "air": 0.8262,
+      "full": 0.7424
+    },
+    "profile_contrast_range": {
+      "sub": [
+        0.7492,
+        0.8251
+      ],
+      "bass": [
+        0.7958,
+        0.8249
+      ],
+      "lowmid": [
+        0.8237,
+        0.8601
+      ],
+      "mid": [
+        0.7617,
+        0.8364
+      ],
+      "high": [
+        0.7422,
+        0.831
+      ],
+      "air": [
+        0.7992,
+        0.8333
+      ],
+      "full": [
+        0.6832,
+        0.7577
+      ]
+    },
+    "triplet_offbeat_to_binary_mid_flux_ratio_median": 0.724,
+    "triplet_subdiv_vs_binary_subdiv_flux_ratio_median": 0.809,
+    "triplet_subdiv_vs_binary_subdiv_flux_ratio_range": [
+      0.66,
+      0.89
+    ],
+    "triplet_grid_closer_share_median": 0.202,
+    "onsets_per_s_median": 9.778,
+    "onsets_per_s_range": [
+      9.489,
+      9.911
+    ],
+    "onset_grid_resid_ms_std_median": 7.34,
+    "onset_abs_resid_ms_median_median": 6.44,
+    "onset_share_within_15ms_median": 1.0,
+    "sub_band_sustain_fraction_within_12db_median": 0.921,
+    "sub_band_sustain_fraction_within_12db_range": [
+      0.904,
+      0.933
+    ],
+    "sub_band_min_relative_db_median_median": -14.3
+  },
+  {
+    "label": "intrafrekishvoid-void-momentum",
+    "file": "01 - Intra Frekish Void - Void Momentum.mp3",
+    "duration_s": 344.13,
+    "analysis_method": "3 fenêtres de 45 s à 15 %, 40 %, 65 % de la durée ; synthèse = médiane [min–max] ; aucune écoute",
+    "windows": [
+      {
+        "fraction": 0.15,
+        "start_s": 51.62,
+        "end_s": 96.62
+      },
+      {
+        "fraction": 0.4,
+        "start_s": 137.65,
+        "end_s": 182.65
+      },
+      {
+        "fraction": 0.65,
+        "start_s": 223.68,
+        "end_s": 268.68
+      }
+    ],
+    "pulse_bpm_windows": [
+      161.5,
+      161.5,
+      161.5
+    ],
+    "pulse_autocorr_r_windows": [
+      0.882,
+      0.878,
+      0.901
+    ],
+    "pulse_bpm_median_if_stable": 161.5,
+    "pulse_bpm_range": [
+      161.5,
+      161.5
+    ],
+    "bpm_status": "stable",
+    "band_energy_shares_median": {
+      "sub": 0.6715,
+      "bass": 0.2017,
+      "lowmid": 0.0657,
+      "mid": 0.0377,
+      "high": 0.0083,
+      "air": 0.0015
+    },
+    "band_energy_shares_range": {
+      "sub": [
+        0.6451,
+        0.6987
+      ],
+      "bass": [
+        0.1972,
+        0.2354
+      ],
+      "lowmid": [
+        0.0556,
+        0.074
+      ],
+      "mid": [
+        0.0349,
+        0.0513
+      ],
+      "high": [
+        0.0083,
+        0.0093
+      ],
+      "air": [
+        0.0012,
+        0.0025
+      ]
+    },
+    "sub_plus_bass_share_median": 0.8805,
+    "sub_plus_bass_share_range": [
+      0.8732,
+      0.8959
+    ],
+    "mid_plus_high_share_median": 0.046,
+    "mid_plus_high_share_range": [
+      0.0442,
+      0.0596
+    ],
+    "profiles_16_median_normalized": {
+      "sub": [
+        0.4251,
+        0.6424,
+        0.8724,
+        1.0,
+        0.9462,
+        0.7816,
+        0.659,
+        0.6191,
+        0.6213,
+        0.5578,
+        0.4931,
+        0.4469,
+        0.4428,
+        0.4829,
+        0.4466,
+        0.3622
+      ],
+      "bass": [
+        0.9714,
+        1.0,
+        0.7675,
+        0.5238,
+        0.3066,
+        0.2067,
+        0.2268,
+        0.2441,
+        0.256,
+        0.2625,
+        0.2681,
+        0.2981,
+        0.3034,
+        0.3017,
+        0.4834,
+        0.7183
+      ],
+      "lowmid": [
+        0.9507,
+        0.7384,
+        0.4779,
+        0.3466,
+        0.3942,
+        0.4328,
+        0.4603,
+        0.498,
+        0.5164,
+        0.4903,
+        0.5157,
+        0.5513,
+        0.5903,
+        0.7292,
+        0.8523,
+        1.0
+      ],
+      "mid": [
+        0.8911,
+        0.6589,
+        0.4162,
+        0.3698,
+        0.3699,
+        0.4366,
+        0.4521,
+        0.509,
+        0.4615,
+        0.4291,
+        0.3808,
+        0.4339,
+        0.5035,
+        0.7135,
+        0.8253,
+        1.0
+      ],
+      "high": [
+        0.7774,
+        0.4914,
+        0.2312,
+        0.2189,
+        0.2135,
+        0.2294,
+        0.2523,
+        0.2778,
+        0.2578,
+        0.2352,
+        0.2212,
+        0.2306,
+        0.329,
+        0.5986,
+        0.8733,
+        1.0
+      ],
+      "air": [
+        0.9431,
+        0.6662,
+        0.5416,
+        0.5177,
+        0.4964,
+        0.4771,
+        0.7004,
+        0.7198,
+        0.7495,
+        0.5489,
+        0.5669,
+        0.5261,
+        0.5444,
+        0.6284,
+        0.7522,
+        1.0
+      ],
+      "full": [
+        0.9004,
+        0.7044,
+        0.5126,
+        0.4681,
+        0.4325,
+        0.4304,
+        0.4374,
+        0.4791,
+        0.4611,
+        0.4222,
+        0.3911,
+        0.4081,
+        0.4681,
+        0.6735,
+        0.8455,
+        1.0
+      ]
+    },
+    "flux_distribution_4points_median": {
+      "sub": [
+        0.4702,
+        1.0,
+        0.6443,
+        0.4592
+      ],
+      "bass": [
+        1.0,
+        0.3136,
+        0.2828,
+        0.3123
+      ],
+      "lowmid": [
+        1.0,
+        0.3975,
+        0.5457,
+        0.6238
+      ],
+      "mid": [
+        1.0,
+        0.4259,
+        0.5336,
+        0.5822
+      ],
+      "high": [
+        1.0,
+        0.2744,
+        0.3337,
+        0.4259
+      ],
+      "air": [
+        1.0,
+        0.5272,
+        0.7987,
+        0.5801
+      ],
+      "full": [
+        1.0,
+        0.481,
+        0.514,
+        0.5217
+      ]
+    },
+    "profile_contrast_median": {
+      "sub": 0.6378,
+      "bass": 0.7933,
+      "lowmid": 0.6534,
+      "mid": 0.6302,
+      "high": 0.7865,
+      "air": 0.5234,
+      "full": 0.6089
+    },
+    "profile_contrast_range": {
+      "sub": [
+        0.5351,
+        0.6918
+      ],
+      "bass": [
+        0.7514,
+        0.7959
+      ],
+      "lowmid": [
+        0.5862,
+        0.6758
+      ],
+      "mid": [
+        0.574,
+        0.799
+      ],
+      "high": [
+        0.7366,
+        0.8442
+      ],
+      "air": [
+        0.5036,
+        0.6252
+      ],
+      "full": [
+        0.5489,
+        0.6686
+      ]
+    },
+    "triplet_offbeat_to_binary_mid_flux_ratio_median": 0.963,
+    "triplet_subdiv_vs_binary_subdiv_flux_ratio_median": 0.92,
+    "triplet_subdiv_vs_binary_subdiv_flux_ratio_range": [
+      0.878,
+      1.025
+    ],
+    "triplet_grid_closer_share_median": 0.195,
+    "onsets_per_s_median": 10.133,
+    "onsets_per_s_range": [
+      9.067,
+      10.689
+    ],
+    "onset_grid_resid_ms_std_median": 6.56,
+    "onset_abs_resid_ms_median_median": 6.34,
+    "onset_share_within_15ms_median": 1.0,
+    "sub_band_sustain_fraction_within_12db_median": 0.94,
+    "sub_band_sustain_fraction_within_12db_range": [
+      0.906,
+      0.966
+    ],
+    "sub_band_min_relative_db_median_median": -13.4
+  },
+  {
+    "label": "golomp-carnival-station",
+    "file": "01 - Golomp - Carnival Station.mp3",
+    "duration_s": 546.0,
+    "analysis_method": "3 fenêtres de 45 s à 15 %, 40 %, 65 % de la durée ; synthèse = médiane [min–max] ; aucune écoute",
+    "windows": [
+      {
+        "fraction": 0.15,
+        "start_s": 81.9,
+        "end_s": 126.9
+      },
+      {
+        "fraction": 0.4,
+        "start_s": 218.4,
+        "end_s": 263.4
+      },
+      {
+        "fraction": 0.65,
+        "start_s": 354.9,
+        "end_s": 399.9
+      }
+    ],
+    "pulse_bpm_windows": [
+      147.66,
+      147.66,
+      147.66
+    ],
+    "pulse_autocorr_r_windows": [
+      0.858,
+      0.808,
+      0.85
+    ],
+    "pulse_bpm_median_if_stable": 147.66,
+    "pulse_bpm_range": [
+      147.66,
+      147.66
+    ],
+    "bpm_status": "stable",
+    "band_energy_shares_median": {
+      "sub": 0.587,
+      "bass": 0.2129,
+      "lowmid": 0.0516,
+      "mid": 0.0837,
+      "high": 0.0276,
+      "air": 0.0029
+    },
+    "band_energy_shares_range": {
+      "sub": [
+        0.5802,
+        0.642
+      ],
+      "bass": [
+        0.1742,
+        0.2709
+      ],
+      "lowmid": [
+        0.0481,
+        0.055
+      ],
+      "mid": [
+        0.0698,
+        0.1234
+      ],
+      "high": [
+        0.0221,
+        0.0422
+      ],
+      "air": [
+        0.0021,
+        0.0043
+      ]
+    },
+    "sub_plus_bass_share_median": 0.8162,
+    "sub_plus_bass_share_range": [
+      0.7931,
+      0.8579
+    ],
+    "mid_plus_high_share_median": 0.1259,
+    "mid_plus_high_share_range": [
+      0.0919,
+      0.151
+    ],
+    "profiles_16_median_normalized": {
+      "sub": [
+        0.9108,
+        0.9544,
+        0.9456,
+        0.9604,
+        1.0,
+        0.9452,
+        0.8018,
+        0.5989,
+        0.477,
+        0.4994,
+        0.4973,
+        0.444,
+        0.4531,
+        0.6373,
+        0.7535,
+        0.8058
+      ],
+      "bass": [
+        0.9447,
+        0.9527,
+        0.8924,
+        0.8609,
+        0.6569,
+        0.4853,
+        0.4481,
+        0.4057,
+        0.451,
+        0.5097,
+        0.4543,
+        0.4881,
+        0.6821,
+        0.9238,
+        0.989,
+        0.9921
+      ],
+      "lowmid": [
+        0.8854,
+        0.7754,
+        0.7662,
+        0.7819,
+        0.7862,
+        0.7083,
+        0.7657,
+        0.7419,
+        0.8566,
+        0.9091,
+        0.8796,
+        0.8684,
+        0.8823,
+        0.9979,
+        0.9632,
+        0.9254
+      ],
+      "mid": [
+        0.8471,
+        0.7918,
+        0.7947,
+        0.6556,
+        0.4916,
+        0.3994,
+        0.4141,
+        0.3897,
+        0.334,
+        0.3657,
+        0.3887,
+        0.5282,
+        0.8174,
+        0.9859,
+        0.925,
+        0.8745
+      ],
+      "high": [
+        0.8719,
+        0.9052,
+        0.9393,
+        0.8608,
+        0.8052,
+        0.8929,
+        0.8708,
+        0.8386,
+        0.816,
+        0.8478,
+        0.9466,
+        0.9937,
+        0.9928,
+        0.9895,
+        0.9432,
+        0.8695
+      ],
+      "air": [
+        0.7048,
+        0.7848,
+        0.8367,
+        0.8324,
+        0.8888,
+        0.9181,
+        0.8976,
+        0.8596,
+        0.7776,
+        0.8275,
+        0.8697,
+        0.8496,
+        0.8072,
+        0.829,
+        0.7584,
+        0.6899
+      ],
+      "full": [
+        0.9688,
+        0.9657,
+        0.9229,
+        0.8841,
+        0.8032,
+        0.7537,
+        0.6993,
+        0.6413,
+        0.6269,
+        0.7251,
+        0.7754,
+        0.8115,
+        0.9148,
+        0.9821,
+        0.9947,
+        0.9643
+      ]
+    },
+    "flux_distribution_4points_median": {
+      "sub": [
+        0.9175,
+        1.0,
+        0.4764,
+        0.4485
+      ],
+      "bass": [
+        1.0,
+        0.7042,
+        0.5014,
+        0.7223
+      ],
+      "lowmid": [
+        0.936,
+        0.8238,
+        0.8566,
+        1.0
+      ],
+      "mid": [
+        0.9679,
+        0.5822,
+        0.4351,
+        1.0
+      ],
+      "high": [
+        0.8816,
+        0.811,
+        0.8491,
+        1.0
+      ],
+      "air": [
+        0.7032,
+        1.0,
+        0.7843,
+        0.9762
+      ],
+      "full": [
+        1.0,
+        0.8291,
+        0.6664,
+        0.9413
+      ]
+    },
+    "profile_contrast_median": {
+      "sub": 0.556,
+      "bass": 0.5943,
+      "lowmid": 0.2917,
+      "mid": 0.6675,
+      "high": 0.2358,
+      "air": 0.3101,
+      "full": 0.3735
+    },
+    "profile_contrast_range": {
+      "sub": [
+        0.3987,
+        0.7904
+      ],
+      "bass": [
+        0.511,
+        0.8238
+      ],
+      "lowmid": [
+        0.2196,
+        0.3199
+      ],
+      "mid": [
+        0.5493,
+        0.6756
+      ],
+      "high": [
+        0.155,
+        0.3251
+      ],
+      "air": [
+        0.1676,
+        0.5201
+      ],
+      "full": [
+        0.3008,
+        0.4422
+      ]
+    },
+    "triplet_offbeat_to_binary_mid_flux_ratio_median": 1.161,
+    "triplet_subdiv_vs_binary_subdiv_flux_ratio_median": 1.007,
+    "triplet_subdiv_vs_binary_subdiv_flux_ratio_range": [
+      0.818,
+      1.011
+    ],
+    "triplet_grid_closer_share_median": 0.262,
+    "onsets_per_s_median": 8.711,
+    "onsets_per_s_range": [
+      8.067,
+      8.978
+    ],
+    "onset_grid_resid_ms_std_median": 7.24,
+    "onset_abs_resid_ms_median_median": 6.5,
+    "onset_share_within_15ms_median": 1.0,
+    "sub_band_sustain_fraction_within_12db_median": 0.907,
+    "sub_band_sustain_fraction_within_12db_range": [
+      0.886,
+      0.933
+    ],
+    "sub_band_min_relative_db_median_median": -13.0
+  },
+  {
+    "label": "codetherapy-scape-from-reality",
+    "file": "01 - Code Therapy - Scape From Reality.mp3",
+    "duration_s": 474.2,
+    "analysis_method": "3 fenêtres de 45 s à 15 %, 40 %, 65 % de la durée ; synthèse = médiane [min–max] ; aucune écoute",
+    "windows": [
+      {
+        "fraction": 0.15,
+        "start_s": 71.13,
+        "end_s": 116.13
+      },
+      {
+        "fraction": 0.4,
+        "start_s": 189.68,
+        "end_s": 234.68
+      },
+      {
+        "fraction": 0.65,
+        "start_s": 308.23,
+        "end_s": 353.23
+      }
+    ],
+    "pulse_bpm_windows": [
+      127.6,
+      127.6,
+      127.6
+    ],
+    "pulse_autocorr_r_windows": [
+      0.908,
+      0.929,
+      0.816
+    ],
+    "pulse_bpm_median_if_stable": 127.6,
+    "pulse_bpm_range": [
+      127.6,
+      127.6
+    ],
+    "bpm_status": "stable",
+    "band_energy_shares_median": {
+      "sub": 0.7695,
+      "bass": 0.1529,
+      "lowmid": 0.0432,
+      "mid": 0.0187,
+      "high": 0.0116,
+      "air": 0.0015
+    },
+    "band_energy_shares_range": {
+      "sub": [
+        0.6635,
+        0.8255
+      ],
+      "bass": [
+        0.1143,
+        0.1555
+      ],
+      "lowmid": [
+        0.0054,
+        0.0992
+      ],
+      "mid": [
+        0.0058,
+        0.0869
+      ],
+      "high": [
+        0.0096,
+        0.032
+      ],
+      "air": [
+        0.0008,
+        0.0041
+      ]
+    },
+    "sub_plus_bass_share_median": 0.925,
+    "sub_plus_bass_share_range": [
+      0.7778,
+      0.9784
+    ],
+    "mid_plus_high_share_median": 0.0303,
+    "mid_plus_high_share_range": [
+      0.0154,
+      0.1189
+    ],
+    "profiles_16_median_normalized": {
+      "sub": [
+        0.8262,
+        0.9692,
+        1.0,
+        0.8062,
+        0.5278,
+        0.2994,
+        0.1948,
+        0.1302,
+        0.0984,
+        0.0964,
+        0.1098,
+        0.1622,
+        0.2002,
+        0.2351,
+        0.3437,
+        0.5905
+      ],
+      "bass": [
+        0.956,
+        0.9693,
+        0.8391,
+        0.4651,
+        0.2135,
+        0.2015,
+        0.2353,
+        0.2367,
+        0.2405,
+        0.2462,
+        0.257,
+        0.2824,
+        0.3301,
+        0.4195,
+        0.6797,
+        0.9289
+      ],
+      "lowmid": [
+        0.6558,
+        0.7118,
+        0.606,
+        0.4825,
+        0.4275,
+        0.4898,
+        0.5981,
+        0.6427,
+        0.6576,
+        0.7763,
+        0.9045,
+        0.7397,
+        0.7218,
+        0.6884,
+        0.8993,
+        0.7616
+      ],
+      "mid": [
+        0.9532,
+        0.9962,
+        0.7422,
+        0.4368,
+        0.3839,
+        0.4354,
+        0.502,
+        0.5425,
+        0.5399,
+        0.5711,
+        0.5827,
+        0.5571,
+        0.5624,
+        0.7633,
+        0.8902,
+        0.9793
+      ],
+      "high": [
+        0.8058,
+        0.8366,
+        0.6444,
+        0.4262,
+        0.4092,
+        0.4942,
+        0.6284,
+        0.8419,
+        0.9585,
+        1.0,
+        0.7733,
+        0.5559,
+        0.5495,
+        0.6782,
+        0.6935,
+        0.692
+      ],
+      "air": [
+        0.443,
+        0.4685,
+        0.4596,
+        0.4192,
+        0.4013,
+        0.4553,
+        0.7007,
+        0.934,
+        0.9862,
+        0.9971,
+        0.75,
+        0.5405,
+        0.503,
+        0.5141,
+        0.5021,
+        0.4663
+      ],
+      "full": [
+        0.9456,
+        1.0,
+        0.8178,
+        0.5951,
+        0.478,
+        0.4751,
+        0.4919,
+        0.5767,
+        0.6683,
+        0.8032,
+        0.6803,
+        0.5516,
+        0.5597,
+        0.6895,
+        0.7496,
+        0.8678
+      ]
+    },
+    "flux_distribution_4points_median": {
+      "sub": [
+        1.0,
+        0.629,
+        0.1203,
+        0.2351
+      ],
+      "bass": [
+        1.0,
+        0.2282,
+        0.2743,
+        0.3575
+      ],
+      "lowmid": [
+        0.7484,
+        0.5387,
+        0.8555,
+        0.7694
+      ],
+      "mid": [
+        1.0,
+        0.4043,
+        0.5702,
+        0.5939
+      ],
+      "high": [
+        0.8316,
+        0.4172,
+        1.0,
+        0.5632
+      ],
+      "air": [
+        0.4459,
+        0.4052,
+        1.0,
+        0.503
+      ],
+      "full": [
+        1.0,
+        0.5039,
+        0.8247,
+        0.5913
+      ]
+    },
+    "profile_contrast_median": {
+      "sub": 0.9036,
+      "bass": 0.8208,
+      "lowmid": 0.5725,
+      "mid": 0.6161,
+      "high": 0.5908,
+      "air": 0.5987,
+      "full": 0.5249
+    },
+    "profile_contrast_range": {
+      "sub": [
+        0.8605,
+        0.9101
+      ],
+      "bass": [
+        0.7865,
+        0.8682
+      ],
+      "lowmid": [
+        0.5175,
+        0.9017
+      ],
+      "mid": [
+        0.4387,
+        0.834
+      ],
+      "high": [
+        0.5258,
+        0.7874
+      ],
+      "air": [
+        0.5644,
+        0.8502
+      ],
+      "full": [
+        0.5081,
+        0.6599
+      ]
+    },
+    "triplet_offbeat_to_binary_mid_flux_ratio_median": 1.361,
+    "triplet_subdiv_vs_binary_subdiv_flux_ratio_median": 0.762,
+    "triplet_subdiv_vs_binary_subdiv_flux_ratio_range": [
+      0.739,
+      0.819
+    ],
+    "triplet_grid_closer_share_median": 0.24,
+    "onsets_per_s_median": 7.689,
+    "onsets_per_s_range": [
+      6.111,
+      8.133
+    ],
+    "onset_grid_resid_ms_std_median": 8.13,
+    "onset_abs_resid_ms_median_median": 6.84,
+    "onset_share_within_15ms_median": 1.0,
+    "sub_band_sustain_fraction_within_12db_median": 0.543,
+    "sub_band_sustain_fraction_within_12db_range": [
+      0.508,
+      0.549
+    ],
+    "sub_band_min_relative_db_median_median": -21.1
+  },
+  {
+    "label": "marcburt-aerial-photograph-a",
+    "file": "marcburt-aerial-photograph-a.mp3",
+    "duration_s": 380.68,
+    "analysis_method": "3 fenêtres de 45 s à 15 %, 40 %, 65 % de la durée ; synthèse = médiane [min–max] ; aucune écoute",
+    "windows": [
+      {
+        "fraction": 0.15,
+        "start_s": 57.1,
+        "end_s": 102.1
+      },
+      {
+        "fraction": 0.4,
+        "start_s": 152.27,
+        "end_s": 197.27
+      },
+      {
+        "fraction": 0.65,
+        "start_s": 247.44,
+        "end_s": 292.44
+      }
+    ],
+    "pulse_bpm_windows": [
+      132.51,
+      132.51,
+      132.51
+    ],
+    "pulse_autocorr_r_windows": [
+      0.845,
+      0.799,
+      0.727
+    ],
+    "pulse_bpm_median_if_stable": 132.51,
+    "pulse_bpm_range": [
+      132.51,
+      132.51
+    ],
+    "bpm_status": "stable",
+    "band_energy_shares_median": {
+      "sub": 0.4268,
+      "bass": 0.4405,
+      "lowmid": 0.0283,
+      "mid": 0.051,
+      "high": 0.0628,
+      "air": 0.0068
+    },
+    "band_energy_shares_range": {
+      "sub": [
+        0.4223,
+        0.4411
+      ],
+      "bass": [
+        0.4055,
+        0.4427
+      ],
+      "lowmid": [
+        0.021,
+        0.0375
+      ],
+      "mid": [
+        0.0256,
+        0.0607
+      ],
+      "high": [
+        0.0485,
+        0.0667
+      ],
+      "air": [
+        0.0049,
+        0.0074
+      ]
+    },
+    "sub_plus_bass_share_median": 0.8673,
+    "sub_plus_bass_share_range": [
+      0.8278,
+      0.8838
+    ],
+    "mid_plus_high_share_median": 0.0995,
+    "mid_plus_high_share_range": [
+      0.0884,
+      0.1274
+    ],
+    "profiles_16_median_normalized": {
+      "sub": [
+        0.7497,
+        0.9859,
+        1.0,
+        0.934,
+        0.8009,
+        0.6063,
+        0.4143,
+        0.46,
+        0.3801,
+        0.2939,
+        0.2024,
+        0.1453,
+        0.1145,
+        0.1691,
+        0.3117,
+        0.5406
+      ],
+      "bass": [
+        1.0,
+        0.946,
+        0.682,
+        0.4017,
+        0.272,
+        0.2395,
+        0.2788,
+        0.3255,
+        0.2875,
+        0.1842,
+        0.1061,
+        0.1133,
+        0.2522,
+        0.5559,
+        0.8012,
+        0.9714
+      ],
+      "lowmid": [
+        0.9784,
+        0.8294,
+        0.4957,
+        0.2425,
+        0.2264,
+        0.2738,
+        0.3288,
+        0.3473,
+        0.3105,
+        0.2697,
+        0.2771,
+        0.3174,
+        0.5664,
+        0.9038,
+        0.9694,
+        0.9896
+      ],
+      "mid": [
+        0.8556,
+        0.7554,
+        0.5199,
+        0.3099,
+        0.2938,
+        0.3451,
+        0.4002,
+        0.3987,
+        0.3222,
+        0.2891,
+        0.3654,
+        0.4334,
+        0.5004,
+        0.7988,
+        0.9299,
+        0.9474
+      ],
+      "high": [
+        0.904,
+        0.7551,
+        0.5197,
+        0.4093,
+        0.3913,
+        0.444,
+        0.4468,
+        0.4169,
+        0.4757,
+        0.4002,
+        0.3175,
+        0.3691,
+        0.607,
+        0.9149,
+        0.9656,
+        0.9657
+      ],
+      "air": [
+        0.7714,
+        0.5128,
+        0.3392,
+        0.2477,
+        0.2596,
+        0.3144,
+        0.3236,
+        0.3425,
+        0.4221,
+        0.3205,
+        0.2366,
+        0.2657,
+        0.5338,
+        0.8837,
+        0.9761,
+        0.9721
+      ],
+      "full": [
+        0.9911,
+        0.8742,
+        0.6154,
+        0.3989,
+        0.3643,
+        0.3664,
+        0.4252,
+        0.3881,
+        0.3929,
+        0.3694,
+        0.2941,
+        0.3314,
+        0.5304,
+        0.8448,
+        0.9623,
+        1.0
+      ]
+    },
+    "flux_distribution_4points_median": {
+      "sub": [
+        1.0,
+        0.9131,
+        0.4799,
+        0.1621
+      ],
+      "bass": [
+        1.0,
+        0.2733,
+        0.3202,
+        0.254
+      ],
+      "lowmid": [
+        1.0,
+        0.3248,
+        0.446,
+        0.5838
+      ],
+      "mid": [
+        1.0,
+        0.4318,
+        0.4737,
+        0.5828
+      ],
+      "high": [
+        1.0,
+        0.4564,
+        0.5235,
+        0.6595
+      ],
+      "air": [
+        1.0,
+        0.3394,
+        0.5446,
+        0.6503
+      ],
+      "full": [
+        1.0,
+        0.4167,
+        0.3977,
+        0.5378
+      ]
+    },
+    "profile_contrast_median": {
+      "sub": 0.8855,
+      "bass": 0.8946,
+      "lowmid": 0.7736,
+      "mid": 0.7109,
+      "high": 0.6825,
+      "air": 0.7727,
+      "full": 0.7281
+    },
+    "profile_contrast_range": {
+      "sub": [
+        0.8168,
+        0.921
+      ],
+      "bass": [
+        0.8401,
+        0.9054
+      ],
+      "lowmid": [
+        0.6549,
+        0.8099
+      ],
+      "mid": [
+        0.6398,
+        0.8071
+      ],
+      "high": [
+        0.6766,
+        0.6941
+      ],
+      "air": [
+        0.7523,
+        0.8205
+      ],
+      "full": [
+        0.6878,
+        0.7373
+      ]
+    },
+    "triplet_offbeat_to_binary_mid_flux_ratio_median": 0.869,
+    "triplet_subdiv_vs_binary_subdiv_flux_ratio_median": 0.85,
+    "triplet_subdiv_vs_binary_subdiv_flux_ratio_range": [
+      0.78,
+      0.897
+    ],
+    "triplet_grid_closer_share_median": 0.281,
+    "onsets_per_s_median": 6.333,
+    "onsets_per_s_range": [
+      3.933,
+      6.933
+    ],
+    "onset_grid_resid_ms_std_median": 8.13,
+    "onset_abs_resid_ms_median_median": 7.05,
+    "onset_share_within_15ms_median": 1.0,
+    "sub_band_sustain_fraction_within_12db_median": 0.81,
+    "sub_band_sustain_fraction_within_12db_range": [
+      0.655,
+      0.893
+    ],
+    "sub_band_min_relative_db_median_median": -34.9
+  }
+]
