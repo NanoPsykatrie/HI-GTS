@@ -11,6 +11,7 @@ on:
       - 'build.js'
       - 'tests/**'
       - '.github/workflows/higts-dev4.yml'
+  # Run on the candidate branch itself: pull_request branch filters are evaluated against the PR base.
   push:
     branches:
       - integration/higts-dev3-ghi
