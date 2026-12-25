@@ -8,10 +8,10 @@ GTS3.createDrumEngine808 = function (ac, options) {
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
   const finite = (x, fallback) => Number.isFinite(Number(x)) ? Number(x) : fallback;
   const specs = {
-    'kick.tune': [30, 90, 48], 'kick.decay': [.08, 2.2, .72], 'kick.punch': [0, 1, .32], 'kick.level': [0, 1.5, .9],
-    'snare.tune': [100, 500, 210], 'snare.tone': [500, 12000, 4200], 'snare.decay': [.04, 1.2, .24], 'snare.noise': [0, 1, .72], 'snare.level': [0, 1.5, .78],
-    'hat.tone': [.5, 2, 1], 'hat.decay': [.025, .8, .12], 'hat.openDecay': [.08, 2.5, .62], 'hat.noise': [0, 1, .3], 'hat.level': [0, 1.5, .48],
-    'tom.tune': [55, 420, 160], 'tom.decay': [.08, 1.5, .38], 'tom.level': [0, 1.5, .7]
+    'kick.tune': [30, 90, 48], 'kick.decay': [.08, 2.2, .72], 'kick.punch': [0, 1, .32], 'kick.level': [0, 1.5, .9], 'kick.cut': [120, 18000, 18000],
+    'snare.tune': [100, 500, 210], 'snare.tone': [500, 12000, 4200], 'snare.decay': [.04, 1.2, .24], 'snare.noise': [0, 1, .72], 'snare.level': [0, 1.5, .78], 'snare.cut': [120, 18000, 18000],
+    'hat.tone': [.5, 2, 1], 'hat.decay': [.025, .8, .12], 'hat.openDecay': [.08, 2.5, .62], 'hat.noise': [0, 1, .3], 'hat.level': [0, 1.5, .48], 'hat.cut': [120, 18000, 16000],
+    'tom.tune': [55, 420, 160], 'tom.decay': [.08, 1.5, .38], 'tom.level': [0, 1.5, .7], 'tom.cut': [120, 18000, 18000]
   };
   const params = Object.create(null);
   Object.keys(specs).forEach(k => params[k] = specs[k][2]);
