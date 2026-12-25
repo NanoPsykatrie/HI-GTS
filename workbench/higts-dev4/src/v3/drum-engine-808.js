@@ -1,3 +1,4 @@
+const GTS3_DRUM_NOISE_CACHE = new WeakMap();
 /* HI-GTS — moteur de batterie 808-style V1.
    Moteur autonome, sans dépendance UI, séquenceur ou mixer global.
    Les sorties de voix sont exposées séparément ; aucune chaîne master/FX n'est créée ici. */
@@ -28,7 +29,7 @@ GTS3.createDrumEngine808 = function (ac, options) {
     const p = voiceFilter[id];
     if (p && p.frequency) p.frequency.setTargetAtTime(value, now(), .02);
   };
-  let disposed = false, openHat = null, active = new Set(), noiseBuffer = options.noiseBuffer || null;
+  let disposed = false, openHat = null, active = new Set(), noiseBuffer = options.noiseBuffer || GTS3_DRUM_NOISE_CACHE.get(ac) || null;
   function assertActive(){ if(disposed) throw new Error('DrumEngine808 disposed'); }
   function noise() {
     if (noiseBuffer) return noiseBuffer;
@@ -36,7 +37,7 @@ GTS3.createDrumEngine808 = function (ac, options) {
     const b = ac.createBuffer(1, length, ac.sampleRate || 44100), d = b.getChannelData(0);
     let x = 0x6d2b79f5;
     for (let i=0;i<length;i++){ x ^= x << 13; x ^= x >>> 17; x ^= x << 5; d[i] = ((x >>> 0) / 2147483648) - 1; }
-    noiseBuffer = b; return b;
+    noiseBuffer = b; GTS3_DRUM_NOISE_CACHE.set(ac,b); return b;
   }
   function track(node){ active.add(node); node.onended = () => active.delete(node); return node; }
   function env(g, t, peak, decay, floor) {
