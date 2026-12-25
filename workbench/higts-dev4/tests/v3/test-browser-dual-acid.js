@@ -50,6 +50,19 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
   });
   ok(setup.enginesDistinct && setup.gainsDistinct && setup.bindings === 2,
     'runtime : deux moteurs, deux GainNode et deux liaisons distincts');
+  /* Vérifie la progression du scheduler réel sur plusieurs cycles, pas seulement
+     le premier tick. Chaque piste est volontairement active à chaque step. */
+  await page.waitForTimeout(900);
+  const sustained = await page.evaluate(ids => {
+    const rows = V3DUAL.manager.current.registry.list();
+    return ids.map(id => {
+      const row = rows.find(x => x.instrumentId === id);
+      return row ? row.dispatches : -1;
+    });
+  }, setup.ids);
+  ok(sustained.length === 2 && sustained.every((count, i) => count >= setup.dispatches[i] + 4),
+    'lecture continue : les deux instances reçoivent au moins 4 nouveaux dispatchs chacune en 900 ms (A=' +
+      (sustained[0] - setup.dispatches[0]) + ', B=' + (sustained[1] - setup.dispatches[1]) + ')');
   await page.waitForTimeout(350);
   const measure = await page.evaluate(() => {
     const rms = an => { const a = new Float32Array(an.fftSize); an.getFloatTimeDomainData(a); return Math.sqrt(a.reduce((s, x) => s + x*x, 0) / a.length); };
