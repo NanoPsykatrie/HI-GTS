@@ -130,6 +130,6 @@ GTS3.createDrumEngine808 = function (ac, options) {
     Object.values(voiceFilter).forEach(n=>{try{n.disconnect();}catch(e){}});
     try{out.disconnect();}catch(e){};disposed=true;
   }
-  return {out,voiceOut,trigger,setParam,getParam,getParams,allNotesOff,dispose,
+  return {out,voiceOut,SCHEMA:specs,VOICE_IDS:['kick','snare','hat','tom'],trigger,setParam,getParam,getParams,allNotesOff,dispose,
     get disposed(){return disposed;},get activeNodeCount(){return active.size;},get engineId(){return 'drum-808-v1';}};
 };
