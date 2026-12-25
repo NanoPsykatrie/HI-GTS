@@ -1,0 +1,239 @@
+{
+ "arrangement": [],
+ "bars": 2,
+ "bpm_audition": [
+  138
+ ],
+ "ctx": {
+  "kickRoot": 31,
+  "loopTicks": 3840
+ },
+ "events": [
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:0:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 0,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:240:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 240,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:480:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 480,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:720:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 720,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:960:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 960,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:1200:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 1200,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:1440:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 1440,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:1680:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 1680,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:1920:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 1920,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:2160:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 2160,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:2400:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 2400,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:2640:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 2640,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:2880:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 2880,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:3120:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 3120,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:3360:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 3360,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:3600:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 3600,
+   "vel": 100
+  }
+ ],
+ "evidence": [
+  "[P] basse en contretemps (S6, S15)"
+ ],
+ "id": "D04-offbeat",
+ "note": "",
+ "ppq": 480,
+ "profile": "relations",
+ "relationReport": [
+  {
+   "action": "shorten",
+   "n": 0,
+   "relation": "r1"
+  }
+ ],
+ "relations": [
+  {
+   "enabled": true,
+   "id": "r1",
+   "kind": "move",
+   "params": {
+    "minGapTicks": 0,
+    "untilNextKick": true
+   },
+   "priority": 7,
+   "source": {
+    "layerId": "K"
+   },
+   "target": {
+    "layerId": "B2"
+   },
+   "type": "gate"
+  }
+ ],
+ "title": "Contretemps : une croche après le kick"
+}

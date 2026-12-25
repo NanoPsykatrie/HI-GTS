@@ -1,0 +1,908 @@
+{
+ "arrangement": [],
+ "bars": 4,
+ "bpm_audition": [
+  160
+ ],
+ "ctx": {
+  "kickRoot": 31,
+  "loopTicks": 7680
+ },
+ "events": [
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "B1:derived:0:0",
+   "layerId": "B1",
+   "origin": "relation",
+   "pitch": 31,
+   "provenance": {
+    "depth": 1,
+    "relationId": "r1",
+    "sourceEventId": "K:main:0:0"
+   },
+   "slideIn": false,
+   "tick": 0,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "K:main:0:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 0,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:240:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 240,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 60,
+   "eventId": "PERC:hat:240:0",
+   "layerId": "PERC",
+   "origin": "pattern",
+   "pitch": 42,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 240,
+   "vel": 80
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "B1:derived:480:0",
+   "layerId": "B1",
+   "origin": "relation",
+   "pitch": 31,
+   "provenance": {
+    "depth": 1,
+    "relationId": "r1",
+    "sourceEventId": "K:main:480:0"
+   },
+   "slideIn": false,
+   "tick": 480,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "K:main:480:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 480,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:720:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 720,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 60,
+   "eventId": "PERC:hat:720:0",
+   "layerId": "PERC",
+   "origin": "pattern",
+   "pitch": 42,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 720,
+   "vel": 80
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "B1:derived:960:0",
+   "layerId": "B1",
+   "origin": "relation",
+   "pitch": 31,
+   "provenance": {
+    "depth": 1,
+    "relationId": "r1",
+    "sourceEventId": "K:main:960:0"
+   },
+   "slideIn": false,
+   "tick": 960,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "K:main:960:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 960,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:1200:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 1200,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 60,
+   "eventId": "PERC:hat:1200:0",
+   "layerId": "PERC",
+   "origin": "pattern",
+   "pitch": 42,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 1200,
+   "vel": 80
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "B1:derived:1440:0",
+   "layerId": "B1",
+   "origin": "relation",
+   "pitch": 31,
+   "provenance": {
+    "depth": 1,
+    "relationId": "r1",
+    "sourceEventId": "K:main:1440:0"
+   },
+   "slideIn": false,
+   "tick": 1440,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "K:main:1440:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 1440,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:1680:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 1680,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 60,
+   "eventId": "PERC:hat:1680:0",
+   "layerId": "PERC",
+   "origin": "pattern",
+   "pitch": 42,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 1680,
+   "vel": 80
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "B1:derived:1920:0",
+   "layerId": "B1",
+   "origin": "relation",
+   "pitch": 31,
+   "provenance": {
+    "depth": 1,
+    "relationId": "r1",
+    "sourceEventId": "K:main:1920:0"
+   },
+   "slideIn": false,
+   "tick": 1920,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "K:main:1920:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 1920,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:2160:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 2160,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 60,
+   "eventId": "PERC:hat:2160:0",
+   "layerId": "PERC",
+   "origin": "pattern",
+   "pitch": 42,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 2160,
+   "vel": 80
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "B1:derived:2400:0",
+   "layerId": "B1",
+   "origin": "relation",
+   "pitch": 31,
+   "provenance": {
+    "depth": 1,
+    "relationId": "r1",
+    "sourceEventId": "K:main:2400:0"
+   },
+   "slideIn": false,
+   "tick": 2400,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "K:main:2400:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 2400,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:2640:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 2640,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 60,
+   "eventId": "PERC:hat:2640:0",
+   "layerId": "PERC",
+   "origin": "pattern",
+   "pitch": 42,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 2640,
+   "vel": 80
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "B1:derived:2880:0",
+   "layerId": "B1",
+   "origin": "relation",
+   "pitch": 31,
+   "provenance": {
+    "depth": 1,
+    "relationId": "r1",
+    "sourceEventId": "K:main:2880:0"
+   },
+   "slideIn": false,
+   "tick": 2880,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "K:main:2880:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 2880,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:3120:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 3120,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 60,
+   "eventId": "PERC:hat:3120:0",
+   "layerId": "PERC",
+   "origin": "pattern",
+   "pitch": 42,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 3120,
+   "vel": 80
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "B1:derived:3360:0",
+   "layerId": "B1",
+   "origin": "relation",
+   "pitch": 31,
+   "provenance": {
+    "depth": 1,
+    "relationId": "r1",
+    "sourceEventId": "K:main:3360:0"
+   },
+   "slideIn": false,
+   "tick": 3360,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "K:main:3360:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 3360,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:3600:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 3600,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 60,
+   "eventId": "PERC:hat:3600:0",
+   "layerId": "PERC",
+   "origin": "pattern",
+   "pitch": 42,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 3600,
+   "vel": 80
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "B1:derived:3840:0",
+   "layerId": "B1",
+   "origin": "relation",
+   "pitch": 31,
+   "provenance": {
+    "depth": 1,
+    "relationId": "r1",
+    "sourceEventId": "K:main:3840:0"
+   },
+   "slideIn": false,
+   "tick": 3840,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "K:main:3840:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 3840,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:4080:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 4080,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 60,
+   "eventId": "PERC:hat:4080:0",
+   "layerId": "PERC",
+   "origin": "pattern",
+   "pitch": 42,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 4080,
+   "vel": 80
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "B1:derived:4320:0",
+   "layerId": "B1",
+   "origin": "relation",
+   "pitch": 31,
+   "provenance": {
+    "depth": 1,
+    "relationId": "r1",
+    "sourceEventId": "K:main:4320:0"
+   },
+   "slideIn": false,
+   "tick": 4320,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "K:main:4320:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 4320,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:4560:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 4560,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 60,
+   "eventId": "PERC:hat:4560:0",
+   "layerId": "PERC",
+   "origin": "pattern",
+   "pitch": 42,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 4560,
+   "vel": 80
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "B1:derived:4800:0",
+   "layerId": "B1",
+   "origin": "relation",
+   "pitch": 31,
+   "provenance": {
+    "depth": 1,
+    "relationId": "r1",
+    "sourceEventId": "K:main:4800:0"
+   },
+   "slideIn": false,
+   "tick": 4800,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "K:main:4800:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 4800,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:5040:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 5040,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 60,
+   "eventId": "PERC:hat:5040:0",
+   "layerId": "PERC",
+   "origin": "pattern",
+   "pitch": 42,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 5040,
+   "vel": 80
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "B1:derived:5280:0",
+   "layerId": "B1",
+   "origin": "relation",
+   "pitch": 31,
+   "provenance": {
+    "depth": 1,
+    "relationId": "r1",
+    "sourceEventId": "K:main:5280:0"
+   },
+   "slideIn": false,
+   "tick": 5280,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "K:main:5280:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 5280,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:5520:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 5520,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 60,
+   "eventId": "PERC:hat:5520:0",
+   "layerId": "PERC",
+   "origin": "pattern",
+   "pitch": 42,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 5520,
+   "vel": 80
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "B1:derived:5760:0",
+   "layerId": "B1",
+   "origin": "relation",
+   "pitch": 31,
+   "provenance": {
+    "depth": 1,
+    "relationId": "r1",
+    "sourceEventId": "K:main:5760:0"
+   },
+   "slideIn": false,
+   "tick": 5760,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "K:main:5760:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 5760,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:6000:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 6000,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 60,
+   "eventId": "PERC:hat:6000:0",
+   "layerId": "PERC",
+   "origin": "pattern",
+   "pitch": 42,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 6000,
+   "vel": 80
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "B1:derived:6240:0",
+   "layerId": "B1",
+   "origin": "relation",
+   "pitch": 31,
+   "provenance": {
+    "depth": 1,
+    "relationId": "r1",
+    "sourceEventId": "K:main:6240:0"
+   },
+   "slideIn": false,
+   "tick": 6240,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "K:main:6240:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 6240,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:6480:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 6480,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 60,
+   "eventId": "PERC:hat:6480:0",
+   "layerId": "PERC",
+   "origin": "pattern",
+   "pitch": 42,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 6480,
+   "vel": 80
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "B1:derived:6720:0",
+   "layerId": "B1",
+   "origin": "relation",
+   "pitch": 31,
+   "provenance": {
+    "depth": 1,
+    "relationId": "r1",
+    "sourceEventId": "K:main:6720:0"
+   },
+   "slideIn": false,
+   "tick": 6720,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "K:main:6720:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 6720,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:6960:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 6960,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 60,
+   "eventId": "PERC:hat:6960:0",
+   "layerId": "PERC",
+   "origin": "pattern",
+   "pitch": 42,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 6960,
+   "vel": 80
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "B1:derived:7200:0",
+   "layerId": "B1",
+   "origin": "relation",
+   "pitch": 31,
+   "provenance": {
+    "depth": 1,
+    "relationId": "r1",
+    "sourceEventId": "K:main:7200:0"
+   },
+   "slideIn": false,
+   "tick": 7200,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 180,
+   "eventId": "K:main:7200:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 7200,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:7440:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 7440,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 60,
+   "eventId": "PERC:hat:7440:0",
+   "layerId": "PERC",
+   "origin": "pattern",
+   "pitch": 42,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 7440,
+   "vel": 80
+  }
+ ],
+ "evidence": [
+  "[F] kick répétitif martelant (S4, S5)",
+  "[H] basse courte de soutien"
+ ],
+ "id": "HARDTEK-basic",
+ "note": "",
+ "ppq": 480,
+ "profile": "hardtek",
+ "relationReport": [
+  {
+   "action": "shorten",
+   "n": 0,
+   "relation": "r2"
+  },
+  {
+   "action": "derive",
+   "droppedDuplicates": 0,
+   "n": 16,
+   "rejectedAsSource(R3)": 0,
+   "relation": "r1"
+  }
+ ],
+ "relations": [
+  {
+   "enabled": true,
+   "id": "r1",
+   "kind": "derive",
+   "params": {
+    "durRule": "fixed:180",
+    "gapTicks": 0,
+    "maxPerSource": 1,
+    "offsetTicks": 0,
+    "pitchSource": "kickRoot",
+    "velFactor": 1.0
+   },
+   "priority": 10,
+   "source": {
+    "layerId": "K"
+   },
+   "target": {
+    "layerId": "B1"
+   },
+   "type": "reinforce"
+  },
+  {
+   "enabled": true,
+   "id": "r2",
+   "kind": "move",
+   "params": {
+    "minGapTicks": 0,
+    "untilNextKick": true
+   },
+   "priority": 7,
+   "source": {
+    "layerId": "K"
+   },
+   "target": {
+    "layerId": "B2"
+   },
+   "type": "gate"
+  }
+ ],
+ "title": "Hardtek : kick martelant + soutien court + contretemps simple"
+}

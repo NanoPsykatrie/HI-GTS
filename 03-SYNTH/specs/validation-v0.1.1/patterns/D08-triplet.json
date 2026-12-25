@@ -1,0 +1,335 @@
+{
+ "arrangement": [],
+ "bars": 2,
+ "bpm_audition": [
+  145
+ ],
+ "ctx": {
+  "kickRoot": 31,
+  "loopTicks": 3840
+ },
+ "events": [
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:0:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 0,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:160:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 160,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:320:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 320,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:480:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 480,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:640:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 640,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:800:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 800,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:960:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 960,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:1120:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 1120,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:1280:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 1280,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:1440:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 1440,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:1600:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 1600,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:1760:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 1760,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:1920:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 1920,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:2080:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 2080,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:2240:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 2240,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:2400:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 2400,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:2560:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 2560,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:2720:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 2720,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:2880:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 2880,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:3040:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 3040,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:3200:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 3200,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:3360:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 3360,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:3520:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 3520,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:3680:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 3680,
+   "vel": 100
+  }
+ ],
+ "evidence": [
+  "[P] triolets (S6)"
+ ],
+ "id": "D08-triplet",
+ "note": "",
+ "ppq": 480,
+ "profile": "relations",
+ "relationReport": [
+  {
+   "action": "shorten",
+   "n": 0,
+   "relation": "r1"
+  }
+ ],
+ "relations": [
+  {
+   "enabled": true,
+   "id": "r1",
+   "kind": "move",
+   "params": {
+    "minGapTicks": 0,
+    "untilNextKick": true
+   },
+   "priority": 7,
+   "source": {
+    "layerId": "K"
+   },
+   "target": {
+    "layerId": "B2"
+   },
+   "type": "gate"
+  }
+ ],
+ "title": "Triolets : notes à +160 et +320 par temps"
+}

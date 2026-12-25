@@ -1,0 +1,854 @@
+{
+ "arrangement": [],
+ "bars": 4,
+ "bpm_audition": [
+  152
+ ],
+ "ctx": {
+  "kickRoot": 31,
+  "loopTicks": 7680
+ },
+ "events": [
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:0:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 0,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:120:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 120,
+   "vel": 78
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:240:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 55,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 240,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:360:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 360,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:480:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 480,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:600:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 55,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 600,
+   "vel": 78
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:720:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 720,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:840:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 55,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 840,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:960:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 960,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:1080:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 1080,
+   "vel": 78
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:1200:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 55,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 1200,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:1320:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 1320,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:1440:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 1440,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:1560:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 55,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 1560,
+   "vel": 78
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:1680:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 1680,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:1800:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 55,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 1800,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:1920:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 1920,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:2040:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 2040,
+   "vel": 78
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:2160:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 55,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 2160,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:2280:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 2280,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:2400:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 2400,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:2520:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 55,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 2520,
+   "vel": 78
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:2640:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 2640,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:2760:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 55,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 2760,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:2880:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 2880,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:3000:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 3000,
+   "vel": 78
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:3120:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 55,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 3120,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:3240:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 3240,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:3360:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 3360,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:3480:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 55,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 3480,
+   "vel": 78
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:3600:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 3600,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:3720:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 55,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 3720,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:3840:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 3840,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:3960:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 3960,
+   "vel": 78
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:4080:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 55,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 4080,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:4200:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 4200,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:4320:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 4320,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:4440:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 55,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 4440,
+   "vel": 78
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:4560:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 4560,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:4680:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 55,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 4680,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:4800:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 4800,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:4920:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 4920,
+   "vel": 78
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:5040:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 55,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 5040,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:5160:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 5160,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:5280:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 5280,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:5400:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 55,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 5400,
+   "vel": 78
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:5520:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 5520,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:5640:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 55,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 5640,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:5760:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 5760,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:5880:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 5880,
+   "vel": 78
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:6000:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 55,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 6000,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:6120:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 6120,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:6240:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 6240,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:6360:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 55,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 6360,
+   "vel": 78
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:6480:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 6480,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:6600:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 55,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 6600,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:6720:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 6720,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:6840:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 6840,
+   "vel": 78
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:6960:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 55,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 6960,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:7080:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 7080,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:7200:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 7200,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:7320:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 55,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 7320,
+   "vel": 78
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:7440:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 43,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 7440,
+   "vel": 100
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "B2:main:7560:0",
+   "layerId": "B2",
+   "origin": "pattern",
+   "pitch": 55,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 7560,
+   "vel": 100
+  }
+ ],
+ "evidence": [
+  "[H] zigzag",
+  "[F] basse lourde distordue (S7)"
+ ],
+ "id": "DARKPSY-zigzag",
+ "note": "Variante a/b ci-dessous : « doubled-up bass kicks » (S7) est ambigu.",
+ "ppq": 480,
+ "profile": "darkpsy",
+ "relationReport": [
+  {
+   "action": "mask",
+   "n": 0,
+   "relation": "r1"
+  },
+  {
+   "action": "shorten",
+   "n": 0,
+   "relation": "r2"
+  }
+ ],
+ "relations": [
+  {
+   "enabled": true,
+   "id": "r1",
+   "kind": "mask",
+   "params": {
+    "marginTicks": 120
+   },
+   "priority": 8,
+   "source": {
+    "layerId": "K"
+   },
+   "target": {
+    "layerId": "B2"
+   },
+   "type": "alternate"
+  },
+  {
+   "enabled": true,
+   "id": "r2",
+   "kind": "move",
+   "params": {
+    "minGapTicks": 0,
+    "untilNextKick": true
+   },
+   "priority": 7,
+   "source": {
+    "layerId": "K"
+   },
+   "target": {
+    "layerId": "B2"
+   },
+   "type": "gate"
+  },
+  {
+   "enabled": true,
+   "id": "r3",
+   "kind": "request",
+   "params": {
+    "depthDb": -9,
+    "releaseMs": 120
+   },
+   "priority": 5,
+   "source": {
+    "layerId": "K"
+   },
+   "target": {
+    "layerId": "B2"
+   },
+   "type": "duck"
+  }
+ ],
+ "title": "Darkpsy : rolling rapide, zigzag d'octave"
+}

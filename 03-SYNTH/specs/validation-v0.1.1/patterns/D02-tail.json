@@ -1,0 +1,278 @@
+{
+ "arrangement": [],
+ "bars": 2,
+ "bpm_audition": [
+  145
+ ],
+ "ctx": {
+  "kickRoot": 31,
+  "loopTicks": 3840
+ },
+ "events": [
+  {
+   "accent": false,
+   "durTicks": 420,
+   "eventId": "B1:derived:0:0",
+   "layerId": "B1",
+   "origin": "relation",
+   "pitch": 31,
+   "provenance": {
+    "depth": 1,
+    "relationId": "r1",
+    "sourceEventId": "K:main:0:0"
+   },
+   "slideIn": false,
+   "tick": 0,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:0:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 0,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 420,
+   "eventId": "B1:derived:480:0",
+   "layerId": "B1",
+   "origin": "relation",
+   "pitch": 31,
+   "provenance": {
+    "depth": 1,
+    "relationId": "r1",
+    "sourceEventId": "K:main:480:0"
+   },
+   "slideIn": false,
+   "tick": 480,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:480:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 480,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 420,
+   "eventId": "B1:derived:960:0",
+   "layerId": "B1",
+   "origin": "relation",
+   "pitch": 31,
+   "provenance": {
+    "depth": 1,
+    "relationId": "r1",
+    "sourceEventId": "K:main:960:0"
+   },
+   "slideIn": false,
+   "tick": 960,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:960:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 960,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 420,
+   "eventId": "B1:derived:1440:0",
+   "layerId": "B1",
+   "origin": "relation",
+   "pitch": 31,
+   "provenance": {
+    "depth": 1,
+    "relationId": "r1",
+    "sourceEventId": "K:main:1440:0"
+   },
+   "slideIn": false,
+   "tick": 1440,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:1440:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 1440,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 420,
+   "eventId": "B1:derived:1920:0",
+   "layerId": "B1",
+   "origin": "relation",
+   "pitch": 31,
+   "provenance": {
+    "depth": 1,
+    "relationId": "r1",
+    "sourceEventId": "K:main:1920:0"
+   },
+   "slideIn": false,
+   "tick": 1920,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:1920:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 1920,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 420,
+   "eventId": "B1:derived:2400:0",
+   "layerId": "B1",
+   "origin": "relation",
+   "pitch": 31,
+   "provenance": {
+    "depth": 1,
+    "relationId": "r1",
+    "sourceEventId": "K:main:2400:0"
+   },
+   "slideIn": false,
+   "tick": 2400,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:2400:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 2400,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 420,
+   "eventId": "B1:derived:2880:0",
+   "layerId": "B1",
+   "origin": "relation",
+   "pitch": 31,
+   "provenance": {
+    "depth": 1,
+    "relationId": "r1",
+    "sourceEventId": "K:main:2880:0"
+   },
+   "slideIn": false,
+   "tick": 2880,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:2880:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 2880,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 420,
+   "eventId": "B1:derived:3360:0",
+   "layerId": "B1",
+   "origin": "relation",
+   "pitch": 31,
+   "provenance": {
+    "depth": 1,
+    "relationId": "r1",
+    "sourceEventId": "K:main:3360:0"
+   },
+   "slideIn": false,
+   "tick": 3360,
+   "vel": 110
+  },
+  {
+   "accent": false,
+   "durTicks": 120,
+   "eventId": "K:main:3360:0",
+   "layerId": "K",
+   "origin": "pattern",
+   "pitch": 36,
+   "provenance": null,
+   "slideIn": false,
+   "tick": 3360,
+   "vel": 110
+  }
+ ],
+ "evidence": [
+  "[N]",
+  "[P] sub=queue du kick (S17)"
+ ],
+ "id": "D02-tail",
+ "note": "Dérivé dont la durée dépend du kick suivant.",
+ "ppq": 480,
+ "profile": "relations",
+ "relationReport": [
+  {
+   "action": "derive",
+   "droppedDuplicates": 0,
+   "n": 8,
+   "rejectedAsSource(R3)": 0,
+   "relation": "r1"
+  }
+ ],
+ "relations": [
+  {
+   "enabled": true,
+   "id": "r1",
+   "kind": "derive",
+   "params": {
+    "durRule": "untilNextKickMinus",
+    "gapTicks": 60,
+    "maxPerSource": 1,
+    "offsetTicks": 0,
+    "pitchSource": "kickRoot",
+    "velFactor": 1.0
+   },
+   "priority": 10,
+   "source": {
+    "layerId": "K"
+   },
+   "target": {
+    "layerId": "B1"
+   },
+   "type": "reinforce"
+  }
+ ],
+ "title": "Prolongement de la queue du kick (durée jusqu'au prochain kick - marge)"
+}

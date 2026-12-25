@@ -1,0 +1,41 @@
+== 1. Génération, déterminisme, MIDI
+OK     33 motifs, identifiants uniques
+OK     déterminisme : deux constructions complètes donnent des événements identiques (empreintes égales)
+OK     aller-retour MIDI : 41 fichiers relus, début/hauteur/vélocité identiques aux événements, PPQ=480, tempo correct (0 écarts)
+OK     garde-fou : aucune couche ciblée par une relation ne se retrouve vide après résolution ([])
+OK     les 33 fichiers JSON publiés correspondent aux 33 motifs générés
+== 2. Règles R1-R7 (implémentation littérale de la spec)
+OK     R1-R4 : 202 événements dérivés, provenance complète, profondeur 1, source = événement d'origine, aucun doublon, ≤ maxPerSource ({'prov': 0, 'depth': 0, 'dup': 0, 'src': 0, 'cnt': 0})
+OK     R1 : les événements d'origine des couches non ciblées par mask/gate/move/modify sont strictement inchangés après résolution (même empreinte)
+OK     R5 : désactiver chacune des 11 relations de dérivation retire exactement ses dérivés et rien d'autre (0 écarts)
+OK     R3 (test négatif) : dériver depuis une couche déjà dérivée est refusé (8 sources rejetées, 0 événement créé)
+OK     R4 (test négatif) : un dérivé identique à un événement existant est écarté et journalisé
+== 3. Relations kick/basse : propriétés musicales mesurables (en ticks)
+OK     aucune note gatée/dérivée-jusqu'au-kick ne recouvre l'attaque du kick suivant (1124 notes, 0 chevauchements)
+OK     alternate : aucune note masquée-cible à moins de marginTicks (strict) d'un kick (924 notes, 0 violations)
+OK     [CONSTAT G-06] marginTicks=120 est ambigu : bornes strictes → 24 notes de basse ; bornes inclusives → 9 (la spec §6.5/§6.7 ne tranche pas)
+OK     [CONSTAT G-05] R7 (modifications puis dérivations) : un `gate` de priorité supérieure ciblant la couche dérivée ne s'applique pas (8 dérivés recouvrent le kick suivant)
+OK     [CONSTAT G-14] untilNextKickMinus à travers une rupture : le sub dérivé dure [420, 1380, 1860] ticks (normal 420) : un bourdon de 1550 ms à 150 BPM apparaît là où le kick s'arrête ; la spec ne dit pas si c'est voulu
+== 4. Différenciation des profils (grille seule vs structure)
+OK     [CONSTAT G-08] rolling techno (S17), psytrance générique, full-on et darkpsy partagent exactement les mêmes onsets de basse : la grille rythmique seule ne les distingue pas
+OK     les trois profils diffèrent par la hauteur (note unique / sauts multi-octaves / zigzag), pas par le rythme
+OK     darkpsy : kick présent sur 14/16 mesures (breakdown 2 mesures) ; forest : 16/16 + couche de texture : différence structurelle, pas paramétrique
+== 5. Mental Tribe : configurations, entropie, ruptures
+OK     mêmes données, deux organisations de basse exclusives (A soutien seul, B ligne indépendante seule) sans changer de moteur
+OK     configuration C : soutien + ligne indépendante + 303 coexistent
+OK     entropie 0,25 ≠ entropie 0 ; même graine → même résultat (improvisation reproductible)
+OK     ruptures : kick à 4, 2, 1 frappes selon la mesure ({0: 4, 1: 4, 2: 4, 3: 2, 4: 4, 5: 4, 6: 4, 7: 1})
+== 6. Cohérence de la spec V0.1.1 (contrôles documentaires)
+OK     [CONSTAT G-02] la spec définit `slideTo` (glissé sortant) alors que le contrat V1 / le moteur historique utilisent `slideIn` (glissé entrant)
+OK     [CONSTAT G-01] le modèle de données §6 ne contient aucun événement d'automatisation de paramètres (cutoff, résonance, env mod) alors que §4.1/4.2 les jugent centraux pour la 303
+OK     [CONSTAT G-03] aucune structure d'arrangement (sections, ruptures, fills) dans le modèle de données §6, alors que §4.4 demande ruptures/improvisation
+OK     [CONSTAT G-04] deux vocabulaires de fonctions (F1-F10 et rôles `kick-support`, `low-foundation`…) sans table de correspondance
+OK     [CONSTAT G-07] collision d'étiquettes : dans la spec [S]=source, [F]=forum, [G]=connaissance générale non sourcée, [N]=Nano ; la mission de validation les redéfinit autrement ([F]=fait documenté, [N]=proposition de conception)
+OK     [CONSTAT G-09] `kickRoot` est utilisé 6+ fois sans définir qui le possède (moteur de kick ? racine CORE ? contexte GHI ?)
+OK     exemples numériques §5.5a recalculés (fractions exactes) : (0,415 ; 0,21 ; 0,16 ; 0,215) et (0,2875 ; 0,375 ; 0,1 ; 0,2375), sommes = 1
+OK     ces valeurs figurent bien dans la spec publiée
+OK     durée d'une double croche = 15000/BPM ms (100 ms à 150 BPM, 115,38 à 130, 83,33 à 180)
+== 7. Métriques de comparaison
+OK     métriques calculées pour 33 motifs → results/metrics.json, results/comparison.md
+
+== Résumé : 0 échec(s) sur 32 contrôles
