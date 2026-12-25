@@ -33,6 +33,10 @@ GTS3.createDrumEngine808 = function (ac, options) {
   function assertActive(){ if(disposed) throw new Error('DrumEngine808 disposed'); }
   function noise() {
     if (noiseBuffer) return noiseBuffer;
+    // Une instance peut avoir été créée avant qu'une autre n'initialise le cache.
+    // Relire le WeakMap au moment de la première utilisation évite un buffer par kit.
+    noiseBuffer = GTS3_DRUM_NOISE_CACHE.get(ac) || null;
+    if (noiseBuffer) return noiseBuffer;
     const length = Math.max(256, Math.floor((ac.sampleRate || 44100) * 1.3));
     const b = ac.createBuffer(1, length, ac.sampleRate || 44100), d = b.getChannelData(0);
     let x = 0x6d2b79f5;
