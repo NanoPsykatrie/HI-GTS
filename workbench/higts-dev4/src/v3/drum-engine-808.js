@@ -81,7 +81,7 @@ GTS3.createDrumEngine808 = function (ac, options) {
   }
   function hat(event,t,open) {
     ensureHat();
-    if(openHat){hatGate.gain.cancelScheduledValues(t);hatGate.gain.setTargetAtTime(.0001,t,.003);openHat=null;}
+    if(openHat&&openHat.end>t){hatGate.gain.cancelScheduledValues(t);hatGate.gain.setTargetAtTime(.0001,t,.003);} openHat=null;
     const d=open?params['hat.openDecay']:params['hat.decay'];
     hatGate.gain.cancelScheduledValues(t);hatGate.gain.setValueAtTime(.0001,t);
     hatGate.gain.linearRampToValueAtTime(clamp(finite(event.velocity,100)/127,0,1)*params['hat.level'],t+.001);
@@ -117,7 +117,7 @@ GTS3.createDrumEngine808 = function (ac, options) {
   function getParams(){return Object.assign({},params);}
   function allNotesOff(t) {
     assertActive();t=at(t);
-    if(openHat&&hatGate){hatGate.gain.cancelScheduledValues(t);hatGate.gain.setTargetAtTime(.0001,t,.002);openHat=null;}
+    if(hatGate){hatGate.gain.cancelScheduledValues(t);hatGate.gain.setTargetAtTime(.0001,t,.002);} openHat=null;
     active.forEach(n=>{try{if(typeof n.stop==='function')n.stop(t);else if(n.gain)n.gain.setTargetAtTime(.0001,t,.002);}catch(e){}});
   }
   function dispose(t) {
