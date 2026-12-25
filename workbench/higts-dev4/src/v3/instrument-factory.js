@@ -118,6 +118,24 @@ GTS3.createInstrumentFactory = function (options) {
     return hosts.get(instanceId) || null;
   }
 
+  function setParam(instanceId, key, value, when) {
+    assertActive();
+    const h = hosts.get(instanceId);
+    if (!h || typeof key !== 'string' || !own(paramSchema || {}, key)) return false;
+    const n = Number(value);
+    if (!Number.isFinite(n)) return false;
+    const spec = paramSchema[key];
+    const v = clamp(n, spec.min, spec.max);
+    const ok = h.engine.setParam(key, v, when);
+    if (ok === false) return false;
+    if (typeof h.engine.getParams === 'function') {
+      const actual = Number(h.engine.getParams()[key]);
+      if (!Number.isFinite(actual) || Math.abs(actual - v) > 1e-8) return false;
+    }
+    h.params[key] = v;
+    return true;
+  }
+
   function setGain(instanceId, value, when) {
     assertActive();
     const h = hosts.get(instanceId);
@@ -135,8 +153,8 @@ GTS3.createInstrumentFactory = function (options) {
     if (!h) return false;
     h.mute = !!muted;
     const t = when === undefined || when === null ? now() : Math.max(now(), Number(when) || 0);
+    registry.setEnabled(instanceId, !h.mute);
     ramp(h.gainNode.gain, h.mute ? 0 : h.gain, t);
-    if (h.mute && h.engine && typeof h.engine.allNotesOff === 'function') h.engine.allNotesOff(t);
     return true;
   }
 
@@ -236,7 +254,7 @@ GTS3.createInstrumentFactory = function (options) {
   }
 
   return {
-    create, get, list, setGain, setMute, disposeInstance, dispose, verify, attach, detach, compileTracks, processTick,
+    create, get, list, setParam, setGain, setMute, disposeInstance, dispose, verify, attach, detach, compileTracks, processTick,
     registry, runtime, output,
     get compiled() { return compiled; },
     get boundTrackIds() { return boundTrackIds.slice(); },
@@ -325,6 +343,7 @@ GTS3.createAcidRuntimeManager = function (options) {
     }
   }
 
+  function setParam(instanceId, key, value, when) { return current ? current.setParam(instanceId, key, value, when) : false; }
   function setGain(instanceId, value, when) { return current ? current.setGain(instanceId, value, when) : false; }
   function setMute(instanceId, muted, when) { return current ? current.setMute(instanceId, muted, when) : false; }
   function disposeInstance(instanceId, when) { return current ? current.disposeInstance(instanceId, when) : false; }
@@ -343,7 +362,7 @@ GTS3.createAcidRuntimeManager = function (options) {
   }
 
   return {
-    hydrate, setGain, setMute, disposeInstance, get, list, claimRoles, dispose,
+    hydrate, setParam, setGain, setMute, disposeInstance, get, list, claimRoles, dispose,
     get current() { return current; },
     get hosts() { return current ? current.list() : []; },
     get bindings() { return bindings.slice(); },
