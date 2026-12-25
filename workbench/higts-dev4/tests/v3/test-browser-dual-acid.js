@@ -47,7 +47,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
   await page.waitForFunction(() => V3DUAL.ready && V3DUAL.manager && V3DUAL.manager.list().length === 2, null, { timeout: 8000 });
   await page.waitForFunction(() => I5 && I5.eng && I5.runtime && typeof I5.runtime.processEvents === 'function', null, { timeout: 8000 });
   await page.evaluate(() => {
-    window.__dualMidiProbe = { generated: 0, sent: 0, legacyAcidAudio: 0 };
+    window.__dualMidiProbe = { generated: 0, midiSendCalls: 0, legacyAcidAudio: 0 };
     const originalTickEvents = tickEvents;
     tickEvents = function () {
       const events = originalTickEvents.apply(this, arguments);
@@ -56,7 +56,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     };
     const originalMidiSend = midiSend;
     midiSend = function (event) {
-      if (event.id === 'acid') window.__dualMidiProbe.sent++;
+      if (event.id === 'acid') window.__dualMidiProbe.midiSendCalls++;
       return originalMidiSend.apply(this, arguments);
     };
     const originalTrigger = I5.eng.trigger;
@@ -90,9 +90,9 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     'lecture continue : les deux instances reçoivent au moins 4 nouveaux dispatchs chacune en 1600 ms (A=' +
       (sustained[0] - setup.dispatches[0]) + ', B=' + (sustained[1] - setup.dispatches[1]) + ')');
   const midiRouting = await page.evaluate(() => Object.assign({}, window.__dualMidiProbe));
-  ok(midiRouting.generated > 0 && midiRouting.sent === midiRouting.generated && midiRouting.legacyAcidAudio === 0,
-    'routage Acid V2 : ' + midiRouting.generated + ' événement(s) généré(s), ' + midiRouting.sent +
-      ' MIDI transmis exactement une fois, ' + midiRouting.legacyAcidAudio + ' déclenchement(s) audio legacy');
+  ok(midiRouting.generated > 0 && midiRouting.midiSendCalls === midiRouting.generated && midiRouting.legacyAcidAudio === 0,
+    'routage Acid V2 : ' + midiRouting.generated + ' événement(s) généré(s), ' + midiRouting.midiSendCalls +
+      ' appel(s) à midiSend exactement une fois par événement (pas une preuve de sortie matérielle), ' + midiRouting.legacyAcidAudio + ' déclenchement(s) audio legacy');
   await page.waitForTimeout(350);
   const measure = await page.evaluate(() => {
     const rms = an => { const a = new Float32Array(an.fftSize); an.getFloatTimeDomainData(a); return Math.sqrt(a.reduce((s, x) => s + x*x, 0) / a.length); };
