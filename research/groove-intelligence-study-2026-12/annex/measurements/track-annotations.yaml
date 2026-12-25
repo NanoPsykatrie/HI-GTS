@@ -1,0 +1,1436 @@
+# Annotations du corpus — étude groove 2026-12
+# listened: false pour tous les morceaux ; observations = mesures computationnelles, pas des écoutes.
+study: "groove-intelligence-study-2026-12"
+annotation_schema: "v0.2-proposal"
+listening_performed: false
+tracks:
+  - track:
+      id: "emix-foxybrown"
+      artist: "Emix"
+      title: "Foxy Brown"
+      version: "Emix – Consolidated EP (tk018), fichier Emix-FoxyBrown.mp3"
+      year: null
+      style_label: "Free Tekno / Analog Tekno"
+      style_tags: "tekno; acidtekno; freetekno; analog tekno; mental tekno"
+      style_label_source: "Archive.org, item de netlabel Type Konnection (sujets + description « analog liveset – free underground tekno »)"
+      style_confidence: "medium"
+      scene_region_period: "Netlabel Type Konnection (free tekno / analog live) ; année absente des métadonnées consultées"
+      source_url: "https://archive.org/details/Emix-ConsolidatedEp-Tk018"
+      license: "CC BY-NC-ND 3.0 (http://creativecommons.org/licenses/by-nc-nd/3.0/)"
+      listened: false
+      listening_source: null
+      audio_version: "MP3 ; 12216960 octets ; 305.388000 s (ffprobe) ; débit 320037 bit/s ; flux : 32000 Hz/2 canaux"
+      audio_sha256: "022bbd402e611da764fba3b06165b432069cc5320cdaeaefeb46f981c44f39a0"
+      audio_md5: "cb28a7e519726c15cc6e50aeafd0ed66"
+      declared_bpm: null
+      declared_bpm_source: null
+      measured_pulse_bpm_windows: [89.88, 181.33, 181.33]
+      measured_bpm_retained: null
+      bpm_status: "ambiguous_octave_or_unstable"
+      bpm_autocorr_windows: [0.671, 0.965, 0.91]
+      meter: null
+      notes: null
+    measurement:
+      tool: "Python 3.13.17 ; librosa 1.1.0 ; numpy 2.5.5 ; scipy 1.18.1 ; script groove_measure_v2.py (agrégation aggregate_v3.py)"
+      params: "sr=22050 Hz mono ; n_fft=2048 (92,9 ms) ; hop=128 (5,8 ms) ; bandes sub 30-90, bass 90-250, lowmid 250-600, mid 600-2000, high 2000-8000, air 8000-11000 Hz ; 3 fenêtres de 45 s aux fractions 15 %, 40 %, 65 % de la durée ; synthèse par médiane [min-max] ; aucune écoute"
+      windows:
+        - fraction: 0.15
+          start_s: 45.81
+          end_s: 90.81
+        - fraction: 0.4
+          start_s: 122.16
+          end_s: 167.16
+        - fraction: 0.65
+          start_s: 198.5
+          end_s: 243.5
+      summary:
+        pulse_bpm_windows: [89.88, 181.33, 181.33]
+        pulse_autocorr_r_windows: [0.671, 0.965, 0.91]
+        band_energy_shares_median:
+          sub: 0.795
+          bass: 0.135
+          lowmid: 0.039
+          mid: 0.02
+          high: 0.006
+          air: 0.0
+        band_energy_shares_range:
+          sub: [0.748, 0.829]
+          bass: [0.135, 0.139]
+          lowmid: [0.019, 0.055]
+          mid: [0.012, 0.036]
+          high: [0.004, 0.023]
+          air: [0.0, 0.004]
+        low_end_share_median: 0.935
+        low_end_share_range: [0.882, 0.964]
+        mid_plus_high_share_median: 0.026
+        sub_band_continuity_median: 0.914
+        sub_band_continuity_range: [0.839, 0.999]
+        sub_band_min_relative_db_median: -8.8
+        onset_density_per_s_median: 8.76
+        onset_density_per_s_range: [8.31, 8.93]
+        profile_contrast_median:
+          sub: 0.886
+          bass: 0.811
+          lowmid: 0.408
+          mid: 0.433
+          high: 0.339
+          air: 0.167
+          full: 0.441
+        profile_contrast_range_sub: [0.099, 0.951]
+        triplet_subdiv_vs_binary_flux_ratio_median: 0.983
+        triplet_subdiv_vs_binary_flux_ratio_range: [0.858, 1.044]
+        reliability: "Métriques robustes : parts spectrales, continuité sub, densité d'onsets, stabilité du pouls. Indicatif : profils de flux (contraste très variable)."
+    listening:
+      performed: false
+      summary: "Aucune écoute humaine effectuée. Toutes les observations ci-dessous sont des mesures computationnelles sur les fenêtres indiquées."
+    observations:
+      - scope: "track"
+        time: "fenêtres 45.81-90.81 s, 122.16-167.16 s, 198.5-243.5 s"
+        axis: "timing"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Pouls mesuré à 89,88 / 181,33 / 181,33 sur les trois fenêtres (r = 0,671 / 0,965 / 0,910) : la fenêtre 1 (15 %) choisit une période double ; ambiguïté d'octave non tranchée."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: "Le grave mesuré est très dominant et son enveloppe reste quasi continue à l'échelle du cycle : compatible avec une politique de grave tenue/roulée sans grand vide rythmique dans la bande 30–90 Hz. L'ambiguïté d'octave et l'ancrage du profil sur le flux large bande interdisent toute conclusion sur un placement « on-beat » ou « off-beat »."
+        confidence: "medium"
+      - scope: "track"
+        time: "fenêtres 45.81-90.81 s, 122.16-167.16 s, 198.5-243.5 s"
+        axis: "spectre"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Part des bandes 30–250 Hz : 93,5 % [88,2–96,4] ; sub 30–90 Hz 79,5 %, bande 90–250 Hz 13,5 %, médiums/aigus (600–8000 Hz) 2,6 %."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "medium"
+      - scope: "track"
+        time: "fenêtres 45.81-90.81 s, 122.16-167.16 s, 198.5-243.5 s"
+        axis: "grave"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Continuité de la bande 30–90 Hz : 91,4 % [83,9–99,9] des trames dans les 12 dB du pic de cycle, minimum relatif médian −8,8 dB."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "medium"
+      - scope: "track"
+        time: "fenêtres 45.81-90.81 s, 122.16-167.16 s, 198.5-243.5 s"
+        axis: "profil"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Densité d'onsets large bande : 8,76/s [8,31–8,93]. Contraste du profil de flux sub très variable selon les fenêtres : 0,10 à 0,95 (médiane 0,89). Ratio de subdivision 1/3–2/3 vs 1/2 : 0,98 [0,86–1,04]."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "medium"
+    segments:
+      - start: "45.81"
+        end: "90.81"
+        section_function: "analysis_window"
+        observations: []
+      - start: "122.16"
+        end: "167.16"
+        section_function: "analysis_window"
+        observations: []
+      - start: "198.50"
+        end: "243.50"
+        section_function: "analysis_window"
+        observations: []
+    limitations: ["Pas d'écoute humaine", "pas de séparation de sources (kick, sub, bassline, percussions non attribuables)", "trois fenêtres de 45 s seulement", "pouls ambigu dans une fenêtre", "étiquette de netlabel non indépendante.", "Aucune écoute : les interprétations de fonction (kick, basse, sub) sont des hypothèses non validées par écoute ou séparation de sources."]
+  - track:
+      id: "tura-lacedemone"
+      artist: "Tura"
+      title: "Lacedemone"
+      version: "Tura – Reverse Connection EP (tk043), fichier Tura-Lacedemone.mp3"
+      year: null
+      style_label: "Hardtek / Tribecore"
+      style_tags: "hardtek; hardtekno; tribecore; free tekno"
+      style_label_source: "Archive.org, item de netlabel Type Konnection (sujets + description « hardtek/tribecore producer from Reverse Connection crew (turin) »)"
+      style_confidence: "medium"
+      scene_region_period: "Netlabel Type Konnection ; artiste présenté comme producteur hardtek/tribecore de Turin ; année absente des métadonnées consultées"
+      source_url: "https://archive.org/details/Tura-ReversConnectionEp-tk043"
+      license: "CC BY-NC-ND 3.0 (http://creativecommons.org/licenses/by-nc-nd/3.0/)"
+      listened: false
+      listening_source: null
+      audio_version: "MP3 ; 3776000 octets ; 241.292875 s (ffprobe) ; débit 125192 bit/s ; flux : 48000 Hz/2 canaux, flux annexe (image de pochette)"
+      audio_sha256: "278f50fcff5aed738c3da7ddae5652398ead0afb95bdc6c60d0feb2be7162814"
+      audio_md5: "f28e59357583fffff098fe22bd6375cc"
+      declared_bpm: null
+      declared_bpm_source: null
+      measured_pulse_bpm_windows: [94.83, 191.41, 94.83]
+      measured_bpm_retained: null
+      bpm_status: "ambiguous_octave_or_unstable"
+      bpm_autocorr_windows: [0.527, 0.513, 0.581]
+      meter: null
+      notes: null
+    measurement:
+      tool: "Python 3.13.17 ; librosa 1.1.0 ; numpy 2.5.5 ; scipy 1.18.1 ; script groove_measure_v2.py (agrégation aggregate_v3.py)"
+      params: "sr=22050 Hz mono ; n_fft=2048 (92,9 ms) ; hop=128 (5,8 ms) ; bandes sub 30-90, bass 90-250, lowmid 250-600, mid 600-2000, high 2000-8000, air 8000-11000 Hz ; 3 fenêtres de 45 s aux fractions 15 %, 40 %, 65 % de la durée ; synthèse par médiane [min-max] ; aucune écoute"
+      windows:
+        - fraction: 0.15
+          start_s: 36.19
+          end_s: 81.19
+        - fraction: 0.4
+          start_s: 96.52
+          end_s: 141.52
+        - fraction: 0.65
+          start_s: 156.84
+          end_s: 201.84
+      summary:
+        pulse_bpm_windows: [94.83, 191.41, 94.83]
+        pulse_autocorr_r_windows: [0.527, 0.513, 0.581]
+        band_energy_shares_median:
+          sub: 0.389
+          bass: 0.405
+          lowmid: 0.062
+          mid: 0.068
+          high: 0.044
+          air: 0.004
+        band_energy_shares_range:
+          sub: [0.375, 0.441]
+          bass: [0.376, 0.456]
+          lowmid: [0.054, 0.071]
+          mid: [0.055, 0.095]
+          high: [0.035, 0.066]
+          air: [0.002, 0.004]
+        low_end_share_median: 0.831
+        low_end_share_range: [0.765, 0.846]
+        mid_plus_high_share_median: 0.112
+        sub_band_continuity_median: 0.923
+        sub_band_continuity_range: [0.906, 0.974]
+        sub_band_min_relative_db_median: -9.4
+        onset_density_per_s_median: 6.76
+        onset_density_per_s_range: [6.64, 6.8]
+        profile_contrast_median:
+          sub: 0.713
+          bass: 0.708
+          lowmid: 0.688
+          mid: 0.716
+          high: 0.587
+          air: 0.762
+          full: 0.559
+        profile_contrast_range_sub: [0.282, 0.8]
+        triplet_subdiv_vs_binary_flux_ratio_median: 1.068
+        triplet_subdiv_vs_binary_flux_ratio_range: [0.978, 1.157]
+        reliability: "Métriques robustes : parts spectrales, continuité sub, densité d'onsets. Le BPM ne doit pas être présenté comme établi."
+    listening:
+      performed: false
+      summary: "Aucune écoute humaine effectuée. Toutes les observations ci-dessous sont des mesures computationnelles sur les fenêtres indiquées."
+    observations:
+      - scope: "track"
+        time: "fenêtres 36.19-81.19 s, 96.52-141.52 s, 156.84-201.84 s"
+        axis: "timing"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Pouls mesuré à 94,83 / 191,41 / 94,83 (r = 0,527 / 0,513 / 0,581) : deux fenêtres choisissent la période double (≈ 95 BPM) et une la période simple (≈ 191 BPM) ; l'autocorrélation reste modérée dans les trois cas."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: "Le grave mesuré est continu (bande 30–90 Hz très soutenue) et réparti entre sub et bande 90–250 Hz. L'instabilité d'octave (95 vs 191 BPM) reflète probablement une structure d'accents alternés ou une périodicité à deux niveaux, mais ni l'une ni l'autre hypothèse n'est testable sans alignement fin et écoute."
+        confidence: "medium"
+      - scope: "track"
+        time: "fenêtres 36.19-81.19 s, 96.52-141.52 s, 156.84-201.84 s"
+        axis: "spectre"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Part 30–250 Hz : 83,1 % [76,5–84,6] ; sub 38,9 %, bande 90–250 Hz 40,5 % (répartition presque égale), médiums/aigus 11,2 %."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "medium"
+      - scope: "track"
+        time: "fenêtres 36.19-81.19 s, 96.52-141.52 s, 156.84-201.84 s"
+        axis: "grave"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Continuité 30–90 Hz : 92,3 % [90,6–97,4] des trames dans les 12 dB du pic, minimum relatif médian −9,4 dB."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "medium"
+      - scope: "track"
+        time: "fenêtres 36.19-81.19 s, 96.52-141.52 s, 156.84-201.84 s"
+        axis: "profil"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Onsets : 6,76/s [6,64–6,80]. Contraste du profil de flux sub : 0,28 à 0,80 (médiane 0,71 selon les fenêtres). Ratio 1/3–2/3 vs 1/2 : 1,07 [0,98–1,16]."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "medium"
+    segments:
+      - start: "36.19"
+        end: "81.19"
+        section_function: "analysis_window"
+        observations: []
+      - start: "96.52"
+        end: "141.52"
+        section_function: "analysis_window"
+        observations: []
+      - start: "156.84"
+        end: "201.84"
+        section_function: "analysis_window"
+        observations: []
+    limitations: ["Pas d'écoute", "pas de séparation de sources", "pouls ambigu (deux fenêtres sur trois à période double)", "trois fenêtres", "étiquette netlabel non indépendante.", "Aucune écoute : les interprétations de fonction (kick, basse, sub) sont des hypothèses non validées par écoute ou séparation de sources."]
+  - track:
+      id: "davidoid-insanity"
+      artist: "Davidoid"
+      title: "Insanity"
+      version: "Davidoid – Mechanics Neurotomy EP (tk032), fichier Insanity.mp3"
+      year: null
+      style_label: "Acidcore / Mental Tekno"
+      style_tags: "tekno; acidcore; mental tekno; mental core; acid tekno"
+      style_label_source: "Archive.org, item de netlabel Type Konnection (sujets + description « acidcore mental tekno ep »)"
+      style_confidence: "medium"
+      scene_region_period: "Netlabel Type Konnection ; année absente des métadonnées consultées"
+      source_url: "https://archive.org/details/Davidoid-MechanicsNeurotomyEp-tk032"
+      license: "CC BY-NC-ND 3.0 (http://creativecommons.org/licenses/by-nc-nd/3.0/)"
+      listened: false
+      listening_source: null
+      audio_version: "MP3 ; 6166413 octets ; 330.514286 s (ffprobe) ; débit 149256 bit/s ; flux : 44100 Hz/2 canaux"
+      audio_sha256: "1eaa56defaa370199bdfc8abcbd22198f785867337312fcf973cced082e0a745"
+      audio_md5: "35990ff7e8561656b109cf668748dcd6"
+      declared_bpm: null
+      declared_bpm_source: null
+      measured_pulse_bpm_windows: [175.19, 175.19, 175.19]
+      measured_bpm_retained: 175.19
+      bpm_status: "stable"
+      bpm_autocorr_windows: [0.51, 0.82, 0.593]
+      meter: null
+      notes: null
+    measurement:
+      tool: "Python 3.13.17 ; librosa 1.1.0 ; numpy 2.5.5 ; scipy 1.18.1 ; script groove_measure_v2.py (agrégation aggregate_v3.py)"
+      params: "sr=22050 Hz mono ; n_fft=2048 (92,9 ms) ; hop=128 (5,8 ms) ; bandes sub 30-90, bass 90-250, lowmid 250-600, mid 600-2000, high 2000-8000, air 8000-11000 Hz ; 3 fenêtres de 45 s aux fractions 15 %, 40 %, 65 % de la durée ; synthèse par médiane [min-max] ; aucune écoute"
+      windows:
+        - fraction: 0.15
+          start_s: 49.58
+          end_s: 94.58
+        - fraction: 0.4
+          start_s: 132.21
+          end_s: 177.21
+        - fraction: 0.65
+          start_s: 214.83
+          end_s: 259.83
+      summary:
+        pulse_bpm_windows: [175.19, 175.19, 175.19]
+        pulse_autocorr_r_windows: [0.51, 0.82, 0.593]
+        band_energy_shares_median:
+          sub: 0.574
+          bass: 0.138
+          lowmid: 0.041
+          mid: 0.115
+          high: 0.056
+          air: 0.056
+        band_energy_shares_range:
+          sub: [0.494, 0.604]
+          bass: [0.129, 0.17]
+          lowmid: [0.023, 0.041]
+          mid: [0.09, 0.128]
+          high: [0.048, 0.174]
+          air: [0.042, 0.078]
+        low_end_share_median: 0.733
+        low_end_share_range: [0.632, 0.744]
+        mid_plus_high_share_median: 0.171
+        sub_band_continuity_median: 0.873
+        sub_band_continuity_range: [0.865, 0.895]
+        sub_band_min_relative_db_median: -17.8
+        onset_density_per_s_median: 9.76
+        onset_density_per_s_range: [8.42, 11.04]
+        profile_contrast_median:
+          sub: 0.829
+          bass: 0.799
+          lowmid: 0.627
+          mid: 0.635
+          high: 0.612
+          air: 0.565
+          full: 0.609
+        profile_contrast_range_sub: [0.804, 0.842]
+        triplet_subdiv_vs_binary_flux_ratio_median: 0.814
+        triplet_subdiv_vs_binary_flux_ratio_range: [0.67, 0.917]
+        reliability: "Métriques robustes : BPM stable, parts spectrales, continuité sub. Indicatif : profils de flux, ratio de subdivision."
+    listening:
+      performed: false
+      summary: "Aucune écoute humaine effectuée. Toutes les observations ci-dessous sont des mesures computationnelles sur les fenêtres indiquées."
+    observations:
+      - scope: "track"
+        time: "fenêtres 49.58-94.58 s, 132.21-177.21 s, 214.83-259.83 s"
+        axis: "timing"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Pouls stable à 175,19 BPM sur les trois fenêtres (r = 0,510 / 0,820 / 0,593) : période identique, force de périodicité variable."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: "Le grave est important mais moins exclusif que dans les exemples psytrance : médiums/aigus et aigus plus présents, enveloppe sub modulée (creux à −17,8 dB). Le décalage entre flux sub et flux 90–250 Hz/aigus (quelques dizaines de ms) est compatible avec une attaque percussive suivie d'une queue grave, ou avec un départ de basse décalé ; les deux hypothèses restent ouvertes."
+        confidence: "medium"
+      - scope: "track"
+        time: "fenêtres 49.58-94.58 s, 132.21-177.21 s, 214.83-259.83 s"
+        axis: "spectre"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Part 30–250 Hz : 73,3 % [63,2–74,4] ; sub 57,4 %, bande 90–250 Hz 13,8 % ; médiums/aigus 17,1 % [13,8–30,3] ; part « air » 8–11 kHz 5,6 % (la plus élevée du corpus avec HardWarist)."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "medium"
+      - scope: "track"
+        time: "fenêtres 49.58-94.58 s, 132.21-177.21 s, 214.83-259.83 s"
+        axis: "grave"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Continuité 30–90 Hz : 87,3 % [86,5–89,5] des trames dans les 12 dB du pic, minimum relatif médian −17,8 dB."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "medium"
+      - scope: "track"
+        time: "fenêtres 49.58-94.58 s, 132.21-177.21 s, 214.83-259.83 s"
+        axis: "profil"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Onsets : 9,76/s [8,42–11,04]. Contraste sub 0,83, bande 90–250 Hz 0,80, aigus 0,61. Flux 90–250 Hz et aigus groupés au voisinage du pas 0 ; flux sub décalé (pic aux pas 2–4). Ratio 1/3–2/3 vs 1/2 : 0,81 [0,67–0,92]."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "medium"
+    segments:
+      - start: "49.58"
+        end: "94.58"
+        section_function: "analysis_window"
+        observations: []
+      - start: "132.21"
+        end: "177.21"
+        section_function: "analysis_window"
+        observations: []
+      - start: "214.83"
+        end: "259.83"
+        section_function: "analysis_window"
+        observations: []
+    limitations: ["Pas d'écoute", "pas de séparation de sources", "profil de flux relatif au flux large bande, pas à une grille métrique", "étiquette netlabel non indépendante.", "Aucune écoute : les interprétations de fonction (kick, basse, sub) sont des hypothèses non validées par écoute ou séparation de sources."]
+  - track:
+      id: "hardwarist-panic-room15"
+      artist: "The HardWarist"
+      title: "Panic Room15"
+      version: "The HardWarist – Enforcing Tribecore EP (RSKP016), piste 03, fichier 03_The_HardWarist_Panic_Room15.mp3"
+      year: 2010
+      style_label: "Tribecore (étiquettes : Experimental, Dutchcore, Tribecore, Terror)"
+      style_tags: "Experimental; Dutchcore; Tribecore; Terror"
+      style_label_source: "Archive.org, item RSKP016 (sujets, description du label Robotik-Speedcore-Killers-Productions, genre ID3) et titre de l’EP « Enforcing Tribecore EP »"
+      style_confidence: "medium"
+      scene_region_period: "Robotik-Speedcore-Killers-Productions ; publié le 2010-09-27"
+      source_url: "https://archive.org/details/RSKP016"
+      license: "CC BY-NC-ND 3.0 NL (http://creativecommons.org/licenses/by-nc-nd/3.0/nl/)"
+      listened: false
+      listening_source: null
+      audio_version: "MP3 ; 6769802 octets ; 273.281333 s (ffprobe) ; débit 198178 bit/s ; flux : 32000 Hz/2 canaux, flux annexe (image de pochette)"
+      audio_sha256: "cc00715e879623e4cb591cb365d8521d14f1681fbd9bdbb25165036804f48f3e"
+      audio_md5: "edb6f9fe83d33ae78159eb8c482ca27c"
+      declared_bpm: null
+      declared_bpm_source: null
+      measured_pulse_bpm_windows: [187.93, 187.93, 187.93]
+      measured_bpm_retained: 187.93
+      bpm_status: "stable"
+      bpm_autocorr_windows: [0.837, 0.934, 0.881]
+      meter: null
+      notes: "Durée décodée 273,28 s (ffprobe/librosa) ; le listing Archive.org indique 282,08 s. Le fichier MP3 contient une pochette embarquée (flux mjpeg) ; l'écart de durée n'est pas résolu."
+    measurement:
+      tool: "Python 3.13.17 ; librosa 1.1.0 ; numpy 2.5.5 ; scipy 1.18.1 ; script groove_measure_v2.py (agrégation aggregate_v3.py)"
+      params: "sr=22050 Hz mono ; n_fft=2048 (92,9 ms) ; hop=128 (5,8 ms) ; bandes sub 30-90, bass 90-250, lowmid 250-600, mid 600-2000, high 2000-8000, air 8000-11000 Hz ; 3 fenêtres de 45 s aux fractions 15 %, 40 %, 65 % de la durée ; synthèse par médiane [min-max] ; aucune écoute"
+      windows:
+        - fraction: 0.15
+          start_s: 40.99
+          end_s: 85.99
+        - fraction: 0.4
+          start_s: 109.31
+          end_s: 154.31
+        - fraction: 0.65
+          start_s: 177.63
+          end_s: 222.63
+      summary:
+        pulse_bpm_windows: [187.93, 187.93, 187.93]
+        pulse_autocorr_r_windows: [0.837, 0.934, 0.881]
+        band_energy_shares_median:
+          sub: 0.538
+          bass: 0.232
+          lowmid: 0.024
+          mid: 0.072
+          high: 0.107
+          air: 0.026
+        band_energy_shares_range:
+          sub: [0.506, 0.552]
+          bass: [0.229, 0.241]
+          lowmid: [0.022, 0.025]
+          mid: [0.071, 0.098]
+          high: [0.095, 0.112]
+          air: [0.018, 0.032]
+        low_end_share_median: 0.77
+        low_end_share_range: [0.735, 0.792]
+        mid_plus_high_share_median: 0.179
+        sub_band_continuity_median: 0.698
+        sub_band_continuity_range: [0.652, 0.803]
+        sub_band_min_relative_db_median: -23.9
+        onset_density_per_s_median: 8.4
+        onset_density_per_s_range: [6.91, 10.2]
+        profile_contrast_median:
+          sub: 0.688
+          bass: 0.347
+          lowmid: 0.489
+          mid: 0.427
+          high: 0.293
+          air: 0.408
+          full: 0.302
+        profile_contrast_range_sub: [0.662, 0.76]
+        triplet_subdiv_vs_binary_flux_ratio_median: 0.992
+        triplet_subdiv_vs_binary_flux_ratio_range: [0.955, 1.012]
+        reliability: "Métriques robustes : BPM stable, parts spectrales, continuité sub, densité d'onsets. Indicatif : contraste/profil de flux."
+    listening:
+      performed: false
+      summary: "Aucune écoute humaine effectuée. Toutes les observations ci-dessous sont des mesures computationnelles sur les fenêtres indiquées."
+    observations:
+      - scope: "track"
+        time: "fenêtres 40.99-85.99 s, 109.31-154.31 s, 177.63-222.63 s"
+        axis: "timing"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Pouls stable à 187,93 BPM sur les trois fenêtres (r = 0,837 / 0,934 / 0,881)."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: "Le pouls est solide et rapide ; le bas du spectre est énergique mais son enveloppe sub est interrompue/modulée à l'échelle du cycle. L'énergie relative dans les médiums et aigus est la plus forte des morceaux tekno/tribecore mesurés, ce qui est compatible avec une esthétique plus percussive/bruitiste, sans preuve d'attribution instrumentale."
+        confidence: "medium"
+      - scope: "track"
+        time: "fenêtres 40.99-85.99 s, 109.31-154.31 s, 177.63-222.63 s"
+        axis: "spectre"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Part 30–250 Hz : 77,0 % [73,5–79,2] ; sub 53,8 %, bande 90–250 Hz 23,2 % ; médiums/aigus 17,9 % ; aigus 2–8 kHz 10,7 % (part la plus élevée du corpus)."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "medium"
+      - scope: "track"
+        time: "fenêtres 40.99-85.99 s, 109.31-154.31 s, 177.63-222.63 s"
+        axis: "grave"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Continuité 30–90 Hz : 69,8 % [65,2–80,3] des trames dans les 12 dB du pic, minimum relatif médian −23,9 dB : enveloppe sub nettement plus modulée que dans les exemples psy."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "medium"
+      - scope: "track"
+        time: "fenêtres 40.99-85.99 s, 109.31-154.31 s, 177.63-222.63 s"
+        axis: "profil"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Onsets : 8,40/s [6,91–10,20]. Contraste sub 0,69, bande 90–250 Hz 0,35, aigus 0,29 : profil sub marqué mais flux 90–250 Hz peu concentré. Ratio 1/3–2/3 vs 1/2 : 0,99 [0,96–1,01]."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "medium"
+    segments:
+      - start: "40.99"
+        end: "85.99"
+        section_function: "analysis_window"
+        observations: []
+      - start: "109.31"
+        end: "154.31"
+        section_function: "analysis_window"
+        observations: []
+      - start: "177.63"
+        end: "222.63"
+        section_function: "analysis_window"
+        observations: []
+    limitations: ["Pas d'écoute", "pas de séparation de sources", "écart de durée non résolu", "trois fenêtres", "étiquettes multiples (Experimental/Dutchcore/Tribecore/Terror) qui montrent l'incertitude du classement.", "Aucune écoute : les interprétations de fonction (kick, basse, sub) sont des hypothèses non validées par écoute ou séparation de sources."]
+  - track:
+      id: "quimtek-mental-tekno-tribes"
+      artist: "QuimTek"
+      title: "Tribe On It 2014 b1"
+      version: "fichier quimtek+quimtektribeonit2014b1.mp3 (auto-publication Archive.org)"
+      year: 2014
+      style_label: "Mental Tekno / Tribe (déclaration de l’uploader)"
+      style_tags: "Quimtek (sujet) ; description « Mental Tekno Tribes »"
+      style_label_source: "Archive.org, auto-publication par « remi hettema » le 2014-01-13 : aucune étiquette de label, aucune source indépendante"
+      style_confidence: "low"
+      scene_region_period: "Auto-publication Archive.org, 2014 ; provenance faible (pas de label identifié)"
+      source_url: "https://archive.org/details/Quimtekquimtektribeonit2014b1"
+      license: "CC BY-SA 4.0 (http://creativecommons.org/licenses/by-sa/4.0/)"
+      listened: false
+      listening_source: null
+      audio_version: "MP3 ; 7775423 octets ; 485.963938 s (ffprobe) ; débit 127999 bit/s ; flux : 44100 Hz/2 canaux"
+      audio_sha256: "3047ebf74313cfee06c1ab3141a9912ec90747840eb7d863de6de8702f727703"
+      audio_md5: "4e2fb7c7fd58d23c60ae8a61eda391cd"
+      declared_bpm: null
+      declared_bpm_source: null
+      measured_pulse_bpm_windows: [195.02, 195.02, 195.02]
+      measured_bpm_retained: 195.02
+      bpm_status: "stable"
+      bpm_autocorr_windows: [0.832, 0.903, 0.841]
+      meter: null
+      notes: null
+    measurement:
+      tool: "Python 3.13.17 ; librosa 1.1.0 ; numpy 2.5.5 ; scipy 1.18.1 ; script groove_measure_v2.py (agrégation aggregate_v3.py)"
+      params: "sr=22050 Hz mono ; n_fft=2048 (92,9 ms) ; hop=128 (5,8 ms) ; bandes sub 30-90, bass 90-250, lowmid 250-600, mid 600-2000, high 2000-8000, air 8000-11000 Hz ; 3 fenêtres de 45 s aux fractions 15 %, 40 %, 65 % de la durée ; synthèse par médiane [min-max] ; aucune écoute"
+      windows:
+        - fraction: 0.15
+          start_s: 72.89
+          end_s: 117.89
+        - fraction: 0.4
+          start_s: 194.36
+          end_s: 239.36
+        - fraction: 0.65
+          start_s: 315.84
+          end_s: 360.84
+      summary:
+        pulse_bpm_windows: [195.02, 195.02, 195.02]
+        pulse_autocorr_r_windows: [0.832, 0.903, 0.841]
+        band_energy_shares_median:
+          sub: 0.302
+          bass: 0.589
+          lowmid: 0.033
+          mid: 0.034
+          high: 0.018
+          air: 0.001
+        band_energy_shares_range:
+          sub: [0.28, 0.34]
+          bass: [0.482, 0.612]
+          lowmid: [0.033, 0.08]
+          mid: [0.018, 0.146]
+          high: [0.011, 0.019]
+          air: [0.001, 0.002]
+        low_end_share_median: 0.915
+        low_end_share_range: [0.762, 0.928]
+        mid_plus_high_share_median: 0.052
+        sub_band_continuity_median: 0.78
+        sub_band_continuity_range: [0.72, 0.82]
+        sub_band_min_relative_db_median: -19.2
+        onset_density_per_s_median: 9.8
+        onset_density_per_s_range: [8.33, 10.16]
+        profile_contrast_median:
+          sub: 0.737
+          bass: 0.79
+          lowmid: 0.646
+          mid: 0.727
+          high: 0.799
+          air: 0.783
+          full: 0.633
+        profile_contrast_range_sub: [0.662, 0.741]
+        triplet_subdiv_vs_binary_flux_ratio_median: 0.905
+        triplet_subdiv_vs_binary_flux_ratio_range: [0.881, 0.917]
+        reliability: "Métriques robustes : BPM stable, parts spectrales, continuité sub. Interprétation de la répartition spectrale : hypothèse."
+    listening:
+      performed: false
+      summary: "Aucune écoute humaine effectuée. Toutes les observations ci-dessous sont des mesures computationnelles sur les fenêtres indiquées."
+    observations:
+      - scope: "track"
+        time: "fenêtres 72.89-117.89 s, 194.36-239.36 s, 315.84-360.84 s"
+        axis: "timing"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Pouls stable à 195,02 BPM sur les trois fenêtres (r = 0,832 / 0,903 / 0,841) : tempo le plus élevé du corpus."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: "Le morceau est massivement dominé par le bas du spectre, mais l'énergie est concentrée dans 90–250 Hz plutôt que sous 90 Hz. Cela peut refléter un accord plus haut du grave (kick/basse), un choix de timbre, ou un mastering différent ; les données disponibles ne permettent pas de trancher. L'étiquette « Mental Tekno / Tribe » est une autodéclaration, pas une classification vérifiée."
+        confidence: "medium"
+      - scope: "track"
+        time: "fenêtres 72.89-117.89 s, 194.36-239.36 s, 315.84-360.84 s"
+        axis: "spectre"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Part 30–250 Hz : 91,5 % [76,2–92,9], mais répartition inhabituelle : sub 30,2 %, bande 90–250 Hz 58,9 % ; médiums/aigus 5,2 % [3,7–15,6]."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "medium"
+      - scope: "track"
+        time: "fenêtres 72.89-117.89 s, 194.36-239.36 s, 315.84-360.84 s"
+        axis: "grave"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Continuité 30–90 Hz : 78,0 % [72,0–82,0] des trames dans les 12 dB du pic, minimum relatif médian −19,2 dB."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "medium"
+      - scope: "track"
+        time: "fenêtres 72.89-117.89 s, 194.36-239.36 s, 315.84-360.84 s"
+        axis: "profil"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Onsets : 9,80/s [8,33–10,16]. Contraste sub 0,74, bande 90–250 Hz 0,79, aigus 0,80. Ratio 1/3–2/3 vs 1/2 : 0,91 [0,88–0,92]."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "medium"
+    segments:
+      - start: "72.89"
+        end: "117.89"
+        section_function: "analysis_window"
+        observations: []
+      - start: "194.36"
+        end: "239.36"
+        section_function: "analysis_window"
+        observations: []
+      - start: "315.84"
+        end: "360.84"
+        section_function: "analysis_window"
+        observations: []
+    limitations: ["Pas d'écoute", "pas de séparation de sources", "provenance faible (auto-publication)", "étiquette de style non corroborée", "trois fenêtres.", "Aucune écoute : les interprétations de fonction (kick, basse, sub) sont des hypothèses non validées par écoute ou séparation de sources."]
+  - track:
+      id: "craptop-corrosive"
+      artist: "craptop"
+      title: "Corrosive"
+      version: "craptop – Corrosive (2018-2019), piste 02, fichier 02 Corrosive.mp3"
+      year: null
+      style_label: "Acidcore (étiquettes : acid; acid music; acidcore)"
+      style_tags: "acid; acid music; acidcore"
+      style_label_source: "Archive.org, item craptop_corrosive_2018-2019 (sujets + description « Hardware improvisations, recorded in 2018-2019 »)"
+      style_confidence: "low"
+      scene_region_period: "Improvisations hardware enregistrées en 2018–2019, publiées sur Archive.org le 2024-12-15 ; année de création non stockée dans le champ date"
+      source_url: "https://archive.org/details/craptop_corrosive_2018-2019"
+      license: "CC BY-NC-ND 4.0 (https://creativecommons.org/licenses/by-nc-nd/4.0/)"
+      listened: false
+      listening_source: null
+      audio_version: "MP3 ; 6834897 octets ; 231.000000 s (ffprobe) ; débit 236706 bit/s ; flux : 44100 Hz/2 canaux, flux annexe (image de pochette)"
+      audio_sha256: "0fa209830eb74bf321be79593b2619ba4c04db0e83ca3c4fd59817a94b04a40e"
+      audio_md5: "0095f44bd7d8a27c60eaf7cbe4bfead3"
+      declared_bpm: null
+      declared_bpm_source: null
+      measured_pulse_bpm_windows: [72.79, 123.05, 95.7]
+      measured_bpm_retained: null
+      bpm_status: "ambiguous_octave_or_unstable"
+      bpm_autocorr_windows: [0.687, 0.347, 0.287]
+      meter: null
+      notes: null
+    measurement:
+      tool: "Python 3.13.17 ; librosa 1.1.0 ; numpy 2.5.5 ; scipy 1.18.1 ; script groove_measure_v2.py (agrégation aggregate_v3.py)"
+      params: "sr=22050 Hz mono ; n_fft=2048 (92,9 ms) ; hop=128 (5,8 ms) ; bandes sub 30-90, bass 90-250, lowmid 250-600, mid 600-2000, high 2000-8000, air 8000-11000 Hz ; 3 fenêtres de 45 s aux fractions 15 %, 40 %, 65 % de la durée ; synthèse par médiane [min-max] ; aucune écoute"
+      windows:
+        - fraction: 0.15
+          start_s: 34.65
+          end_s: 79.65
+        - fraction: 0.4
+          start_s: 92.4
+          end_s: 137.4
+        - fraction: 0.65
+          start_s: 150.15
+          end_s: 195.15
+      summary:
+        pulse_bpm_windows: [72.79, 123.05, 95.7]
+        pulse_autocorr_r_windows: [0.687, 0.347, 0.287]
+        band_energy_shares_median:
+          sub: 0.56
+          bass: 0.211
+          lowmid: 0.125
+          mid: 0.058
+          high: 0.04
+          air: 0.006
+        band_energy_shares_range:
+          sub: [0.538, 0.571]
+          bass: [0.173, 0.223]
+          lowmid: [0.119, 0.158]
+          mid: [0.046, 0.067]
+          high: [0.035, 0.05]
+          air: [0.006, 0.014]
+        low_end_share_median: 0.771
+        low_end_share_range: [0.711, 0.794]
+        mid_plus_high_share_median: 0.098
+        sub_band_continuity_median: 0.798
+        sub_band_continuity_range: [0.67, 0.822]
+        sub_band_min_relative_db_median: -21.1
+        onset_density_per_s_median: 7.27
+        onset_density_per_s_range: [5.11, 7.89]
+        profile_contrast_median:
+          sub: 0.556
+          bass: 0.538
+          lowmid: 0.44
+          mid: 0.419
+          high: 0.45
+          air: 0.628
+          full: 0.422
+        profile_contrast_range_sub: [0.266, 0.759]
+        triplet_subdiv_vs_binary_flux_ratio_median: 0.757
+        triplet_subdiv_vs_binary_flux_ratio_range: [0.718, 0.99]
+        reliability: "Seules les parts spectrales et la continuité sub (avec prudence, période mal définie) sont descriptives ; le BPM et les profils de flux ne sont pas interprétables comme un groove établi."
+    listening:
+      performed: false
+      summary: "Aucune écoute humaine effectuée. Toutes les observations ci-dessous sont des mesures computationnelles sur les fenêtres indiquées."
+    observations:
+      - scope: "track"
+        time: "fenêtres 34.65-79.65 s, 92.4-137.4 s, 150.15-195.15 s"
+        axis: "timing"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Aucun pouls stable : 72,79 / 123,05 / 95,70 BPM estimés selon la fenêtre, avec une autocorrélation faible à très faible (r = 0,687 / 0,347 / 0,287). Aucune valeur de BPM n'est retenue."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: "Les mesures ne permettent pas d'identifier un cycle de pouls stable sur les trois fenêtres : compatible avec une improvisation hardware à tempo variable, à pouls peu marqué, ou avec une périodicité que l'autocorrélation du flux de grave ne capture pas. L'étiquette « acidcore » est une étiquette d'upload ; aucune conclusion rythmique de genre n'en est tirée."
+        confidence: "low"
+      - scope: "track"
+        time: "fenêtres 34.65-79.65 s, 92.4-137.4 s, 150.15-195.15 s"
+        axis: "spectre"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Part 30–250 Hz : 77,1 % [71,1–79,4] ; sub 56,0 %, bande 90–250 Hz 21,1 %, low-mid 250–600 Hz 12,5 %, médiums/aigus 9,8 %."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "low"
+      - scope: "track"
+        time: "fenêtres 34.65-79.65 s, 92.4-137.4 s, 150.15-195.15 s"
+        axis: "grave"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Continuité 30–90 Hz : 79,8 % [67,0–82,2] des trames dans les 12 dB du pic, minimum relatif médian −21,1 dB."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "low"
+      - scope: "track"
+        time: "fenêtres 34.65-79.65 s, 92.4-137.4 s, 150.15-195.15 s"
+        axis: "profil"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Onsets : 7,27/s [5,11–7,89]. Contraste de profil sub 0,56 (fenêtre 2 : 0,27) ; profils de flux hétérogènes. Ratio 1/3–2/3 vs 1/2 : 0,76 [0,72–0,99]."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "low"
+    segments:
+      - start: "34.65"
+        end: "79.65"
+        section_function: "analysis_window"
+        observations: []
+      - start: "92.40"
+        end: "137.40"
+        section_function: "analysis_window"
+        observations: []
+      - start: "150.15"
+        end: "195.15"
+        section_function: "analysis_window"
+        observations: []
+    limitations: ["Pas d'écoute", "pas de séparation de sources", "pouls non établi (r faible)", "la piste est une improvisation déclarée, pas un morceau composé", "étiquette de style à confiance faible", "trois fenêtres.", "Aucune écoute : les interprétations de fonction (kick, basse, sub) sont des hypothèses non validées par écoute ou séparation de sources."]
+  - track:
+      id: "mascalito-rhythmical-disorder"
+      artist: "Mascalito"
+      title: "Rhythmical Disorder"
+      version: "Mascalito – The Twilight Zone, piste 01, fichier 01 - Mascalito - Rhythmical Disorder.mp3"
+      year: 2018
+      style_label: "Psytrance Full-On / Twilight"
+      style_tags: "Full-On; Twilight"
+      style_label_source: "Ektoplazm, page de sortie « Mascalito – The Twilight Zone » (27 déc. 2018) ; style affiché sur les pages style/full-on et style/twilight"
+      style_confidence: "medium"
+      scene_region_period: "Ektoplazm (curation netlabel), 27 décembre 2018"
+      source_url: "https://ektoplazm.com/free-music/mascalito-the-twilight-zone"
+      license: "CC BY-NC 4.0 (page Ektoplazm)"
+      listened: false
+      listening_source: null
+      audio_version: "MP3 ; 18485248 octets ; 433.600023 s (ffprobe) ; débit 341056 bit/s ; flux : 44100 Hz/2 canaux, flux annexe (image de pochette)"
+      audio_sha256: "d681d97df196c6c9ef5e9970ac57de3b372dbbbec39323dd6d5b588b96b66b26"
+      audio_md5: "edda71a13d403b3704a8e00d58f7de3d"
+      declared_bpm: 150.0
+      declared_bpm_source: "Ektoplazm, page de sortie : « 01 - Rhythmical Disorder (150 BPM) »"
+      measured_pulse_bpm_windows: [149.8, 149.8, 149.8]
+      measured_bpm_retained: 149.8
+      bpm_status: "stable"
+      bpm_autocorr_windows: [0.966, 0.915, 0.925]
+      meter: null
+      notes: null
+    measurement:
+      tool: "Python 3.13.17 ; librosa 1.1.0 ; numpy 2.5.5 ; scipy 1.18.1 ; script groove_measure_v2.py (agrégation aggregate_v3.py)"
+      params: "sr=22050 Hz mono ; n_fft=2048 (92,9 ms) ; hop=128 (5,8 ms) ; bandes sub 30-90, bass 90-250, lowmid 250-600, mid 600-2000, high 2000-8000, air 8000-11000 Hz ; 3 fenêtres de 45 s aux fractions 15 %, 40 %, 65 % de la durée ; synthèse par médiane [min-max] ; aucune écoute"
+      windows:
+        - fraction: 0.15
+          start_s: 65.04
+          end_s: 110.04
+        - fraction: 0.4
+          start_s: 173.44
+          end_s: 218.44
+        - fraction: 0.65
+          start_s: 281.84
+          end_s: 326.84
+      summary:
+        pulse_bpm_windows: [149.8, 149.8, 149.8]
+        pulse_autocorr_r_windows: [0.966, 0.915, 0.925]
+        band_energy_shares_median:
+          sub: 0.662
+          bass: 0.218
+          lowmid: 0.047
+          mid: 0.048
+          high: 0.022
+          air: 0.002
+        band_energy_shares_range:
+          sub: [0.638, 0.694]
+          bass: [0.209, 0.22]
+          lowmid: [0.039, 0.048]
+          mid: [0.033, 0.066]
+          high: [0.013, 0.039]
+          air: [0.001, 0.002]
+        low_end_share_median: 0.88
+        low_end_share_range: [0.847, 0.914]
+        mid_plus_high_share_median: 0.07
+        sub_band_continuity_median: 0.921
+        sub_band_continuity_range: [0.904, 0.933]
+        sub_band_min_relative_db_median: -14.3
+        onset_density_per_s_median: 9.78
+        onset_density_per_s_range: [9.49, 9.91]
+        profile_contrast_median:
+          sub: 0.806
+          bass: 0.802
+          lowmid: 0.853
+          mid: 0.803
+          high: 0.773
+          air: 0.826
+          full: 0.742
+        profile_contrast_range_sub: [0.749, 0.825]
+        triplet_subdiv_vs_binary_flux_ratio_median: 0.809
+        triplet_subdiv_vs_binary_flux_ratio_range: [0.66, 0.89]
+        reliability: "Métriques robustes : BPM stable, parts spectrales, continuité sub, densité d'onsets. Indicatif : contraste/profil de flux."
+    listening:
+      performed: false
+      summary: "Aucune écoute humaine effectuée. Toutes les observations ci-dessous sont des mesures computationnelles sur les fenêtres indiquées."
+    observations:
+      - scope: "track"
+        time: "fenêtres 65.04-110.04 s, 173.44-218.44 s, 281.84-326.84 s"
+        axis: "timing"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Pouls stable à 149,80 BPM sur les trois fenêtres (r = 0,966 / 0,915 / 0,925), soit −0,20 BPM par rapport au BPM déclaré (150)."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: "Pouls très net, conforme au BPM déclaré. Le grave est dominant et son enveloppe reste presque continûment dans les 12 dB du pic de cycle : compatible avec un grave plein et continu (kick et basse/sub dont les enveloppes se chevauchent), plutôt qu'avec une alternance laissant un vide systématique dans le sub. La contribution respective du kick, du sub et de la bassline n'est pas identifiable ici."
+        confidence: "medium"
+      - scope: "track"
+        time: "fenêtres 65.04-110.04 s, 173.44-218.44 s, 281.84-326.84 s"
+        axis: "spectre"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Part 30–250 Hz : 88,0 % [84,7–91,4] ; sub 66,2 %, bande 90–250 Hz 21,8 %, médiums/aigus 7,0 % [4,6–10,5]."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "medium"
+      - scope: "track"
+        time: "fenêtres 65.04-110.04 s, 173.44-218.44 s, 281.84-326.84 s"
+        axis: "grave"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Continuité 30–90 Hz : 92,1 % [90,4–93,3] des trames dans les 12 dB du pic, minimum relatif médian −14,3 dB."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "medium"
+      - scope: "track"
+        time: "fenêtres 65.04-110.04 s, 173.44-218.44 s, 281.84-326.84 s"
+        axis: "profil"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Onsets : 9,78/s [9,49–9,91]. Contraste sub 0,81, bande 90–250 Hz 0,80, aigus 0,77. Ratio 1/3–2/3 vs 1/2 : 0,81 [0,66–0,89]."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "medium"
+    segments:
+      - start: "65.04"
+        end: "110.04"
+        section_function: "analysis_window"
+        observations: []
+      - start: "173.44"
+        end: "218.44"
+        section_function: "analysis_window"
+        observations: []
+      - start: "281.84"
+        end: "326.84"
+        section_function: "analysis_window"
+        observations: []
+    limitations: ["Pas d'écoute", "pas de séparation de sources", "trois fenêtres de 45 s (le reste du morceau n'est pas analysé)", "étiquette Ektoplazm non indépendante", "aucune attribution de pattern de bassline.", "Aucune écoute : les interprétations de fonction (kick, basse, sub) sont des hypothèses non validées par écoute ou séparation de sources."]
+  - track:
+      id: "intrafrekishvoid-void-momentum"
+      artist: "Intra Frekish Void"
+      title: "Void Momentum"
+      version: "Intra Frekish Void – Synthetik Innards, piste 01, fichier 01 - Intra Frekish Void - Void Momentum.mp3"
+      year: 2018
+      style_label: "Darkpsy"
+      style_tags: "Darkpsy"
+      style_label_source: "Ektoplazm, page de sortie « Intra Frekish Void – Synthetik Innards » (24 déc. 2018, publié par Psykocats) ; page style/darkpsy"
+      style_confidence: "medium"
+      scene_region_period: "Ektoplazm / Psykocats (label), 24 décembre 2018"
+      source_url: "https://ektoplazm.com/free-music/intra-frekish-void-synthetik-innards"
+      license: "CC BY-NC-SA 4.0 (page Ektoplazm)"
+      listened: false
+      listening_source: null
+      audio_version: "MP3 ; 13903872 octets ; 344.128594 s (ffprobe) ; débit 323225 bit/s ; flux : 44100 Hz/2 canaux, flux annexe (image de pochette)"
+      audio_sha256: "e21e91639f28e80d9a6d7121f443084df815b552f66803b32c1a9073c244af55"
+      audio_md5: "6d4111d8c47799458838b545cc50ece1"
+      declared_bpm: 161.8
+      declared_bpm_source: "Ektoplazm, page de sortie : « 01 - Void Momentum (161.80 BPM) »"
+      measured_pulse_bpm_windows: [161.5, 161.5, 161.5]
+      measured_bpm_retained: 161.5
+      bpm_status: "stable"
+      bpm_autocorr_windows: [0.882, 0.878, 0.901]
+      meter: null
+      notes: null
+    measurement:
+      tool: "Python 3.13.17 ; librosa 1.1.0 ; numpy 2.5.5 ; scipy 1.18.1 ; script groove_measure_v2.py (agrégation aggregate_v3.py)"
+      params: "sr=22050 Hz mono ; n_fft=2048 (92,9 ms) ; hop=128 (5,8 ms) ; bandes sub 30-90, bass 90-250, lowmid 250-600, mid 600-2000, high 2000-8000, air 8000-11000 Hz ; 3 fenêtres de 45 s aux fractions 15 %, 40 %, 65 % de la durée ; synthèse par médiane [min-max] ; aucune écoute"
+      windows:
+        - fraction: 0.15
+          start_s: 51.62
+          end_s: 96.62
+        - fraction: 0.4
+          start_s: 137.65
+          end_s: 182.65
+        - fraction: 0.65
+          start_s: 223.68
+          end_s: 268.68
+      summary:
+        pulse_bpm_windows: [161.5, 161.5, 161.5]
+        pulse_autocorr_r_windows: [0.882, 0.878, 0.901]
+        band_energy_shares_median:
+          sub: 0.671
+          bass: 0.202
+          lowmid: 0.066
+          mid: 0.038
+          high: 0.008
+          air: 0.002
+        band_energy_shares_range:
+          sub: [0.645, 0.699]
+          bass: [0.197, 0.235]
+          lowmid: [0.056, 0.074]
+          mid: [0.035, 0.051]
+          high: [0.008, 0.009]
+          air: [0.001, 0.003]
+        low_end_share_median: 0.88
+        low_end_share_range: [0.873, 0.896]
+        mid_plus_high_share_median: 0.046
+        sub_band_continuity_median: 0.94
+        sub_band_continuity_range: [0.906, 0.966]
+        sub_band_min_relative_db_median: -13.4
+        onset_density_per_s_median: 10.13
+        onset_density_per_s_range: [9.07, 10.69]
+        profile_contrast_median:
+          sub: 0.638
+          bass: 0.793
+          lowmid: 0.653
+          mid: 0.63
+          high: 0.786
+          air: 0.523
+          full: 0.609
+        profile_contrast_range_sub: [0.535, 0.692]
+        triplet_subdiv_vs_binary_flux_ratio_median: 0.92
+        triplet_subdiv_vs_binary_flux_ratio_range: [0.878, 1.025]
+        reliability: "Métriques robustes : BPM stable, parts spectrales, continuité sub, densité d'onsets. Indicatif : contraste/profil de flux."
+    listening:
+      performed: false
+      summary: "Aucune écoute humaine effectuée. Toutes les observations ci-dessous sont des mesures computationnelles sur les fenêtres indiquées."
+    observations:
+      - scope: "track"
+        time: "fenêtres 51.62-96.62 s, 137.65-182.65 s, 223.68-268.68 s"
+        axis: "timing"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Pouls stable à 161,50 BPM sur les trois fenêtres (r = 0,882 / 0,878 / 0,901), soit −0,30 BPM par rapport au BPM déclaré (161,80)."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: "Profil très proche de celui de Mascalito sur le grave (dominance + continuité sub). Le décalage entre le flux sub et les flux 90–250 Hz/aigus est compatible avec une attaque perçue avant la masse grave, ou avec un léger retard de la composante sub ; le dispositif de mesure ne permet pas de distinguer kick et basse."
+        confidence: "medium"
+      - scope: "track"
+        time: "fenêtres 51.62-96.62 s, 137.65-182.65 s, 223.68-268.68 s"
+        axis: "spectre"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Part 30–250 Hz : 88,1 % [87,3–89,6] ; sub 67,1 %, bande 90–250 Hz 20,2 %, low-mid 6,6 %, médiums/aigus 4,6 %."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "medium"
+      - scope: "track"
+        time: "fenêtres 51.62-96.62 s, 137.65-182.65 s, 223.68-268.68 s"
+        axis: "grave"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Continuité 30–90 Hz : 94,0 % [90,6–96,6] des trames dans les 12 dB du pic (la plus élevée du corpus), minimum relatif médian −13,4 dB."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "medium"
+      - scope: "track"
+        time: "fenêtres 51.62-96.62 s, 137.65-182.65 s, 223.68-268.68 s"
+        axis: "profil"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Onsets : 10,13/s [9,07–10,69]. Contraste sub 0,64, bande 90–250 Hz 0,79, aigus 0,79. Flux 90–250 Hz et aigus groupés au voisinage du pas 0 ; flux sub décalé (pic au pas 3 environ). Ratio 1/3–2/3 vs 1/2 : 0,92 [0,88–1,03]."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "medium"
+    segments:
+      - start: "51.62"
+        end: "96.62"
+        section_function: "analysis_window"
+        observations: []
+      - start: "137.65"
+        end: "182.65"
+        section_function: "analysis_window"
+        observations: []
+      - start: "223.68"
+        end: "268.68"
+        section_function: "analysis_window"
+        observations: []
+    limitations: ["Pas d'écoute", "pas de séparation de sources", "trois fenêtres", "étiquette Ektoplazm non indépendante", "profil de flux ancré sur le flux large bande (pas sur un kick identifié).", "Aucune écoute : les interprétations de fonction (kick, basse, sub) sont des hypothèses non validées par écoute ou séparation de sources."]
+  - track:
+      id: "golomp-carnival-station"
+      artist: "Golomp"
+      title: "Carnival Station"
+      version: "Golomp – Tribos do Mato, piste 01, fichier 01 - Golomp - Carnival Station.mp3"
+      year: 2018
+      style_label: "Darkpsy / Forest"
+      style_tags: "Darkpsy; Forest"
+      style_label_source: "Ektoplazm, page de sortie « Golomp – Tribos do Mato » (14 mars 2018, Grimm Records) ; pages style/darkpsy et style/forest"
+      style_confidence: "medium"
+      scene_region_period: "Ektoplazm / Grimm Records, 14 mars 2018 (tag ID3 date : 2017)"
+      source_url: "https://ektoplazm.com/free-music/golomp-tribos-do-mato"
+      license: "CC BY-NC-SA 4.0 (page Ektoplazm)"
+      listened: false
+      listening_source: null
+      audio_version: "MP3 ; 21942272 octets ; 546.000000 s (ffprobe) ; débit 321498 bit/s ; flux : 44100 Hz/2 canaux, flux annexe (image de pochette)"
+      audio_sha256: "3a3c598743406aef35faabbf044c3bdca7777e3b6cedc9e3306b77eeeae96cf9"
+      audio_md5: "60ebb6c97d3e8e53d91bd03d06dd73de"
+      declared_bpm: 147.0
+      declared_bpm_source: "Ektoplazm, page de sortie : « 01 - Golomp - Carnival Station (147 BPM) »"
+      measured_pulse_bpm_windows: [147.66, 147.66, 147.66]
+      measured_bpm_retained: 147.66
+      bpm_status: "stable"
+      bpm_autocorr_windows: [0.858, 0.808, 0.85]
+      meter: null
+      notes: null
+    measurement:
+      tool: "Python 3.13.17 ; librosa 1.1.0 ; numpy 2.5.5 ; scipy 1.18.1 ; script groove_measure_v2.py (agrégation aggregate_v3.py)"
+      params: "sr=22050 Hz mono ; n_fft=2048 (92,9 ms) ; hop=128 (5,8 ms) ; bandes sub 30-90, bass 90-250, lowmid 250-600, mid 600-2000, high 2000-8000, air 8000-11000 Hz ; 3 fenêtres de 45 s aux fractions 15 %, 40 %, 65 % de la durée ; synthèse par médiane [min-max] ; aucune écoute"
+      windows:
+        - fraction: 0.15
+          start_s: 81.9
+          end_s: 126.9
+        - fraction: 0.4
+          start_s: 218.4
+          end_s: 263.4
+        - fraction: 0.65
+          start_s: 354.9
+          end_s: 399.9
+      summary:
+        pulse_bpm_windows: [147.66, 147.66, 147.66]
+        pulse_autocorr_r_windows: [0.858, 0.808, 0.85]
+        band_energy_shares_median:
+          sub: 0.587
+          bass: 0.213
+          lowmid: 0.052
+          mid: 0.084
+          high: 0.028
+          air: 0.003
+        band_energy_shares_range:
+          sub: [0.58, 0.642]
+          bass: [0.174, 0.271]
+          lowmid: [0.048, 0.055]
+          mid: [0.07, 0.123]
+          high: [0.022, 0.042]
+          air: [0.002, 0.004]
+        low_end_share_median: 0.816
+        low_end_share_range: [0.793, 0.858]
+        mid_plus_high_share_median: 0.126
+        sub_band_continuity_median: 0.907
+        sub_band_continuity_range: [0.886, 0.933]
+        sub_band_min_relative_db_median: -13.0
+        onset_density_per_s_median: 8.71
+        onset_density_per_s_range: [8.07, 8.98]
+        profile_contrast_median:
+          sub: 0.556
+          bass: 0.594
+          lowmid: 0.292
+          mid: 0.667
+          high: 0.236
+          air: 0.31
+          full: 0.373
+        profile_contrast_range_sub: [0.399, 0.79]
+        triplet_subdiv_vs_binary_flux_ratio_median: 1.007
+        triplet_subdiv_vs_binary_flux_ratio_range: [0.818, 1.011]
+        reliability: "Métriques robustes : BPM stable, parts spectrales, continuité sub, densité d'onsets. Indicatif : contraste/profil de flux."
+    listening:
+      performed: false
+      summary: "Aucune écoute humaine effectuée. Toutes les observations ci-dessous sont des mesures computationnelles sur les fenêtres indiquées."
+    observations:
+      - scope: "track"
+        time: "fenêtres 81.9-126.9 s, 218.4-263.4 s, 354.9-399.9 s"
+        axis: "timing"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Pouls stable à 147,66 BPM sur les trois fenêtres (r = 0,858 / 0,808 / 0,850), soit +0,66 BPM par rapport au BPM déclaré (147)."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: "Même famille de mesures que les deux autres morceaux psytrance pour le grave (dominance + continuité sub), avec davantage d'énergie dans les médiums et un profil de flux plus lisse. Les étiquettes Darkpsy et Forest sont toutes deux attribuées par Ektoplazm, qui note lui-même la difficulté à distinguer Forest du Darkpsy : ce morceau ne permet pas de séparer les deux sous-styles."
+        confidence: "medium"
+      - scope: "track"
+        time: "fenêtres 81.9-126.9 s, 218.4-263.4 s, 354.9-399.9 s"
+        axis: "spectre"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Part 30–250 Hz : 81,6 % [79,3–85,8] ; sub 58,7 %, bande 90–250 Hz 21,3 %, médiums/aigus 12,6 % [9,2–15,1]."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "medium"
+      - scope: "track"
+        time: "fenêtres 81.9-126.9 s, 218.4-263.4 s, 354.9-399.9 s"
+        axis: "grave"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Continuité 30–90 Hz : 90,7 % [88,6–93,3] des trames dans les 12 dB du pic, minimum relatif médian −13,0 dB."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "medium"
+      - scope: "track"
+        time: "fenêtres 81.9-126.9 s, 218.4-263.4 s, 354.9-399.9 s"
+        axis: "profil"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Onsets : 8,71/s [8,07–8,98]. Contraste sub 0,56, bande 90–250 Hz 0,59, aigus 0,24 : profil de flux moins contrasté que Mascalito/Intra. Ratio 1/3–2/3 vs 1/2 : 1,01 [0,82–1,01]."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "medium"
+    segments:
+      - start: "81.90"
+        end: "126.90"
+        section_function: "analysis_window"
+        observations: []
+      - start: "218.40"
+        end: "263.40"
+        section_function: "analysis_window"
+        observations: []
+      - start: "354.90"
+        end: "399.90"
+        section_function: "analysis_window"
+        observations: []
+    limitations: ["Pas d'écoute", "pas de séparation de sources", "trois fenêtres", "étiquettes Darkpsy/Forest non séparables ici", "étiquette Ektoplazm non indépendante", "date ID3 (2017) différente de la date de sortie (2018).", "Aucune écoute : les interprétations de fonction (kick, basse, sub) sont des hypothèses non validées par écoute ou séparation de sources."]
+  - track:
+      id: "codetherapy-scape-from-reality"
+      artist: "Code Therapy"
+      title: "Scape From Reality"
+      version: "Code Therapy – Scape From Reality EP (DigitalDiamonds057), piste A1, fichier 01 - Code Therapy - Scape From Reality.mp3"
+      year: 2018
+      style_label: "Progressive / Techno (proxy imparfait pour Progressive Psy / Progressive Trance)"
+      style_tags: "Progressive; Techno"
+      style_label_source: "Ektoplazm, page de sortie « Code Therapy – Scape From Reality » (10 déc. 2018, Digital Diamonds) ; le texte du ZIP (DigitalDiamonds057) date l’EP du 2018-10-25"
+      style_confidence: "medium"
+      scene_region_period: "Digital Diamonds (netlabel), EP daté 2018-10-25 (texte du ZIP) / sortie Ektoplazm 10 déc. 2018"
+      source_url: "https://ektoplazm.com/free-music/code-therapy-scape-from-reality"
+      license: "CC BY-NC-ND 4.0 (page Ektoplazm) ; le texte joint au ZIP indique CC BY-NC-ND 3.0"
+      listened: false
+      listening_source: null
+      audio_version: "MP3 ; 19044352 octets ; 474.197914 s (ffprobe) ; débit 321289 bit/s ; flux : 44100 Hz/2 canaux, flux annexe (image de pochette)"
+      audio_sha256: "ed54c63307db23921f11defff8cd9c58de4c7a94977e91dcfa1fe3af60f79857"
+      audio_md5: "ed8db67d7f4aa26e3cbb16cce34ed92e"
+      declared_bpm: 128.0
+      declared_bpm_source: "Ektoplazm, page de sortie : « 01 - Code Therapy - Scape From Reality (128 BPM) »"
+      measured_pulse_bpm_windows: [127.6, 127.6, 127.6]
+      measured_bpm_retained: 127.6
+      bpm_status: "stable"
+      bpm_autocorr_windows: [0.908, 0.929, 0.816]
+      meter: null
+      notes: null
+    measurement:
+      tool: "Python 3.13.17 ; librosa 1.1.0 ; numpy 2.5.5 ; scipy 1.18.1 ; script groove_measure_v2.py (agrégation aggregate_v3.py)"
+      params: "sr=22050 Hz mono ; n_fft=2048 (92,9 ms) ; hop=128 (5,8 ms) ; bandes sub 30-90, bass 90-250, lowmid 250-600, mid 600-2000, high 2000-8000, air 8000-11000 Hz ; 3 fenêtres de 45 s aux fractions 15 %, 40 %, 65 % de la durée ; synthèse par médiane [min-max] ; aucune écoute"
+      windows:
+        - fraction: 0.15
+          start_s: 71.13
+          end_s: 116.13
+        - fraction: 0.4
+          start_s: 189.68
+          end_s: 234.68
+        - fraction: 0.65
+          start_s: 308.23
+          end_s: 353.23
+      summary:
+        pulse_bpm_windows: [127.6, 127.6, 127.6]
+        pulse_autocorr_r_windows: [0.908, 0.929, 0.816]
+        band_energy_shares_median:
+          sub: 0.769
+          bass: 0.153
+          lowmid: 0.043
+          mid: 0.019
+          high: 0.012
+          air: 0.002
+        band_energy_shares_range:
+          sub: [0.663, 0.826]
+          bass: [0.114, 0.155]
+          lowmid: [0.005, 0.099]
+          mid: [0.006, 0.087]
+          high: [0.01, 0.032]
+          air: [0.001, 0.004]
+        low_end_share_median: 0.925
+        low_end_share_range: [0.778, 0.978]
+        mid_plus_high_share_median: 0.03
+        sub_band_continuity_median: 0.543
+        sub_band_continuity_range: [0.508, 0.549]
+        sub_band_min_relative_db_median: -21.1
+        onset_density_per_s_median: 7.69
+        onset_density_per_s_range: [6.11, 8.13]
+        profile_contrast_median:
+          sub: 0.904
+          bass: 0.821
+          lowmid: 0.573
+          mid: 0.616
+          high: 0.591
+          air: 0.599
+          full: 0.525
+        profile_contrast_range_sub: [0.861, 0.91]
+        triplet_subdiv_vs_binary_flux_ratio_median: 0.762
+        triplet_subdiv_vs_binary_flux_ratio_range: [0.739, 0.819]
+        reliability: "Métriques robustes : BPM stable, parts spectrales, continuité sub. Indicatif : profils de flux, ratio de subdivision. L'interprétation « sub canalisé/gate » est une hypothèse."
+    listening:
+      performed: false
+      summary: "Aucune écoute humaine effectuée. Toutes les observations ci-dessous sont des mesures computationnelles sur les fenêtres indiquées."
+    observations:
+      - scope: "track"
+        time: "fenêtres 71.13-116.13 s, 189.68-234.68 s, 308.23-353.23 s"
+        axis: "timing"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Pouls stable à 127,60 BPM sur les trois fenêtres (r = 0,908 / 0,929 / 0,816), soit −0,40 BPM par rapport au BPM déclaré (128)."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: "Signature remarquable : le bas du spectre porte 92,5 % de l'énergie en moyenne, mais la bande 30–90 Hz n'est dans les 12 dB du pic que 54 % du temps. Autrement dit, le grave est très présent mais rythmiquement modulé/ouvert par intermittence dans le cycle — compatible avec un sub canalisé par un gate ou un espace entre les événements de grave, par opposition aux trois exemples psytrance à sub quasi continu. Cela ne prouve ni un placement « offbeat » ni une basse d'un type particulier."
+        confidence: "medium"
+      - scope: "track"
+        time: "fenêtres 71.13-116.13 s, 189.68-234.68 s, 308.23-353.23 s"
+        axis: "spectre"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Part 30–250 Hz : 92,5 % [77,8–97,8] (la plus élevée du corpus avec Emix) ; sub 76,9 %, bande 90–250 Hz 15,3 %, médiums/aigus 3,0 % [1,5–11,9]."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "medium"
+      - scope: "track"
+        time: "fenêtres 71.13-116.13 s, 189.68-234.68 s, 308.23-353.23 s"
+        axis: "grave"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Continuité 30–90 Hz : 54,3 % [50,8–54,9] des trames dans les 12 dB du pic (la plus faible du corpus), minimum relatif médian −21,1 dB : enveloppe sub fortement modulée dans le cycle."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "medium"
+      - scope: "track"
+        time: "fenêtres 71.13-116.13 s, 189.68-234.68 s, 308.23-353.23 s"
+        axis: "profil"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Onsets : 7,69/s [6,11–8,13]. Contraste sub 0,90, bande 90–250 Hz 0,82, aigus 0,59. Flux sub concentré tôt dans le cycle (pic au pas 2), flux 90–250 Hz au tout début (pas 0–1). Ratio 1/3–2/3 vs 1/2 : 0,76 [0,74–0,82]."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "medium"
+    segments:
+      - start: "71.13"
+        end: "116.13"
+        section_function: "analysis_window"
+        observations: []
+      - start: "189.68"
+        end: "234.68"
+        section_function: "analysis_window"
+        observations: []
+      - start: "308.23"
+        end: "353.23"
+        section_function: "analysis_window"
+        observations: []
+    limitations: ["Pas d'écoute", "pas de séparation de sources", "ce morceau est étiqueté Progressive/Techno, pas Progressive Trance ni Psygressive : il ne représente pas à lui seul ces sous-styles", "divergence de licence entre la page (4.0) et le texte du ZIP (3.0)", "trois fenêtres.", "Aucune écoute : les interprétations de fonction (kick, basse, sub) sont des hypothèses non validées par écoute ou séparation de sources."]
+  - track:
+      id: "marcburt-aerial-photograph-a"
+      artist: "Marc Burt & Beat Doctor"
+      title: "Aerial Photograph (Marc Burt mix)"
+      version: "Toucan Music – Aerial Photograph (archive.org item tou220), fichier tou220a.mp3 ; le tag ID3 du fichier indique « Aerial Photograph (Marc Burt mix) »"
+      year: 2006
+      style_label: "Progressive Trance"
+      style_tags: "trance; progressive; progressive trance; dance; house; club"
+      style_label_source: "Archive.org, item tou220 (sujets + description « melodic, progressive trance soundscape »)"
+      style_confidence: "medium"
+      scene_region_period: "Toucan Music / Archive.org, publié le 2006-06-26 ; Royaume-Uni (sujet « British »)"
+      source_url: "https://archive.org/details/tou220"
+      license: "CC BY-SA 2.5 (http://creativecommons.org/licenses/by-sa/2.5/)"
+      listened: false
+      listening_source: null
+      audio_version: "MP3 ; 9138176 octets ; 380.724958 s (ffprobe) ; débit 192016 bit/s ; flux : 44100 Hz/2 canaux"
+      audio_sha256: "3ae1ff35c107bec3ee6a11703da3e40f514e2353e447daaaff72a69797e3c4a3"
+      audio_md5: "ff3f23ed624a04e3118cbfbffe2a1152"
+      declared_bpm: null
+      declared_bpm_source: null
+      measured_pulse_bpm_windows: [132.51, 132.51, 132.51]
+      measured_bpm_retained: 132.51
+      bpm_status: "stable"
+      bpm_autocorr_windows: [0.845, 0.799, 0.727]
+      meter: null
+      notes: "La fenêtre unique à 45 % utilisée dans la version v1 du pipeline (171,3–231,3 s) commençait dans une transition et tombait largement dans une section à faible énergie (rms 0,036–0,095 ; part 30–250 Hz 31 % ; médiums 600–2000 Hz 60–73 %). Les trois fenêtres v3 (15/40/65 %) échantillonnent le corps du morceau ; la fenêtre 2 (152,3–197,3 s) inclut le début de cette transition."
+    measurement:
+      tool: "Python 3.13.17 ; librosa 1.1.0 ; numpy 2.5.5 ; scipy 1.18.1 ; script groove_measure_v2.py (agrégation aggregate_v3.py)"
+      params: "sr=22050 Hz mono ; n_fft=2048 (92,9 ms) ; hop=128 (5,8 ms) ; bandes sub 30-90, bass 90-250, lowmid 250-600, mid 600-2000, high 2000-8000, air 8000-11000 Hz ; 3 fenêtres de 45 s aux fractions 15 %, 40 %, 65 % de la durée ; synthèse par médiane [min-max] ; aucune écoute"
+      windows:
+        - fraction: 0.15
+          start_s: 57.1
+          end_s: 102.1
+        - fraction: 0.4
+          start_s: 152.27
+          end_s: 197.27
+        - fraction: 0.65
+          start_s: 247.44
+          end_s: 292.44
+      summary:
+        pulse_bpm_windows: [132.51, 132.51, 132.51]
+        pulse_autocorr_r_windows: [0.845, 0.799, 0.727]
+        band_energy_shares_median:
+          sub: 0.427
+          bass: 0.441
+          lowmid: 0.028
+          mid: 0.051
+          high: 0.063
+          air: 0.007
+        band_energy_shares_range:
+          sub: [0.422, 0.441]
+          bass: [0.406, 0.443]
+          lowmid: [0.021, 0.037]
+          mid: [0.026, 0.061]
+          high: [0.049, 0.067]
+          air: [0.005, 0.007]
+        low_end_share_median: 0.867
+        low_end_share_range: [0.828, 0.884]
+        mid_plus_high_share_median: 0.1
+        sub_band_continuity_median: 0.81
+        sub_band_continuity_range: [0.655, 0.893]
+        sub_band_min_relative_db_median: -34.9
+        onset_density_per_s_median: 6.33
+        onset_density_per_s_range: [3.93, 6.93]
+        profile_contrast_median:
+          sub: 0.885
+          bass: 0.895
+          lowmid: 0.774
+          mid: 0.711
+          high: 0.682
+          air: 0.773
+          full: 0.728
+        profile_contrast_range_sub: [0.817, 0.921]
+        triplet_subdiv_vs_binary_flux_ratio_median: 0.85
+        triplet_subdiv_vs_binary_flux_ratio_range: [0.78, 0.897]
+        reliability: "Métriques robustes : BPM stable, parts spectrales, continuité sub (plage large). Indicatif : densité d'onsets et profils de flux, sensibles aux transitions."
+    listening:
+      performed: false
+      summary: "Aucune écoute humaine effectuée. Toutes les observations ci-dessous sont des mesures computationnelles sur les fenêtres indiquées."
+    observations:
+      - scope: "track"
+        time: "fenêtres 57.1-102.1 s, 152.27-197.27 s, 247.44-292.44 s"
+        axis: "timing"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Pouls stable à 132,51 BPM sur les trois fenêtres (r = 0,845 / 0,799 / 0,727). Aucun BPM déclaré."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: "Le corps du morceau présente un pouls stable, un bas du spectre dominant et une modulation de sub plus marquée que dans les exemples psytrance. La chute de la fenêtre unique v1 montre qu'une seule fenêtre peut décrire une transition plutôt que le groove principal : toute annotation doit spécifier les fenêtres et, idéalement, la structure de sections."
+        confidence: "medium"
+      - scope: "track"
+        time: "fenêtres 57.1-102.1 s, 152.27-197.27 s, 247.44-292.44 s"
+        axis: "spectre"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Part 30–250 Hz : 86,7 % [82,8–88,4] ; sub 42,7 %, bande 90–250 Hz 44,1 % (répartition presque égale), médiums/aigus 10,0 %."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "medium"
+      - scope: "track"
+        time: "fenêtres 57.1-102.1 s, 152.27-197.27 s, 247.44-292.44 s"
+        axis: "grave"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Continuité 30–90 Hz : 81,0 % [65,5–89,3] des trames dans les 12 dB du pic, minimum relatif médian −34,9 dB (le plus creux du corpus) : forte variabilité entre fenêtres."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "medium"
+      - scope: "track"
+        time: "fenêtres 57.1-102.1 s, 152.27-197.27 s, 247.44-292.44 s"
+        axis: "profil"
+        layer_or_role: "mix_audio_non_separe"
+        observation: "Onsets : 6,33/s [3,93–6,93] (densité la plus faible du corpus, tirée vers le bas par la fenêtre 2 qui inclut la transition). Contraste sub 0,89, bande 90–250 Hz 0,89, aigus 0,68. Ratio 1/3–2/3 vs 1/2 : 0,85 [0,78–0,90]."
+        observation_type: "measurement"
+        evidence_level: "E1"
+        interpretation: null
+        confidence: "medium"
+    segments:
+      - start: "57.10"
+        end: "102.10"
+        section_function: "analysis_window"
+        observations: []
+      - start: "152.27"
+        end: "197.27"
+        section_function: "analysis_window"
+        observations: []
+      - start: "247.44"
+        end: "292.44"
+        section_function: "analysis_window"
+        observations: []
+    limitations: ["Pas d'écoute", "pas de séparation de sources", "pas de BPM déclaré", "trois fenêtres dont une inclut une transition", "le morceau est de la progressive trance « classique » (2006) avec description de sidechain/distorsion/filtres, il ne représente pas les sous-styles psytrance progressifs actuels", "identité du mix déduite du tag ID3 et de la taille du fichier.", "Aucune écoute : les interprétations de fonction (kick, basse, sub) sont des hypothèses non validées par écoute ou séparation de sources."]
