@@ -33,13 +33,13 @@ GTS3.createDrumEngine808 = function (ac, options) {
   function assertActive(){ if(disposed) throw new Error('DrumEngine808 disposed'); }
   function noise() {
     if (noiseBuffer) return noiseBuffer;
-    const length = Math.max(256, Math.floor((ac.sampleRate || 44100) * .35));
+    const length = Math.max(256, Math.floor((ac.sampleRate || 44100) * 1.3));
     const b = ac.createBuffer(1, length, ac.sampleRate || 44100), d = b.getChannelData(0);
     let x = 0x6d2b79f5;
     for (let i=0;i<length;i++){ x ^= x << 13; x ^= x >>> 17; x ^= x << 5; d[i] = ((x >>> 0) / 2147483648) - 1; }
     noiseBuffer = b; GTS3_DRUM_NOISE_CACHE.set(ac,b); return b;
   }
-  function track(node){ active.add(node); node.onended = () => active.delete(node); return node; }
+  function track(node){ active.add(node); node.onended = () => { active.delete(node); try{node.disconnect();}catch(e){} }; return node; }
   function env(g, t, peak, decay, floor) {
     g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(.0001,t);
     g.gain.linearRampToValueAtTime(Math.max(.0001,peak),t+.002);
@@ -52,7 +52,7 @@ GTS3.createDrumEngine808 = function (ac, options) {
     osc.frequency.setValueAtTime(base*(1+3.1*punch),t);
     osc.frequency.exponentialRampToValueAtTime(base,t+.012+.075*punch);
     env(amp,t,vel*acc*params['kick.level'],decay,.0001);
-    osc.connect(amp); amp.connect(voiceOut.kick); track(osc); track(amp);
+    osc.connect(amp); amp.connect(voiceOut.kick); track(osc);
     osc.start(t); osc.stop(t+decay+.025);
   }
   function snare(event,t) {
@@ -61,12 +61,12 @@ GTS3.createDrumEngine808 = function (ac, options) {
     osc1.type='triangle'; osc2.type='sine';
     osc1.frequency.setValueAtTime(params['snare.tune'],t); osc2.frequency.setValueAtTime(params['snare.tune']*1.48,t);
     env(tone,t,vel*acc*params['snare.level']*.45,d*.72,.0001);
-    osc1.connect(tone); osc2.connect(tone); tone.connect(voiceOut.snare); track(osc1);track(osc2);track(tone);
+    osc1.connect(tone); osc2.connect(tone); tone.connect(voiceOut.snare); track(osc1);track(osc2);
     osc1.start(t);osc2.start(t);osc1.stop(t+d+.03);osc2.stop(t+d+.03);
     const src=ac.createBufferSource(), bp=ac.createBiquadFilter(), ng=ac.createGain();
     src.buffer=noise(); bp.type='bandpass';bp.frequency.value=params['snare.tone'];bp.Q.value=.72;
     env(ng,t,vel*acc*params['snare.noise']*params['snare.level'],d,.0001);
-    src.connect(bp);bp.connect(ng);ng.connect(voiceOut.snare);track(src);track(ng);
+    src.connect(bp);bp.connect(ng);ng.connect(voiceOut.snare);track(src);
     src.start(t);src.stop(t+d+.03);
   }
   let hatOscs=null, hatNoise=null, hatMix=null, hatGate=null, hatNoiseGain=null;
@@ -93,7 +93,7 @@ GTS3.createDrumEngine808 = function (ac, options) {
     const vel=clamp(finite(event.velocity,100)/127,0,1), d=params['tom.decay'], f=params['tom.tune'];
     const o=ac.createOscillator(),g=ac.createGain();o.type='sine';
     o.frequency.setValueAtTime(f*1.65,t);o.frequency.exponentialRampToValueAtTime(f,t+.045);
-    env(g,t,vel*params['tom.level'],d,.0001);o.connect(g);g.connect(voiceOut.tom);track(o);track(g);
+    env(g,t,vel*params['tom.level'],d,.0001);o.connect(g);g.connect(voiceOut.tom);track(o);
     o.start(t);o.stop(t+d+.03);
   }
   function trigger(event,when) {
@@ -130,6 +130,7 @@ GTS3.createDrumEngine808 = function (ac, options) {
     Object.values(voiceFilter).forEach(n=>{try{n.disconnect();}catch(e){}});
     try{out.disconnect();}catch(e){};disposed=true;
   }
-  return {out,voiceOut,SCHEMA:specs,VOICE_IDS:['kick','snare','hat','tom'],trigger,setParam,getParam,getParams,allNotesOff,dispose,
+  const schema=Object.create(null);Object.keys(specs).forEach(k=>schema[k]={min:specs[k][0],max:specs[k][1],default:specs[k][2]});
+  return {out,voiceOut,SCHEMA:schema,VOICE_IDS:['kick','snare','hat','tom'],trigger,setParam,getParam,getParams,allNotesOff,dispose,
     get disposed(){return disposed;},get activeNodeCount(){return active.size;},get engineId(){return 'drum-808-v1';}};
 };
