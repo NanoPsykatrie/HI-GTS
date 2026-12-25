@@ -1,0 +1,230 @@
+/* HI-GTS P0/P1 — intégration runtime Dual Acid dans le scheduler historique.
+   Les pistes V3 Acid revendiquées sont jouées par leurs instances propres.
+   Les autres rôles restent sur le chemin V2/GTS Synth existant. */
+const V3DUAL = { manager: null, dirty: true, ready: false, panel: null, error: null };
+
+function v3DualManager() {
+  if (!ac) initAudio();
+  if (!V3DUAL.manager || V3DUAL.manager.disposed) {
+    V3DUAL.manager = GTS3.createAcidRuntimeManager({
+      ac,
+      createEngine: (ctx) => GTS3.synth.create(ctx),
+      paramSchema: GTS3.synth.BYID,
+      destination: ac.destination
+    });
+  }
+  return V3DUAL.manager;
+}
+
+function v3DualHydrate() {
+  if (!S) return false;
+  const instances = Array.isArray(S.v3instances) ? S.v3instances : [];
+  const tracks = Array.isArray(S.v3tracks) ? S.v3tracks : [];
+  if (!instances.length && !tracks.length) {
+    if (V3DUAL.manager && V3DUAL.manager.current) {
+      const empty = V3DUAL.manager.hydrate([], []);
+      V3DUAL.dirty = false;
+      V3DUAL.ready = !!empty.ok;
+      return !!empty.ok;
+    }
+    V3DUAL.dirty = false; V3DUAL.ready = false; return true;
+  }
+  try {
+    const m = v3DualManager();
+    const result = m.hydrate(instances, tracks);
+    V3DUAL.dirty = !result.ok;
+    V3DUAL.ready = !!result.ok && !!m.current && m.current.hostCount > 0;
+    V3DUAL.error = result.ok ? null : result.error;
+    if (!result.ok && typeof msg === 'function') msg('Dual Acid : hydratation refusée — ' + result.error + '. Le runtime précédent est préservé ; le chemin historique reste disponible.');
+    if (result.ok && result.notes && result.notes.length && typeof msg === 'function') msg('Dual Acid prêt.' + noteSummary(result.notes));
+    return !!result.ok;
+  } catch (e) {
+    V3DUAL.dirty = true; V3DUAL.ready = false;
+    V3DUAL.error = e && e.message ? e.message : String(e);
+    if (typeof msg === 'function') msg('Dual Acid : ' + V3DUAL.error);
+    return false;
+  }
+}
+
+function v3DualHasAcid() {
+  return !!(V3DUAL.ready && V3DUAL.manager && V3DUAL.manager.current &&
+    V3DUAL.manager.claimRoles().includes('acid'));
+}
+
+/* Installé après ui5 : on garde son chemin V2 pour les rôles non revendiqués.
+   Seuls les événements Acid historiques sont temporairement filtrés pendant cet appel. */
+const v3DualPreviousScheduleTick = scheduleTick;
+scheduleTick = function (tk, t0) {
+  if (!internal || !ac || !S || !Array.isArray(S.v3instances) || !S.v3instances.length) {
+    return v3DualPreviousScheduleTick(tk, t0);
+  }
+  if (V3DUAL.dirty || !V3DUAL.ready) v3DualHydrate();
+  const useV3 = v3DualHasAcid();
+  if (!useV3) return v3DualPreviousScheduleTick(tk, t0);
+
+  const originalTickEvents = tickEvents;
+  tickEvents = function () {
+    return originalTickEvents.apply(this, arguments).filter(e => e.id !== 'acid');
+  };
+  try {
+    v3DualPreviousScheduleTick(tk, t0);
+  } finally {
+    tickEvents = originalTickEvents;
+  }
+
+  const sd = stepSec(S.bpm);
+  const when = t0 + swingOff(S, tk) * sd;
+  V3DUAL.manager.current.processTick(S, tk, when, sd, S.seed);
+};
+
+/* Hydrate avant le premier tick programmé. L'ancien scheduler a déjà créé AudioContext,
+   défini PS et démarré sa pompe ; le premier tick arrive ensuite via le timer de 25 ms. */
+const v3DualPreviousStartPlay = startPlay;
+startPlay = function () {
+  v3DualPreviousStartPlay();
+  V3DUAL.dirty = true;
+  v3DualHydrate();
+};
+
+/* Les remplacements de projet (import, undo/redo) invalident les séquences compilées.
+   La reconstruction est atomique via createAcidRuntimeManager.hydrate(). */
+setTimeout(() => {
+  if (typeof adoptState === 'function') {
+    const previous = adoptState;
+    adoptState = function () {
+      const result = previous.apply(this, arguments);
+      if (result) { V3DUAL.dirty = true; if (ac) v3DualHydrate(); v3DualRender(); }
+      return result;
+    };
+  }
+  if (typeof restoreState === 'function') {
+    const previous = restoreState;
+    restoreState = function () {
+      const result = previous.apply(this, arguments);
+      V3DUAL.dirty = true;
+      if (ac) v3DualHydrate();
+      v3DualRender();
+      return result;
+    };
+  }
+}, 0);
+
+function v3DualSourcePattern() {
+  const source = S && Array.isArray(S.tracks) ? S.tracks.find(t => t.id === 'acid') : null;
+  const length = source && Number.isInteger(source.len) ? source.len : 16;
+  const steps = Array.from({ length }, (_, i) => {
+    const s = source && source.steps && source.steps[i] ? source.steps[i] : {};
+    const note = source && s.on && typeof pitch === 'function' ? pitch(S, source, s) : 45;
+    return {
+      on: !!s.on, note: Number.isFinite(note) ? note : 45,
+      velocity: Math.max(1, Math.min(127, Math.round(Number(s.v) || 100))),
+      duration: Math.max(0.01, Number(s.l) || 1),
+      accent: !!s.a, slide: !!s.s,
+      probability: s.p === undefined ? 100 : Math.max(0, Math.min(100, Number(s.p) || 0)),
+      offset: 0, ratchet: 1, n: 0
+    };
+  });
+  return { length, steps };
+}
+
+function v3DualCreatePair() {
+  if (!S) return;
+  if (playing) { msg('Arrête la lecture avant de modifier les instances Dual Acid.'); return; }
+  const stamp = Date.now().toString(36);
+  const pattern = v3DualSourcePattern();
+  S.v3instances = Array.isArray(S.v3instances) ? S.v3instances.slice() : [];
+  S.v3tracks = Array.isArray(S.v3tracks) ? S.v3tracks.slice() : [];
+  ['A', 'B'].forEach((letter, index) => {
+    const instanceId = 'acid-' + letter + '-' + stamp;
+    const trackId = 'track-' + instanceId;
+    const defaults = {};
+    defaults['acid.cut'] = index === 0 ? 0.68 : 0.32;
+    S.v3instances.push({ instanceId, engineId: 'gts-synth', params: defaults });
+    S.v3tracks.push({
+      trackId, instrumentId: instanceId, roleId: 'acid', name: 'Acid ' + letter,
+      enabled: true,
+      generator: { type: 'manual', id: 'dual-acid', params: {} },
+      pattern: { patternId: trackId + ':pattern', length: pattern.length, steps: pattern.steps.map(s => Object.assign({}, s)) },
+      instrument: { family: 'synth', engineId: 'gts-synth', presetId: null, params: {} },
+      mixer: { gain: 1, pan: 0, mute: false, solo: false, groupId: null, sends: {} },
+      midi: { enabled: false, port: '', channel: 1 }
+    });
+  });
+  V3DUAL.dirty = true;
+  changed();
+  v3DualRender();
+  msg('Deux instances Acid indépendantes ajoutées. Leurs paramètres et patterns sont séparés ; lance la lecture pour les hydrater.');
+}
+
+function v3DualUpdate(instanceId, key, value) {
+  const instance = (S.v3instances || []).find(x => x.instanceId === instanceId);
+  if (!instance) return;
+  const schema = GTS3.synth.BYID[key];
+  if (!schema || !Number.isFinite(Number(value))) return;
+  const v = Math.max(schema.min, Math.min(schema.max, Number(value)));
+  instance.params = Object.assign({}, instance.params, { [key]: v });
+  if (V3DUAL.ready && V3DUAL.manager) V3DUAL.manager.setParam(instanceId, key, v);
+  changed();
+}
+
+function v3DualUpdateMix(instanceId, key, value) {
+  const track = (S.v3tracks || []).find(x => x.instrumentId === instanceId);
+  if (!track) return;
+  if (key === 'mute') {
+    track.mixer.mute = !!value;
+    if (V3DUAL.ready && V3DUAL.manager) V3DUAL.manager.setMute(instanceId, !!value);
+  } else {
+    track.mixer.gain = Math.max(0, Math.min(4, Number(value) || 0));
+    if (V3DUAL.ready && V3DUAL.manager) V3DUAL.manager.setGain(instanceId, track.mixer.gain);
+  }
+  changed();
+}
+
+function v3DualRender() {
+  const box = V3DUAL.panel;
+  if (!box || !S) return;
+  box.textContent = '';
+  const rows = [];
+  const tracks = Array.isArray(S.v3tracks) ? S.v3tracks : [];
+  const instances = Array.isArray(S.v3instances) ? S.v3instances : [];
+  tracks.forEach(track => {
+    const instance = instances.find(x => x.instanceId === track.instrumentId);
+    if (!instance || track.roleId !== 'acid') return;
+    const schemaCut = GTS3.synth.BYID['acid.cut'];
+    const schemaRes = GTS3.synth.BYID['acid.res'];
+    const cut = instance.params['acid.cut'] === undefined ? schemaCut.def : instance.params['acid.cut'];
+    const res = instance.params['acid.res'] === undefined ? schemaRes.def : instance.params['acid.res'];
+    const gain = track.mixer && track.mixer.gain !== undefined ? track.mixer.gain : 1;
+    const mute = !!(track.mixer && track.mixer.mute);
+    const field = (label, input) => h('label', { class: 'f' }, h('span', { class: 'lbl', text: label }), input);
+    const cutInput = h('input', { type: 'range', min: schemaCut.min, max: schemaCut.max, step: 'any', value: cut, 'aria-label': track.name + ' cutoff', oninput: e => v3DualUpdate(instance.instanceId, 'acid.cut', e.target.value) });
+    const resInput = h('input', { type: 'range', min: schemaRes.min, max: schemaRes.max, step: 'any', value: res, 'aria-label': track.name + ' resonance', oninput: e => v3DualUpdate(instance.instanceId, 'acid.res', e.target.value) });
+    const gainInput = h('input', { type: 'range', min: 0, max: 4, step: '0.01', value: gain, 'aria-label': track.name + ' gain', oninput: e => v3DualUpdateMix(instance.instanceId, 'gain', e.target.value) });
+    const muteInput = h('input', { type: 'checkbox', checked: mute ? '' : null, 'aria-label': track.name + ' mute', onchange: e => v3DualUpdateMix(instance.instanceId, 'mute', e.target.checked) });
+    rows.push(h('div', { class: 'row', style: 'align-items:end;gap:12px;flex-wrap:wrap' },
+      h('strong', { text: track.name }),
+      field('Cutoff', cutInput), field('Résonance', resInput), field('Gain', gainInput),
+      h('label', { class: 'chk' }, muteInput, ' Mute'),
+      h('span', { class: 'v3tag', text: V3DUAL.ready && V3DUAL.manager.get(instance.instanceId) ? 'READY' : 'À hydrater' })
+    ));
+  });
+  box.append(
+    h('h2', {}, 'Dual Acid runtime ', h('span', { class: 'v3tag', text: 'instances V3 indépendantes' })),
+    h('p', { class: 'hint', text: 'Chaque piste V3 possède son propre moteur, ses paramètres, son pattern et son gain. Les autres pistes continuent sur le chemin historique.' }),
+    h('div', { class: 'row' },
+      h('button', { class: 'btn', type: 'button', text: 'Créer deux Acid indépendants', disabled: !!playing, onclick: v3DualCreatePair }),
+      h('span', { class: 'v3tag', text: instances.length + ' instance(s) persistée(s) · ' + (V3DUAL.ready ? 'runtime prêt' : 'runtime non hydraté') })
+    ),
+    ...rows
+  );
+}
+
+function v3DualInit() {
+  const box = document.createElement('section');
+  box.className = 'panel'; box.id = 'v3dualacid';
+  const after = document.getElementById('i5panel') || document.getElementById('v3panel');
+  if (after && after.parentNode) after.after(box); else document.body.append(box);
+  V3DUAL.panel = box;
+  v3DualRender();
+}
+setTimeout(v3DualInit, 0);
