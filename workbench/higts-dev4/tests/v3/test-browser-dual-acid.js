@@ -85,7 +85,15 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
   });
   ok(afterDispose.hosts.length === 1 && afterDispose.hosts[0] === setup.ids[1] && afterDispose.rms > 1e-5,
     'dispose A : B reste vivant et sa sortie audio continue');
-  await page.evaluate(() => { stopPlay(); });
+  const panicCount = await page.evaluate(id => {
+    const engine = V3DUAL.manager.get(id).engine;
+    const original = engine.allNotesOff.bind(engine);
+    let count = 0;
+    engine.allNotesOff = (...args) => { count++; return original(...args); };
+    stopPlay();
+    return count;
+  }, setup.ids[1]);
+  ok(panicCount === 1, 'Stop transport envoie allNotesOff à l’instance V3 encore active');
   ok(errors.length === 0, 'aucune erreur JavaScript' + (errors.length ? ' : ' + errors.join(' | ') : ''));
   await browser.close();
   console.log(fail ? fail + ' échec(s) sur ' + (pass + fail) : 'tout est vert (' + pass + ')');
