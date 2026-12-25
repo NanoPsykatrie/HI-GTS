@@ -55,7 +55,7 @@ function v3DualHasAcid() {
    Seuls les événements Acid historiques sont temporairement filtrés pendant cet appel. */
 const v3DualPreviousScheduleTick = scheduleTick;
 scheduleTick = function (tk, t0) {
-  if (!internal || !ac || !S || !Array.isArray(S.v3instances) || !S.v3instances.length) {
+  if (!internal || !ac || (typeof I5 !== 'undefined' && I5.snd !== 'gts') || !S || !Array.isArray(S.v3instances) || !S.v3instances.length) {
     return v3DualPreviousScheduleTick(tk, t0);
   }
   if (V3DUAL.dirty || !V3DUAL.ready) v3DualHydrate();
