@@ -72,7 +72,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     const attach = h => { const an = ac.createAnalyser(); an.fftSize = 2048; const silent = ac.createGain(); silent.gain.value = 0; h.gainNode.connect(an); an.connect(silent); silent.connect(ac.destination); return an; };
     window.__dualAnalyzers = [attach(a), attach(b)];
     return { ids, enginesDistinct: a.engine !== b.engine, gainsDistinct: a.gainNode !== b.gainNode,
-      bindings: m.bindings.length, dispatches: m.registry.list().map(x => x.dispatches) };
+      bindings: V3DUAL.manager.bindings.length, dispatches: m.registry.list().map(x => x.dispatches) };
   });
   ok(setup.enginesDistinct && setup.gainsDistinct && setup.bindings === 2,
     'runtime : deux moteurs, deux GainNode et deux liaisons distincts');
