@@ -91,6 +91,16 @@ startPlay = function () {
   v3DualHydrate();
 };
 
+/* Stop doit aussi couper les voix des instances V3. Le transport V2 arrête son timer,
+   mais ne connaît pas ces moteurs indépendants : on leur envoie donc un panic ciblé. */
+const v3DualPreviousStopPlay = stopPlay;
+stopPlay = function () {
+  v3DualPreviousStopPlay();
+  if (V3DUAL.manager && V3DUAL.manager.current && V3DUAL.manager.current.registry) {
+    V3DUAL.manager.current.registry.allNotesOff();
+  }
+};
+
 /* Les remplacements de projet (import, undo/redo) invalident les séquences compilées.
    La reconstruction est atomique via createAcidRuntimeManager.hydrate(). */
 setTimeout(() => {
