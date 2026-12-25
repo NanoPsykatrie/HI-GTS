@@ -33,6 +33,8 @@ GTS3.PolySynthParams = (() => {
     if (d.min === undefined && d.type === 'number') d.min = 0;
     if (d.max === undefined && d.type === 'number') d.max = 1;
     if (d.label === undefined) d.label = name;
+    if (Array.isArray(d.values)) d.values = Object.freeze(d.values.slice());
+    if (d.type === 'matrix') d.default = Object.freeze([]);
     SPEC_LIST.push(d); SPECS[name] = d; return d;
   };
   const num = (name, group, def, min, max, extra) => desc(name, group, 'number', def, Object.assign({ min, max }, extra || {}));
@@ -165,6 +167,8 @@ GTS3.PolySynthParams = (() => {
 
   const SPEC = Object.create(null);
   for (const d of SPEC_LIST) SPEC[d.name] = Object.freeze(d);
+  Object.freeze(SPEC);
+  Object.freeze(SPEC_LIST);
   const clone = v => Array.isArray(v) ? v.map(clone) : (v && typeof v === 'object' ? Object.assign({}, v) : v);
   const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 
@@ -187,7 +191,7 @@ GTS3.PolySynthParams = (() => {
       case 'bool': return typeof value === 'boolean' ? { ok: true, value } : { ok: false };
       case 'int': {
         if (typeof value !== 'number' || !Number.isFinite(value)) return { ok: false };
-        return { ok: true, value: clamp(Math.round(value), d.min, d.max) };
+        return { ok: true, value: clamp(Math.round(value), d.min, d.max), clamped: value < d.min || value > d.max };
       }
       case 'number': {
         if (typeof value !== 'number' || !Number.isFinite(value)) return { ok: false };
@@ -219,7 +223,10 @@ GTS3.PolySynthParams = (() => {
         const rows = [];
         for (let i = 0; i < raw.length && rows.length < MAX_MATRIX_ROWS; i++) {
           const r = validRow(raw[i], false);
-          if (r) rows.push(r); else notes.push('modMatrix[' + i + '] invalide : ligne ignorée.');
+          if (r) {
+            if (raw[i].depth !== r.depth) notes.push('modMatrix[' + i + '] depth hors plage : borné.');
+            rows.push(r);
+          } else notes.push('modMatrix[' + i + '] invalide : ligne ignorée.');
         }
         if (raw.length > MAX_MATRIX_ROWS) notes.push('modMatrix tronqué à ' + MAX_MATRIX_ROWS + ' lignes.');
         out.modMatrix = rows; continue;
@@ -234,6 +241,7 @@ GTS3.PolySynthParams = (() => {
 
   /* Applique UN paramètre sur place. Retourne {ok, value?, error?} sans lever d'exception. */
   function applyParam(params, name, value) {
+    if (params === null || typeof params !== 'object' || Array.isArray(params)) return { ok: false, error: 'invalid params target' };
     const d = SPECS[name];
     if (!d) return { ok: false, error: 'unknown parameter: ' + name };
     const v = validateValue(d, value);
@@ -262,9 +270,10 @@ GTS3.PolySynthParams = (() => {
   }
 
   function activeOscCount(params) {
+    if (params === null || typeof params !== 'object') return 0;
     let n = 0;
-    for (let i = 1; i <= 3; i++) if (params['osc' + i + '.enabled']) n++;
-    return n || 1;
+    for (let i = 1; i <= 3; i++) if (params['osc' + i + '.enabled'] === true) n++;
+    return n;
   }
 
   function descriptors() {

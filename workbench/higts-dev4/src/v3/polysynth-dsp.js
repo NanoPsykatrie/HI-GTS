@@ -24,6 +24,7 @@ GTS3.PolySynthDSP = (() => {
 
   /* PolyBLEP : résidu de correction aux transitions (t dans [0,1), dt = fréquence / sampleRate). */
   function polyBlep(t, dt) {
+    if (!(t >= 0 && t < 1) || !(dt > 0 && dt < 0.5)) return 0;
     if (t < dt) { t /= dt; return t + t - t * t - 1; }
     if (t > 1 - dt) { t = (t - 1) / dt; return t * t + t + t + 1; }
     return 0;
@@ -50,7 +51,11 @@ GTS3.PolySynthDSP = (() => {
   /* dt : 1/sampleRate ; a,d,r en secondes ; s niveau 0..1. Retourne la valeur courante. */
   Env.prototype.tick = function (dt, a, d, s, r) {
     if (this.stage === 0) return 0;
-    a = a < 0.0005 ? 0.0005 : a; d = d < 0.001 ? 0.001 : d; r = r < 0.001 ? 0.001 : r;
+    if (!(dt > 0) || !Number.isFinite(dt)) return this.value;
+    a = Number.isFinite(a) && a >= 0.0005 ? a : 0.0005;
+    d = Number.isFinite(d) && d >= 0.001 ? d : 0.001;
+    r = Number.isFinite(r) && r >= 0.001 ? r : 0.001;
+    if (!Number.isFinite(s)) s = 0;
     s = clamp(s, 0, 1);
     if (this.stage === 1) {
       this.value += dt / a;
@@ -71,7 +76,11 @@ GTS3.PolySynthDSP = (() => {
   };
 
   /* LFO : sine=0, triangle=1, square=2, saw=3, random/S&H=4. */
-  function Lfo(seed) { this.phase = 0; this.sh = 0; this.rng = new Rng(seed || 1); this.value = 0; }
+  function Lfo(seed) {
+    this.phase = 0; this.value = 0;
+    this.rng = new Rng(seed === undefined ? 1 : seed);
+    this.sh = this.rng.next();
+  }
   Lfo.prototype.reset = function (phase, seed) {
     this.phase = phase - Math.floor(phase); if (!Number.isFinite(this.phase)) this.phase = 0;
     if (seed !== undefined) this.rng.reseed(seed);
@@ -79,16 +88,19 @@ GTS3.PolySynthDSP = (() => {
     this.value = 0; return this;
   };
   Lfo.prototype.step = function (inc, waveId, depth) {
+    if (!Number.isFinite(inc)) inc = 0;
     let p = this.phase + inc;
-    if (p >= 1) { p -= Math.floor(p); this.sh = this.rng.next(); }
+    if (p < 0 || p >= 1) { p -= Math.floor(p); this.sh = this.rng.next(); }
     this.phase = p;
+    if (!Number.isFinite(depth)) depth = 0;
     let v;
     switch (waveId) {
       case 0: v = Math.sin(TAU * p); break;
       case 1: v = 1 - 4 * Math.abs(p - 0.5); break;
       case 2: v = p < 0.5 ? 1 : -1; break;
       case 3: v = p * 2 - 1; break;
-      default: v = this.sh; break;
+      case 4: v = this.sh; break;
+      default: v = 0; break;
     }
     this.value = v * depth;
     return this.value;
@@ -116,6 +128,9 @@ GTS3.PolySynthDSP = (() => {
   }
   /* Coefficients SVF : cutoff en Hz, resonance 0..1. Q monte jusqu'à ~25 (k mini ~0.04), stable. */
   function svfCoeffs(cutoff, resonance, sr) {
+    if (typeof sr !== 'number' || !Number.isFinite(sr) || sr <= 0) sr = 48000;
+    if (typeof cutoff !== 'number' || Number.isNaN(cutoff)) cutoff = 1000;
+    if (typeof resonance !== 'number' || !Number.isFinite(resonance)) resonance = 0;
     const fc = clamp(cutoff, 10, sr * 0.49);
     const r = clamp(resonance, 0, 1);
     const q = 0.5 + 24.5 * r * r;
@@ -127,12 +142,21 @@ GTS3.PolySynthDSP = (() => {
     return { a1, a2, a3, k };
   }
   function driveInput(x, drive) {
-    if (drive <= 0) return x;
+    if (typeof x !== 'number' || Number.isNaN(x)) return 0;
+    if (x === Infinity) return 1;
+    if (x === -Infinity) return -1;
+    if (typeof drive !== 'number' || !Number.isFinite(drive) || drive <= 0) return x;
+    if (drive > 1) drive = 1;
     const pre = 1 + drive * 15;
-    return Math.tanh(x * pre) / Math.sqrt(pre);
+    const w = Math.tanh(x * pre) / Math.sqrt(pre);
+    return x * (1 - drive) + w * drive;
   }
   function saturateOutput(y, sat) {
-    if (sat <= 0) return y;
+    if (typeof y !== 'number' || Number.isNaN(y)) return 0;
+    if (y === Infinity) return 1;
+    if (y === -Infinity) return -1;
+    if (typeof sat !== 'number' || !Number.isFinite(sat) || sat <= 0) return y;
+    if (sat > 1) sat = 1;
     const w = Math.tanh(y * 3) / Math.tanh(3);
     return y * (1 - sat) + w * sat;
   }
