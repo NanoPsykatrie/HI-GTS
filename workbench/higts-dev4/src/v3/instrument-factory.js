@@ -1,0 +1,374 @@
+/* GTS V3 - Factory d'instances d'instruments + gestionnaire d'hydratation atomique (P0/P1 Dual Acid).
+   Aucun acces aux globaux du navigateur : l'AudioContext (`ac`), la fabrique de moteur (`createEngine`) et le schema
+   de parametres (`paramSchema`) sont INJECTES. Testable avec des doubles en Node et avec un vrai contexte Web Audio.
+   Graphe par instance : engine.out -> GainNode(instance) -> Common Sum -> destination (hors de ce module pour la somme).
+   Une instance vivante n'est jamais serialisee : le descripteur {instanceId, engineId, params} est la seule source. */
+GTS3.createInstrumentFactory = function (options) {
+  options = options || {};
+  const ac = options.ac;
+  if (!ac || typeof ac.createGain !== 'function') throw new TypeError('createInstrumentFactory : ac (AudioContext) requis');
+  const createEngine = options.createEngine;
+  if (typeof createEngine !== 'function') throw new TypeError('createInstrumentFactory : createEngine requis');
+  const paramSchema = options.paramSchema || null;
+  const ENGINE_ID = 'gts-synth';
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const validId = x => typeof x === 'string' && x.trim().length > 0 && x.trim().length <= 120;
+  const registry = options.registry || GTS3.createInstrumentRegistry({
+    onError: info => { if (typeof options.onError === 'function') options.onError(info); }
+  });
+  const runtime = GTS3.createInstrumentRuntime({ registry });
+  const ownsOutput = !options.output;
+  const output = options.output || ac.createGain();
+  if (!output || typeof output.connect !== 'function') throw new TypeError('createInstrumentFactory : sortie commune invalide');
+  const hosts = new Map();
+  const disposedHosts = [];
+  let attached = false, disposed = false, compiled = null, boundTrackIds = [];
+  const now = () => Number.isFinite(ac.currentTime) ? ac.currentTime : 0;
+  const assertActive = () => { if (disposed) throw new Error('instrument factory disposed'); };
+
+  function ramp(param, value, when) {
+    if (!param) return;
+    const t = when === undefined || when === null ? now() : Math.max(now(), Number(when) || 0);
+    if (typeof param.cancelScheduledValues === 'function') { try { param.cancelScheduledValues(t); } catch (e) { /* ignore */ } }
+    if (typeof param.setTargetAtTime === 'function') param.setTargetAtTime(value, t, 0.012);
+    else if (typeof param.setValueAtTime === 'function') param.setValueAtTime(value, t);
+    else param.value = value;
+  }
+
+  function cleanup(engine, gainNode, registered, instanceId, when) {
+    if (registered) { try { registry.unregister(instanceId, when); return; } catch (e) { /* fall through */ } }
+    if (engine) {
+      if (typeof engine.allNotesOff === 'function') { try { engine.allNotesOff(when); } catch (e) { /* ignore */ } }
+      if (typeof engine.dispose === 'function') { try { engine.dispose(when); } catch (e) { /* ignore */ } }
+    }
+    if (gainNode && typeof gainNode.disconnect === 'function') { try { gainNode.disconnect(); } catch (e) { /* ignore */ } }
+  }
+
+  function create(spec, binding, opts) {
+    assertActive();
+    opts = opts || {};
+    if (!spec || typeof spec !== 'object') throw new TypeError('instance : descripteur objet attendu');
+    if (!validId(spec.instanceId)) throw new TypeError('instance : instanceId invalide');
+    const instanceId = spec.instanceId.trim();
+    if (spec.engineId !== ENGINE_ID) throw new TypeError('instance ' + instanceId + ' : engineId non pris en charge (' + JSON.stringify(spec.engineId) + ')');
+    if (hosts.has(instanceId)) throw new Error('instance deja active : ' + instanceId);
+    const params = spec.params === undefined ? {} : spec.params;
+    if (!params || typeof params !== 'object' || Array.isArray(params)) throw new TypeError('instance ' + instanceId + ' : params objet attendu');
+    const b = binding || {};
+    if (!validId(b.trackId)) throw new TypeError('instance ' + instanceId + ' : trackId requis');
+    const trackId = b.trackId.trim();
+    const roleId = b.roleId === undefined ? 'acid' : b.roleId;
+    if (roleId !== 'acid') throw new TypeError('instance ' + instanceId + ' : role acid uniquement en P0/P1');
+    let gain = b.gain === undefined ? 1 : Number(b.gain);
+    if (!Number.isFinite(gain)) throw new TypeError('instance ' + instanceId + ' : gain invalide');
+    gain = clamp(gain, 0, 4);
+    const mute = !!b.mute;
+    const when = opts.when === undefined ? now() : Math.max(now(), Number(opts.when) || 0);
+    let engine = null, gainNode = null, registered = false;
+    const steps = [];
+    try {
+      engine = createEngine(ac, {});
+      steps.push('engine-created');
+      if (!engine || typeof engine.trigger !== 'function' || typeof engine.setParam !== 'function' || typeof engine.dispose !== 'function' || !engine.out) {
+        throw new TypeError('moteur invalide (trigger, setParam, dispose, out attendus)');
+      }
+      const keys = Object.keys(params);
+      for (const k of keys) {
+        const v = params[k];
+        if (typeof v !== 'number' || !Number.isFinite(v)) throw new TypeError('parametre invalide : ' + k);
+        if (paramSchema && !own(paramSchema, k)) throw new TypeError('parametre inconnu : ' + k);
+        const ok = engine.setParam(k, v);
+        if (ok === false) throw new Error('parametre refuse par le moteur : ' + k);
+      }
+      steps.push('params-applied');
+      if (typeof engine.getParams === 'function') {
+        const got = engine.getParams() || {};
+        for (const k of keys) {
+          const exp = paramSchema && paramSchema[k] ? clamp(params[k], paramSchema[k].min, paramSchema[k].max) : params[k];
+          if (Math.abs(Number(got[k]) - exp) > 1e-9) throw new Error('parametre non applique : ' + k + ' (attendu ' + exp + ', lu ' + got[k] + ')');
+        }
+      }
+      gainNode = ac.createGain();
+      if (!gainNode || !gainNode.gain || typeof gainNode.connect !== 'function') throw new TypeError('noeud de gain indisponible');
+      gainNode.gain.value = mute ? 0 : gain;
+      engine.out.connect(gainNode);
+      gainNode.connect(output);
+      steps.push('outputs-connected');
+      registry.register({ instrumentId: instanceId, trackId, roles: [roleId], audio: engine, owned: true });
+      registered = true;
+      steps.push('registered');
+      const host = {
+        instanceId, engineId: ENGINE_ID, trackId, roleId, engine, gainNode, gain, mute,
+        ready: true, failed: false, disposed: false, error: null,
+        steps, params: Object.assign({}, params), createdAt: when
+      };
+      hosts.set(instanceId, host);
+      steps.push('ready');
+      return host;
+    } catch (e) {
+      cleanup(engine, gainNode, registered, instanceId, when);
+      const msg = e && e.message ? e.message : String(e);
+      throw new Error('instance ' + instanceId + ' : ' + msg);
+    }
+  }
+
+  function get(instanceId) {
+    if (disposed) return null;
+    return hosts.get(instanceId) || null;
+  }
+
+  function setParam(instanceId, key, value, when) {
+    assertActive();
+    const h = hosts.get(instanceId);
+    if (!h || typeof key !== 'string' || !own(paramSchema || {}, key)) return false;
+    const n = Number(value);
+    if (!Number.isFinite(n)) return false;
+    const spec = paramSchema[key];
+    const v = clamp(n, spec.min, spec.max);
+    const ok = h.engine.setParam(key, v, when);
+    if (ok === false) return false;
+    if (typeof h.engine.getParams === 'function') {
+      const actual = Number(h.engine.getParams()[key]);
+      if (!Number.isFinite(actual) || Math.abs(actual - v) > 1e-8) return false;
+    }
+    h.params[key] = v;
+    return true;
+  }
+
+  function setGain(instanceId, value, when) {
+    assertActive();
+    const h = hosts.get(instanceId);
+    if (!h) return false;
+    const g = Number(value);
+    if (!Number.isFinite(g)) return false;
+    h.gain = clamp(g, 0, 4);
+    ramp(h.gainNode.gain, h.mute ? 0 : h.gain, when);
+    return true;
+  }
+
+  function setMute(instanceId, muted, when) {
+    assertActive();
+    const h = hosts.get(instanceId);
+    if (!h) return false;
+    h.mute = !!muted;
+    const t = when === undefined || when === null ? now() : Math.max(now(), Number(when) || 0);
+    registry.setEnabled(instanceId, !h.mute);
+    ramp(h.gainNode.gain, h.mute ? 0 : h.gain, t);
+    return true;
+  }
+
+  function disposeInstance(instanceId, when) {
+    if (disposed) return false;
+    const h = hosts.get(instanceId);
+    if (!h) return false;
+    const t = when === undefined || when === null ? now() : Math.max(now(), Number(when) || 0);
+    let error = null;
+    try { registry.unregister(instanceId, t); } catch (e) { error = e; }
+    try {
+      ramp(h.gainNode.gain, 0, t);
+      if (h.gainNode && typeof h.gainNode.disconnect === 'function') h.gainNode.disconnect();
+    } catch (e) { if (!error) error = e; }
+    h.ready = false; h.disposed = true;
+    hosts.delete(instanceId);
+    disposedHosts.push({ instanceId, at: t });
+    if (error) throw error;
+    return true;
+  }
+
+  function list() {
+    if (disposed) return [];
+    return Array.from(hosts.values()).map(h => ({
+      instanceId: h.instanceId, engineId: h.engineId, trackId: h.trackId, roleId: h.roleId,
+      ready: h.ready, disposed: h.disposed, failed: h.failed, error: h.error,
+      gain: h.gain, mute: h.mute, hasEngine: !!h.engine, steps: h.steps.slice()
+    }));
+  }
+
+  function verify() {
+    assertActive();
+    const errors = [];
+    const entries = registry.list();
+    if (entries.length !== hosts.size) errors.push('registre : ' + entries.length + ' entree(s) pour ' + hosts.size + ' instance(s)');
+    const engines = new Set(), gains = new Set();
+    for (const h of hosts.values()) {
+      if (!h.ready || h.disposed) errors.push(h.instanceId + ' : instance non prete');
+      if (!h.engine || !h.gainNode) errors.push(h.instanceId + ' : ressources manquantes');
+      if (engines.has(h.engine)) errors.push(h.instanceId + ' : moteur partage');
+      engines.add(h.engine);
+      if (gains.has(h.gainNode)) errors.push(h.instanceId + ' : noeud de gain partage');
+      gains.add(h.gainNode);
+      const e = entries.find(x => x.instrumentId === h.instanceId);
+      if (!e) errors.push(h.instanceId + ' : absent du registre');
+      else if (!e.hasAudio || e.trackId !== h.trackId || !e.roles.includes(h.roleId) || e.owned !== true) errors.push(h.instanceId + ' : enregistrement incorrect');
+    }
+    if (errors.length) throw new Error('verification runtime : ' + errors.join(' ; '));
+    return true;
+  }
+
+  function attach(destination) {
+    assertActive();
+    if (!destination || typeof destination.connect !== 'function') throw new TypeError('destination invalide');
+    if (attached) return true;
+    output.connect(destination);
+    attached = true;
+    return true;
+  }
+
+  function detach() {
+    if (!attached) return false;
+    try { if (typeof output.disconnect === 'function') output.disconnect(); } catch (e) { /* ignore */ }
+    attached = false;
+    return true;
+  }
+
+  function compileTracks(tracks, bindings) {
+    assertActive();
+    const ids = new Set((bindings || []).map(b => b.trackId));
+    if (!GTS3.TrackModel || typeof GTS3.TrackModel.compile !== 'function') throw new Error('TrackModel indisponible');
+    const picked = (tracks || []).filter(t => ids.has(t.trackId)).map(t => Object.assign({}, t, {
+      mixer: Object.assign({}, t.mixer || {}, { mute: false })
+    }));
+    if (compiled && typeof compiled.dispose === 'function') compiled.dispose();
+    compiled = GTS3.TrackModel.compile(picked);
+    boundTrackIds = Array.from(ids);
+    return compiled;
+  }
+
+  function processTick(S, tick, when, stepDuration, seed) {
+    assertActive();
+    if (!compiled) throw new Error('aucune piste compilee');
+    return runtime.processTrackTick(S || {}, compiled, tick, when, stepDuration, seed);
+  }
+
+  function dispose(when) {
+    if (disposed) return;
+    const t = when === undefined || when === null ? now() : Math.max(now(), Number(when) || 0);
+    Array.from(hosts.keys()).forEach(id => { try { disposeInstance(id, t); } catch (e) { /* ignore */ } });
+    try { registry.dispose(t); } catch (e) { /* ignore */ }
+    try { runtime.dispose(); } catch (e) { /* ignore */ }
+    try { detach(); } catch (e) { /* ignore */ }
+    if (compiled && typeof compiled.dispose === 'function') { try { compiled.dispose(); } catch (e) { /* ignore */ } compiled = null; }
+    if (ownsOutput && typeof output.disconnect === 'function') { try { output.disconnect(); } catch (e) { /* ignore */ } }
+    disposed = true;
+  }
+
+  return {
+    create, get, list, setParam, setGain, setMute, disposeInstance, dispose, verify, attach, detach, compileTracks, processTick,
+    registry, runtime, output,
+    get compiled() { return compiled; },
+    get boundTrackIds() { return boundTrackIds.slice(); },
+    get attached() { return attached; },
+    get disposed() { return disposed; },
+    get hostCount() { return hosts.size; },
+    get disposedCount() { return disposedHosts.length; },
+    get ownsOutput() { return ownsOutput; }
+  };
+};
+
+/* Gestionnaire d'hydratation ATOMIQUE avec staging.
+   Ordre impose : valider -> construire un runtime temporaire -> creer toutes les instances -> appliquer les parametres
+   -> connecter les sorties -> verifier que toutes sont operationnelles -> basculer -> detruire l'ancien runtime.
+   En cas d'echec : le runtime temporaire est detruit, l'ancien reste intact (jamais de projet partiellement charge). */
+GTS3.createAcidRuntimeManager = function (options) {
+  options = options || {};
+  const ac = options.ac;
+  if (!ac) throw new TypeError('createAcidRuntimeManager : ac requis');
+  if (typeof options.createEngine !== 'function') throw new TypeError('createAcidRuntimeManager : createEngine requis');
+  if (!GTS3.InstanceModel || !GTS3.TrackModel) throw new Error('createAcidRuntimeManager : InstanceModel/TrackModel requis');
+  const createEngine = options.createEngine;
+  const paramSchema = options.paramSchema || null;
+  const destination = options.destination || null;
+  let current = null, bindings = [], notes = [], lastError = null, generation = 0, disposed = false;
+  const now = () => Number.isFinite(ac.currentTime) ? ac.currentTime : 0;
+
+  function emptySwap(when) {
+    const old = current;
+    current = null; bindings = []; notes = []; generation++; lastError = null;
+    if (old) {
+      try { old.detach(); } catch (e) { /* ignore */ }
+      try { old.dispose(when); } catch (e) { /* ignore */ }
+    }
+  }
+
+  function hydrate(instances, tracks, opts) {
+    if (disposed) return { ok: false, error: 'gestionnaire runtime dispose', notes: [] };
+    opts = opts || {};
+    const dest = opts.destination !== undefined ? opts.destination : destination;
+    const when = opts.when === undefined ? now() : Math.max(now(), Number(opts.when) || 0);
+    const im = GTS3.InstanceModel.sanitize(instances, { paramSchema });
+    if (!im.ok) { lastError = im.error; return { ok: false, error: im.error, notes: im.notes || [] }; }
+    const tm = GTS3.TrackModel.sanitize(tracks || []);
+    if (!tm.ok) { lastError = tm.error; return { ok: false, error: tm.error, notes: im.notes || [] }; }
+    const bd = GTS3.InstanceModel.bind(im.instances, tm.tracks);
+    const allNotes = (im.notes || []).concat(tm.notes || [], bd.notes || []);
+    if (!bd.ok) { lastError = bd.error; return { ok: false, error: bd.error, notes: allNotes }; }
+    if (!bd.bindings.length) {
+      emptySwap(when);
+      notes = allNotes;
+      return { ok: true, runtime: null, hosts: [], bindings: [], unbound: bd.unbound, notes: allNotes };
+    }
+    let temp = null;
+    try {
+      temp = GTS3.createInstrumentFactory({ ac, createEngine, paramSchema });
+      const instById = new Map(im.instances.map(i => [i.instanceId, i]));
+      for (const b of bd.bindings) {
+        const spec = instById.get(b.instanceId);
+        temp.create(spec, { trackId: b.trackId, roleId: b.roleId, gain: b.gain, mute: b.mute }, { when });
+      }
+      temp.verify();
+      temp.compileTracks(tm.tracks, bd.bindings);
+      const list = temp.list();
+      if (list.length !== bd.bindings.length || !list.every(h => h.ready)) throw new Error('toutes les instances ne sont pas operationnelles');
+      if (dest) temp.attach(dest);
+      const old = current;
+      current = temp;
+      bindings = bd.bindings.slice();
+      notes = allNotes;
+      generation++;
+      lastError = null;
+      if (old) {
+        try { old.detach(); } catch (e) { /* ignore */ }
+        try { old.dispose(when); } catch (e) { /* ignore */ }
+      }
+      return { ok: true, runtime: temp, hosts: temp.list(), bindings: bindings.slice(), unbound: bd.unbound, notes: allNotes };
+    } catch (e) {
+      const msg = e && e.message ? e.message : String(e);
+      if (temp) {
+        try { temp.detach(); } catch (x) { /* ignore */ }
+        try { temp.dispose(when); } catch (x) { /* ignore */ }
+      }
+      lastError = msg;
+      return { ok: false, error: msg, notes: allNotes };
+    }
+  }
+
+  function setParam(instanceId, key, value, when) { return current ? current.setParam(instanceId, key, value, when) : false; }
+  function setGain(instanceId, value, when) { return current ? current.setGain(instanceId, value, when) : false; }
+  function setMute(instanceId, muted, when) { return current ? current.setMute(instanceId, muted, when) : false; }
+  function disposeInstance(instanceId, when) { return current ? current.disposeInstance(instanceId, when) : false; }
+  function get(instanceId) { return current ? current.get(instanceId) : null; }
+  function list() { return current ? current.list() : []; }
+  function claimRoles() {
+    if (!current) return [];
+    const roles = new Set();
+    for (const h of current.list()) if (h.ready) roles.add(h.roleId);
+    return Array.from(roles);
+  }
+  function dispose(when) {
+    if (disposed) return;
+    if (current) { try { current.detach(); } catch (e) { /* ignore */ } try { current.dispose(when); } catch (e) { /* ignore */ } }
+    current = null; bindings = []; generation++; disposed = true;
+  }
+
+  return {
+    hydrate, setParam, setGain, setMute, disposeInstance, get, list, claimRoles, dispose,
+    get current() { return current; },
+    get hosts() { return current ? current.list() : []; },
+    get bindings() { return bindings.slice(); },
+    get notes() { return notes.slice(); },
+    get lastError() { return lastError; },
+    get generation() { return generation; },
+    get disposed() { return disposed; }
+  };
+};

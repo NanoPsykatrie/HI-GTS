@@ -6,14 +6,17 @@ on:
       - main
       - integration/higts-dev3-ghi
       - architecture/core-ghi-foundation-2026-12-23
+      - feat/dual-acid-p0-p1-2026-12
     paths:
       - 'workbench/higts-dev4/**'
       - 'build.js'
       - 'tests/**'
       - '.github/workflows/higts-dev4.yml'
+  # Run on the candidate branch itself: pull_request branch filters are evaluated against the PR base.
   push:
     branches:
       - integration/higts-dev3-ghi
+      - feat/dual-acid-p0-p1-2026-12
     paths:
       - 'workbench/higts-dev4/**'
       - 'build.js'
