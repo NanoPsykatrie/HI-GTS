@@ -100,8 +100,21 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
   });
   ok(measure.every(x => Number.isFinite(x) && x > 1e-5),
     'sorties audio individuelles mesurées avant somme commune : RMS A=' + measure[0].toExponential(2) + ', B=' + measure[1].toExponential(2));
-  await page.evaluate(id => v3DualUpdate(id, 'acid.cut', .91), setup.ids[0]);
-  const params = await page.evaluate(ids => [V3DUAL.manager.get(ids[0]).engine.getParams()['acid.cut'], V3DUAL.manager.get(ids[1]).engine.getParams()['acid.cut']], setup.ids);
+  const coalesced = await page.evaluate(id => {
+    const engine = V3DUAL.manager.get(id).engine;
+    let calls = 0;
+    const original = engine.setParam.bind(engine);
+    engine.setParam = (...args) => { calls++; return original(...args); };
+    v3DualUpdate(id, 'acid.cut', .70);
+    v3DualUpdate(id, 'acid.cut', .80);
+    v3DualUpdate(id, 'acid.cut', .91);
+    const pending = V3DUAL.pending.size;
+    v3DualFlushPending();
+    return { pending, calls, value: engine.getParam('acid.cut') };
+  }, setup.ids[0]);
+  ok(coalesced.pending === 1 && coalesced.calls === 1 && Math.abs(coalesced.value - .91) < 1e-8,
+    'curseur : 3 événements input coalescés en une seule écriture moteur (valeur finale .91)');
+  const params = await page.evaluate(ids => [V3DUAL.manager.get(ids[0]).engine.getParam('acid.cut'), V3DUAL.manager.get(ids[1]).engine.getParam('acid.cut')], setup.ids);
   ok(Math.abs(params[0] - .91) < 1e-8 && Math.abs(params[1] - .32) < 1e-8,
     'modifier cutoff A ne modifie pas les paramètres de B');
   await page.evaluate(id => v3DualUpdateMix(id, 'mute', true), setup.ids[0]);

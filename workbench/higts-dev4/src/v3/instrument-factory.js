@@ -128,7 +128,10 @@ GTS3.createInstrumentFactory = function (options) {
     const v = clamp(n, spec.min, spec.max);
     const ok = h.engine.setParam(key, v, when);
     if (ok === false) return false;
-    if (typeof h.engine.getParams === 'function') {
+    if (typeof h.engine.getParam === 'function') {
+      const actual = Number(h.engine.getParam(key));
+      if (!Number.isFinite(actual) || Math.abs(actual - v) > 1e-8) return false;
+    } else if (typeof h.engine.getParams === 'function') {
       const actual = Number(h.engine.getParams()[key]);
       if (!Number.isFinite(actual) || Math.abs(actual - v) > 1e-8) return false;
     }
