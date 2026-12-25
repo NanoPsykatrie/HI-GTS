@@ -15,6 +15,7 @@ const ac={currentTime:0,sampleRate:44100,created:{gain:0,osc:0,filter:0,buffer:0
 };
 const kit=GTS3.createDrumEngine808(ac);
 ok(kit.engineId==='drum-808-v1'&&kit.out&&kit.voiceOut.kick&&kit.voiceOut.snare&&kit.voiceOut.hat&&kit.voiceOut.tom,'création du moteur et sorties par voix');
+ok(kit.VOICE_IDS.join(',')==='kick,snare,hat,tom'&&kit.SCHEMA['kick.cut'][0]===120,'schéma de voix et paramètres exposé au host');
 ok(kit.voiceOut.kick!==kit.voiceOut.snare&&kit.voiceOut.hat!==kit.voiceOut.tom,'bus indépendants par voix');
 const second=GTS3.createDrumEngine808(ac);
 const buffersBeforeSecond=ac.created.buffer; second.trigger({voiceId:'snare',velocity:80},0);
