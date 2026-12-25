@@ -21,6 +21,8 @@ run v2-intact       node tests/v3/test-v2-intact.js
 run build-bundle-split node tests/v3/test-build-bundle-split.js
 run v3-portabilite  node tests/v3/test-portabilite.js
 run v3-unit         node tests/v3/test-v3-unit.js
+run polysynth-params node tests/polysynth/test-params.js
+run polysynth-dsp    node tests/polysynth/test-dsp.js
 run v3-compat       node tests/v3/test-v3-compat.js
 run v3-musical      node tests/v3/test-v3-musical.js
 run v3-transport    node tests/v3/test-v3-transport.js
