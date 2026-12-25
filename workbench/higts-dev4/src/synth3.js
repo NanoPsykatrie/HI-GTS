@@ -302,12 +302,46 @@ GTS3.synth = (function () {
       assertActive();
       if (target === 'acid' || target === 'lead') { state.mod[target] = clamp(x01, 0, 1); if (target === 'acid') acidLive(ac.currentTime); }
     }
-    function setParam(id, v) {
+    function setParam(id, v, when) {
       assertActive();
-      const s = BYID[id]; if (!s || !Number.isFinite(+v)) return false; P[id] = clamp(+v, s.min, s.max); applyAll(); const t = ac.currentTime;
+      const spec = BYID[id];
+      if (!spec || !Number.isFinite(+v)) return false;
+      P[id] = clamp(+v, spec.min, spec.max);
+      const t = when === undefined || when === null ? ac.currentTime : Math.max(ac.currentTime, Number(when) || 0);
+      const dot = id.indexOf('.'), group = id.slice(0, dot), key = id.slice(dot + 1);
+
+      /* Mise à jour ciblée : un potard ne doit jamais recalculer les autres strips,
+         le delay, la reverb et le master. Les paramètres de synthèse non-live sont
+         lus au prochain déclenchement de leur voix. */
+      const strip = strips[group];
+      if (strip) {
+        if (key === 'level') strip.lvl.gain.setTargetAtTime(p(id), t, .02);
+        else if (key === 'pan' && strip.pan.pan) strip.pan.pan.setTargetAtTime(p(id), t, .02);
+        else if (key === 'dly') strip.sd.gain.setTargetAtTime(p(id), t, .02);
+        else if (key === 'rev') strip.sr.gain.setTargetAtTime(p(id), t, .02);
+      }
+      if (group === 'fx') {
+        if (key === 'dsteps') {
+          const dt = clamp(Math.round(p('fx.dsteps')) * state.sd, .01, 3.9);
+          dL.delayTime.setTargetAtTime(dt, t, .03); dR.delayTime.setTargetAtTime(dt, t, .03);
+        } else if (key === 'dfb') { fbL.gain.setTargetAtTime(p(id), t, .02); fbR.gain.setTargetAtTime(p(id), t, .02); }
+        else if (key === 'dtone') { tone.frequency.setTargetAtTime(p(id), t, .02); tone2.frequency.setTargetAtTime(p(id), t, .02); }
+        else if (key === 'dret') dRet.gain.setTargetAtTime(p(id), t, .02);
+        else if (key === 'rret') rRet.gain.setTargetAtTime(p(id), t, .02);
+      }
+      if (group === 'master') {
+        if (key === 'vol') outG.gain.setTargetAtTime(p(id), t, .02);
+        else if (key === 'glue') { comp.ratio.setTargetAtTime(1.5 + p(id) * 4, t, .02); comp.threshold.setTargetAtTime(-8 - p(id) * 16, t, .02); }
+        else if (key === 'sat') satPre.gain.setTargetAtTime(.5 + p(id) * 1.5, t, .02);
+      }
       if (id === 'acid.cut' || id === 'acid.res') acidLive(t);
       if (id === 'hat.tone') hatTune(t);
-      if (id === 'lead.cut' || id === 'lead.res') leadVoices.forEach(x => { if (!x.released && x.lp) { x.lp.frequency.setTargetAtTime(expmap(150, 9000, clamp(p('lead.cut') + state.mod.lead * p('lead.mod') * .6, 0, 1)), t, .03); x.lp.Q.setTargetAtTime(p('lead.res') * 14, t, .01); } });
+      if (id === 'lead.cut' || id === 'lead.res') leadVoices.forEach(x => {
+        if (!x.released && x.lp) {
+          x.lp.frequency.setTargetAtTime(expmap(150, 9000, clamp(p('lead.cut') + state.mod.lead * p('lead.mod') * .6, 0, 1)), t, .03);
+          x.lp.Q.setTargetAtTime(p('lead.res') * 14, t, .01);
+        }
+      });
       return true;
     }
     /* CC → paramètre de la cible : 'acid'/'lead' ; 'drums' → master */
@@ -318,9 +352,10 @@ GTS3.synth = (function () {
       if (!key) return false; let id = target + '.' + key; if (!BYID[id]) return false;
       return setParam(id, fromNorm(BYID[id], val / 127));
     }
+    function getParam(id) { return Object.prototype.hasOwnProperty.call(BYID, id) ? P[id] : undefined; }
     function getParams() { return Object.assign({}, P); }
     applyAll(ac.currentTime, true);
-    return { out, analyser, SCHEMA, P, ccMap, trigger, noteOn, noteOff, allNotesOff, pitchBend, modWheel, setParam, getParams, cc, setStep, dispose, state,
+    return { out, analyser, SCHEMA, P, ccMap, trigger, noteOn, noteOff, allNotesOff, pitchBend, modWheel, setParam, getParam, getParams, cc, setStep, dispose, state,
       get disposed() { return disposed; },
       _voices: { kick, clap, hat, perc }, _nodes: { mixBus, satPre, sat, dcOut, comp, outG, lim, clip, fin, strips, dRet, rRet } };
   }
