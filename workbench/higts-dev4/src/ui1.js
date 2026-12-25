@@ -11,7 +11,7 @@ function h(tag,props,...kids){
   kids.flat().forEach(c=>{if(c!=null)e.append(c);});
   return e;
 }
-function changed(){if(typeof updCycle==='function')updCycle();clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('pgl1',JSON.stringify(S));}catch(e){}},400);}
+function changed(){if(typeof updCycle==='function')updCycle();clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('pgl1',GTS3.canonicalProjectJSON(S));}catch(e){if(typeof msg==='function')msg('Sauvegarde automatique impossible : '+(e&&e.message?e.message:'erreur de sérialisation')+'.');}},400);}
 const cols=()=>$('seq').clientWidth>=700?16:8;
 const mutAmt=()=>+$('muta').value/100;
 /* v2 : annuler / rétablir (40 niveaux) — instantanés JSON complets de S ; vidés par un nouveau geste. */
