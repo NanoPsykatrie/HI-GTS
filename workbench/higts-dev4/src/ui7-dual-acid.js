@@ -52,7 +52,24 @@ function v3DualHasAcid() {
 }
 
 /* Installé après ui5 : on garde son chemin V2 pour les rôles non revendiqués.
-   Seuls les événements Acid historiques sont temporairement filtrés pendant cet appel. */
+   Le scheduler i5 réutilise la même liste d'événements pour l'audio ET midiSend().
+   On filtre donc uniquement l'entrée du runtime audio, jamais tickEvents lui-même. */
+function v3DualRunLegacyWithoutAcidAudio(run) {
+  if (typeof I5 === 'undefined' || I5.snd !== 'gts' || typeof i5Engine !== 'function') return false;
+  try { i5Engine(); } catch (e) { return false; }
+  const runtime = I5.runtime;
+  if (!runtime || typeof runtime.processEvents !== 'function') return false;
+  const originalProcessEvents = runtime.processEvents;
+  runtime.processEvents = function (state, events, ...args) {
+    const audioOnly = Array.isArray(events) ? events.filter(e => e.id !== 'acid') : events;
+    if (Array.isArray(events) && audioOnly.length === 0) return;
+    return originalProcessEvents.call(this, state, audioOnly, ...args);
+  };
+  try { run(); }
+  finally { runtime.processEvents = originalProcessEvents; }
+  return true;
+}
+
 const v3DualPreviousScheduleTick = scheduleTick;
 scheduleTick = function (tk, t0) {
   if (!internal || !ac || (typeof I5 !== 'undefined' && I5.snd !== 'gts') || !S || !Array.isArray(S.v3instances) || !S.v3instances.length) {
@@ -63,14 +80,13 @@ scheduleTick = function (tk, t0) {
   if (!useV3) return v3DualPreviousScheduleTick(tk, t0);
 
   const runCombinedTick = () => {
-    const originalTickEvents = tickEvents;
-    tickEvents = function () {
-      return originalTickEvents.apply(this, arguments).filter(e => e.id !== 'acid');
-    };
-    try {
+    const legacyAudioIsolated = v3DualRunLegacyWithoutAcidAudio(() => {
       v3DualPreviousScheduleTick(tk, t0);
-    } finally {
-      tickEvents = originalTickEvents;
+    });
+    if (!legacyAudioIsolated) {
+      V3DUAL.error = 'Impossible d’isoler le traitement audio legacy ; fallback V2 pour ce tick.';
+      if (typeof msg === 'function') msg('Dual Acid suspendu : runtime audio legacy indisponible.');
+      return;
     }
     const sd = stepSec(S.bpm);
     const when = t0 + swingOff(S, tk) * sd;
