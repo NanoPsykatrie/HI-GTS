@@ -100,7 +100,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
   });
   ok(measure.every(x => Number.isFinite(x) && x > 1e-5),
     'sorties audio individuelles mesurées avant somme commune : RMS A=' + measure[0].toExponential(2) + ', B=' + measure[1].toExponential(2));
-  await page.evaluate(id => v3DualUpdate(id, 'acid.cut', .91), setup.ids[0]);
+  await page.evaluate(id => v3DualCommit(id, 'acid.cut', .91), setup.ids[0]);
   const params = await page.evaluate(ids => [V3DUAL.manager.get(ids[0]).engine.getParams()['acid.cut'], V3DUAL.manager.get(ids[1]).engine.getParams()['acid.cut']], setup.ids);
   ok(Math.abs(params[0] - .91) < 1e-8 && Math.abs(params[1] - .32) < 1e-8,
     'modifier cutoff A ne modifie pas les paramètres de B');
