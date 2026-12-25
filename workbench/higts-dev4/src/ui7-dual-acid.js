@@ -1,7 +1,7 @@
 /* HI-GTS P0/P1 — intégration runtime Dual Acid dans le scheduler historique.
    Les pistes V3 Acid revendiquées sont jouées par leurs instances propres.
    Les autres rôles restent sur le chemin V2/GTS Synth existant. */
-const V3DUAL = { manager: null, dirty: true, ready: false, panel: null, error: null };
+const V3DUAL = { manager: null, dirty: true, ready: false, panel: null, error: null, pending: new Map(), frame: 0 };
 
 function v3DualManager() {
   if (!ac) initAudio();
@@ -193,6 +193,29 @@ function v3DualCreatePair() {
   msg('Deux instances Acid indépendantes ajoutées. Leurs paramètres et patterns sont séparés ; lance la lecture pour les hydrater.');
 }
 
+/* Les gestes tactiles peuvent émettre beaucoup d'input events par seconde.
+   On conserve la dernière valeur par contrôle et on applique au moteur au plus une fois
+   par frame. La persistance n'est déclenchée qu'au change (relâchement du contrôle). */
+function v3DualQueueParam(instanceId, key, value, kind) {
+  const token = instanceId + '|' + (kind || 'param') + '|' + key;
+  V3DUAL.pending.set(token, { instanceId, key, value, kind: kind || 'param' });
+  if (V3DUAL.frame) return;
+  const flush = () => { V3DUAL.frame = 0; v3DualFlushPending(); };
+  V3DUAL.frame = typeof requestAnimationFrame === 'function'
+    ? requestAnimationFrame(flush) : setTimeout(flush, 16);
+}
+
+function v3DualFlushPending() {
+  if (!V3DUAL.pending.size) return;
+  const batch = Array.from(V3DUAL.pending.values());
+  V3DUAL.pending.clear();
+  if (!V3DUAL.ready || !V3DUAL.manager) return;
+  batch.forEach(item => {
+    if (item.kind === 'gain') V3DUAL.manager.setGain(item.instanceId, item.value);
+    else V3DUAL.manager.setParam(item.instanceId, item.key, item.value);
+  });
+}
+
 function v3DualUpdate(instanceId, key, value) {
   const instance = (S.v3instances || []).find(x => x.instanceId === instanceId);
   if (!instance) return;
@@ -200,7 +223,12 @@ function v3DualUpdate(instanceId, key, value) {
   if (!schema || !Number.isFinite(Number(value))) return;
   const v = Math.max(schema.min, Math.min(schema.max, Number(value)));
   instance.params = Object.assign({}, instance.params, { [key]: v });
-  if (V3DUAL.ready && V3DUAL.manager) V3DUAL.manager.setParam(instanceId, key, v);
+  v3DualQueueParam(instanceId, key, v, 'param');
+}
+
+function v3DualCommit(instanceId, key, value) {
+  v3DualUpdate(instanceId, key, value);
+  v3DualFlushPending();
   changed();
 }
 
@@ -210,10 +238,16 @@ function v3DualUpdateMix(instanceId, key, value) {
   if (key === 'mute') {
     track.mixer.mute = !!value;
     if (V3DUAL.ready && V3DUAL.manager) V3DUAL.manager.setMute(instanceId, !!value);
+    changed();
   } else {
     track.mixer.gain = Math.max(0, Math.min(4, Number(value) || 0));
-    if (V3DUAL.ready && V3DUAL.manager) V3DUAL.manager.setGain(instanceId, track.mixer.gain);
+    v3DualQueueParam(instanceId, 'gain', track.mixer.gain, 'gain');
   }
+}
+
+function v3DualCommitMix(instanceId, key, value) {
+  v3DualUpdateMix(instanceId, key, value);
+  v3DualFlushPending();
   changed();
 }
 
@@ -234,9 +268,9 @@ function v3DualRender() {
     const gain = track.mixer && track.mixer.gain !== undefined ? track.mixer.gain : 1;
     const mute = !!(track.mixer && track.mixer.mute);
     const field = (label, input) => h('label', { class: 'f' }, h('span', { class: 'lbl', text: label }), input);
-    const cutInput = h('input', { type: 'range', min: schemaCut.min, max: schemaCut.max, step: 'any', value: cut, 'aria-label': track.name + ' cutoff', oninput: e => v3DualUpdate(instance.instanceId, 'acid.cut', e.target.value) });
-    const resInput = h('input', { type: 'range', min: schemaRes.min, max: schemaRes.max, step: 'any', value: res, 'aria-label': track.name + ' resonance', oninput: e => v3DualUpdate(instance.instanceId, 'acid.res', e.target.value) });
-    const gainInput = h('input', { type: 'range', min: 0, max: 4, step: '0.01', value: gain, 'aria-label': track.name + ' gain', oninput: e => v3DualUpdateMix(instance.instanceId, 'gain', e.target.value) });
+    const cutInput = h('input', { type: 'range', min: schemaCut.min, max: schemaCut.max, step: 'any', value: cut, 'aria-label': track.name + ' cutoff', oninput: e => v3DualUpdate(instance.instanceId, 'acid.cut', e.target.value), onchange: e => v3DualCommit(instance.instanceId, 'acid.cut', e.target.value) });
+    const resInput = h('input', { type: 'range', min: schemaRes.min, max: schemaRes.max, step: 'any', value: res, 'aria-label': track.name + ' resonance', oninput: e => v3DualUpdate(instance.instanceId, 'acid.res', e.target.value), onchange: e => v3DualCommit(instance.instanceId, 'acid.res', e.target.value) });
+    const gainInput = h('input', { type: 'range', min: 0, max: 4, step: '0.01', value: gain, 'aria-label': track.name + ' gain', oninput: e => v3DualUpdateMix(instance.instanceId, 'gain', e.target.value), onchange: e => v3DualCommitMix(instance.instanceId, 'gain', e.target.value) });
     const muteInput = h('input', { type: 'checkbox', checked: mute ? '' : null, 'aria-label': track.name + ' mute', onchange: e => v3DualUpdateMix(instance.instanceId, 'mute', e.target.checked) });
     rows.push(h('div', { class: 'row', style: 'align-items:end;gap:12px;flex-wrap:wrap' },
       h('strong', { text: track.name }),
