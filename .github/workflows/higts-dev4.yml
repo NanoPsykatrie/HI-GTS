@@ -14,6 +14,7 @@ on:
   push:
     branches:
       - integration/higts-dev3-ghi
+      - feat/dual-acid-p0-p1-2026-12
     paths:
       - 'workbench/higts-dev4/**'
       - 'build.js'
