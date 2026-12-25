@@ -68,27 +68,25 @@ GTS3.createDrumEngine808 = function (ac, options) {
     src.connect(bp);bp.connect(ng);ng.connect(voiceOut.snare);track(src);track(ng);
     src.start(t);src.stop(t+d+.03);
   }
-  let hatOscs=null, hatNoise=null, hatMix=null;
+  let hatOscs=null, hatNoise=null, hatMix=null, hatGate=null, hatNoiseGain=null;
   function ensureHat() {
     if(hatMix)return;
     hatMix=ac.createGain();hatMix.gain.value=1;
     const metal=ac.createGain();metal.gain.value=.12;
     const freqs=[205.3,304.4,369.6,522.7,540,800];
-    hatOscs=freqs.map(f=>{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f*params['hat.tone'];g.gain.value=1/6;o.connect(g);g.connect(metal);o.start();track(o);return o;});
+    hatOscs=freqs.map(f=>{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f*params['hat.tone'];g.gain.value=1/6;o.connect(g);g.connect(metal);o.start();return o;});
     hatNoise=ac.createBufferSource();hatNoise.buffer=noise();hatNoise.loop=true;
-    const ng=ac.createGain();ng.gain.value=params['hat.noise'];hatNoise.connect(ng);ng.connect(hatMix);
-    metal.connect(hatMix);hatMix.connect(voiceOut.hat);hatNoise.start();
+    hatNoiseGain=ac.createGain();hatNoiseGain.gain.value=params['hat.noise'];hatNoise.connect(hatNoiseGain);hatNoiseGain.connect(hatMix);
+    metal.connect(hatMix);hatGate=ac.createGain();hatGate.gain.value=.0001;hatMix.connect(hatGate);hatGate.connect(voiceOut.hat);hatNoise.start();
   }
   function hat(event,t,open) {
     ensureHat();
-    if(openHat){openHat.gain.cancelScheduledValues(t);openHat.gain.setTargetAtTime(.0001,t,.003);openHat=null;}
-    const g=ac.createGain(), d=open?params['hat.openDecay']:params['hat.decay'];
-    g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(clamp(finite(event.velocity,100)/127,0,1)*params['hat.level'],t+.001);
-    g.gain.setTargetAtTime(.0001,t+.001,d/4.6);
-    hatMix.connect(g);g.connect(voiceOut.hat);track(g);
-    const end=t+d*1.6+.02; if(open)openHat=g;
-    const stopper=ac.createOscillator();stopper.frequency.value=1;stopper.connect(ac.createGain());stopper.start(t);stopper.stop(end);
-    stopper.onended=()=>{try{hatMix.disconnect(g);g.disconnect();}catch(e){} if(openHat===g)openHat=null;active.delete(g);};
+    if(openHat){hatGate.gain.cancelScheduledValues(t);hatGate.gain.setTargetAtTime(.0001,t,.003);openHat=null;}
+    const d=open?params['hat.openDecay']:params['hat.decay'];
+    hatGate.gain.cancelScheduledValues(t);hatGate.gain.setValueAtTime(.0001,t);
+    hatGate.gain.linearRampToValueAtTime(clamp(finite(event.velocity,100)/127,0,1)*params['hat.level'],t+.001);
+    hatGate.gain.setTargetAtTime(.0001,t+.001,d/4.6);
+    if(open)openHat={end:t+d*1.6+.02};
   }
   function tom(event,t) {
     const vel=clamp(finite(event.velocity,100)/127,0,1), d=params['tom.decay'], f=params['tom.tune'];
@@ -109,22 +107,24 @@ GTS3.createDrumEngine808 = function (ac, options) {
   function setParam(id,value,when) {
     assertActive();const s=specs[id];if(!s||!Number.isFinite(Number(value)))return false;
     params[id]=clamp(Number(value),s[0],s[1]);const t=at(when);
+    const dot=id.indexOf('.'), voice=id.slice(0,dot), key=id.slice(dot+1);
+    if(key==='cut'&&voiceFilter[voice])voiceFilter[voice].frequency.setTargetAtTime(params[id],t,.02);
     if(id==='hat.tone'&&hatOscs){const m=params[id];const fs=[205.3,304.4,369.6,522.7,540,800];hatOscs.forEach((o,i)=>o.frequency.setTargetAtTime(fs[i]*m,t,.02));}
-    if(id==='hat.noise'&&hatNoise){ /* gain is a dedicated node in the persistent hat path; update below */ }
-    if(id==='snare.tone'){} // Applied when the next snare voice is triggered.
+    if(id==='hat.noise'&&hatNoiseGain)hatNoiseGain.gain.setTargetAtTime(params[id],t,.02);
     return true;
   }
   function getParam(id){return Object.prototype.hasOwnProperty.call(params,id)?params[id]:undefined;}
   function getParams(){return Object.assign({},params);}
   function allNotesOff(t) {
     assertActive();t=at(t);
-    if(openHat){openHat.gain.cancelScheduledValues(t);openHat.gain.setTargetAtTime(.0001,t,.002);openHat=null;}
+    if(openHat&&hatGate){hatGate.gain.cancelScheduledValues(t);hatGate.gain.setTargetAtTime(.0001,t,.002);openHat=null;}
     active.forEach(n=>{try{if(typeof n.stop==='function')n.stop(t);else if(n.gain)n.gain.setTargetAtTime(.0001,t,.002);}catch(e){}});
   }
   function dispose(t) {
     if(disposed)return;t=at(t);allNotesOff(t);
     if(hatOscs)hatOscs.forEach(o=>{try{o.stop(t);o.disconnect();}catch(e){}});
     if(hatNoise){try{hatNoise.stop(t);hatNoise.disconnect();}catch(e){}}
+    [hatMix,hatGate,hatNoiseGain].forEach(n=>{if(n)try{n.disconnect();}catch(e){}});
     Object.values(voiceOut).forEach(n=>{try{n.disconnect();}catch(e){}});
     Object.values(voiceFilter).forEach(n=>{try{n.disconnect();}catch(e){}});
     try{out.disconnect();}catch(e){};disposed=true;
