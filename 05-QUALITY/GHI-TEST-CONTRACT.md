@@ -28,4 +28,4 @@ Si `prev_note` est non-null, il est transformé par la même fonction que `note`
 
 ## État du démonstrateur v2
 
-Les huit tests affichés dans le HTML ont été exécutés dans un harness Node avec DOM simulé : **8/8 réussis** après correction du pipeline pour travailler sur une copie d'entrée. Ce résultat n'est pas un test Chromium, ni un test de la suite CI HI-GTS, ni une validation audio/matérielle.
+Les huit tests affichés dans le HTML ont été exécutés dans un harness JavaScript avec DOM simulé : **8/8 réussis** après correction du pipeline pour travailler sur une copie d'entrée. Ce résultat n'est pas un test Chromium, ni un test de la suite CI HI-GTS, ni une validation audio/matérielle.
