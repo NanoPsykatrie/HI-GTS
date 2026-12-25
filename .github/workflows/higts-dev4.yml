@@ -6,6 +6,7 @@ on:
       - main
       - integration/higts-dev3-ghi
       - architecture/core-ghi-foundation-2026-12-23
+      - core/event-pipeline-foundation-2026-12-23
     paths:
       - 'workbench/higts-dev4/**'
       - 'build.js'

@@ -40,11 +40,11 @@ G.set({ on: true, beh: 'EXPLORE', amount: 80, bpc: 2 }); { const S = mk('hardtek
 console.log('== 8. Export MIDI = lecture');
 { G.set({ on: true, beh: 'TRANSFORM', amount: 100 }); const S = mk('acid', 303), ev = E.renderEvents ? E.renderEvents(S, 8, false) : null; if (ev) { const A = ev.filter(e => e.id === 'acid'), B = []; for (let tk = 0; tk < 8 * 16; tk++) for (const e of E.tickEvents(S, null, null, tk)) if (e.id === 'acid') B.push(e.note); ok(A.length > 10 && A.length === B.length && A.every((e, i) => e.note === B[i]), 'les notes exportées (renderEvents) sont celles de la lecture avec GHI ON'); } else ok(true, 'renderEvents non exposé (ignoré)'); }
 console.log('== 9. Corrections issues du contre-audit (F1–F7)');
-const fs = require('fs'), fresh3 = (st, sd) => { const S = mk(st, sd); S.genVersion = 3; S.dna = GTS3.dna.sanitize(undefined, []); return S; };
+const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '../..'), fresh3 = (st, sd) => { const S = mk(st, sd); S.genVersion = 3; S.dna = GTS3.dna.sanitize(undefined, []); return S; };
 { /* F1 : les distances pondèrent réellement les mouvements : distance moyenne à l'accord de départ croissante avec l'énergie */
   const meanD = (beh, en, f) => { let t = 0, n = 0; for (const sd of [1, 2, 3, 4, 5, 6]) { const S = mk('acid', sd); for (let m = 1; m < 96; m++) { const c = GTS3.GHI.context(G.params(S, { beh, amount: en * 100, bpc: 1, root: null, structure: null }), sd, m); t += f(c); n++; } } return t / n; };
   for (const [b, f] of [['TRANSFORM', c => c.dist], ['EXPLORE', c => c.fifths], ['TENSION', c => c.dist]]) { const lo = meanD(b, .05, f), mid = meanD(b, .5, f), hi = meanD(b, .95, f); ok(lo < mid && mid < hi, `${b} : distance moyenne au départ croissante avec l'énergie (${lo.toFixed(2)} < ${mid.toFixed(2)} < ${hi.toFixed(2)})`); }
-  const src = fs.readFileSync('src/v3/ghi-core.js', 'utf8'); ok(/tdist\(home/.test(src) && /fdist\(home/.test(src), 'nextRegion référence tdist et fdist (plus seulement affichés)'); }
+  const src = fs.readFileSync(path.join(ROOT, 'src/v3/ghi-core.js'), 'utf8'); ok(/tdist\(home/.test(src) && /fdist\(home/.test(src), 'nextRegion référence tdist et fdist (plus seulement affichés)'); }
 { /* F2 : assainissement par clés propres + isolation de panne */
   for (const bad of ['__proto__', 'constructor', 'toString', 'hasOwnProperty', {}, 5]) { G.set(G.DEF); G.set({ structure: bad }); ok(G.get().structure === null, 'structure ' + J(bad) + ' refusée'); }
   G.replace({ anchor: { bar: 3, root: 1, scale: '__proto__', chord: [0, 'M'], home: [0, 'M'] } }); ok(G.get().anchor === null, 'ancre à gamme « __proto__ » refusée');
@@ -74,7 +74,7 @@ const fs = require('fs'), fresh3 = (st, sd) => { const S = mk(st, sd); S.genVers
   ok(!('v3ghi' in GTS3.exportV2(S3)), 'export compatible V2 : v3ghi supprimé'); const old = GTS3.sanitizeProject(JSON.parse(J(GTS3.exportV2(S3)))); ok(old.ok && !old.state.v3ghi, 'projet sans v3ghi : chargé normalement');
   const hostile = JSON.parse(J(GTS3.toProject(S3))); hostile.v3ghi = { on: true, beh: 'EXPLORE', structure: '__proto__', amount: 1e9, bpc: 'x', anchor: { bar: -1 } }; const h = GTS3.sanitizeProject(hostile); ok(h.ok && h.state.v3ghi.structure === null && h.state.v3ghi.amount === 100 && h.state.v3ghi.anchor === null, 'v3ghi hostile assaini au chargement'); G.set(G.DEF); }
 { /* F6 : frontière runtime / DSP pure */
-  const build = fs.readFileSync('build.js', 'utf8');
-  ok(!fs.existsSync('src/v3/synth5-core.js') && !build.includes('synth5-core.js'), 'DSP pure synth5 absente du runtime dev.4 (branche expérimentale séparée)');
+  const build = fs.readFileSync(path.join(ROOT, 'build.js'), 'utf8');
+  ok(!fs.existsSync(path.join(ROOT, 'src/v3/synth5-core.js')) && !build.includes('synth5-core.js'), 'DSP pure synth5 absente du runtime dev.4 (branche expérimentale séparée)');
 }
 G.set({ on: false }); fin();

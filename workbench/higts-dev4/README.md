@@ -32,7 +32,7 @@ The build produces:
 | Area | Workbench implementation |
 |---|---|
 | CORE | V2 engine/styles and V3 dev.3 generation, MIDI and transport |
-| HI-GTS | HIGTS dev.1 GHI core + guarded event adapter + project settings + UI |
+| HI-GTS | HIGTS dev.1 GHI core + independent filter factory (`createGhiFilter`) + compatibility adapter + project settings + UI |
 | SYNTH | dev.3 Web Audio synth remains the browser playback engine |
 | DSP research | dev.1 pure-DSP synth5 is deliberately kept separate from this runtime |
 | PLUGIN | No native plugin build is included; see the architecture proposal in the archive |
@@ -45,9 +45,22 @@ The build produces:
 - Rhythm, note duration, velocity, accents, slides, drums and transport must remain unchanged.
 - A GHI exception falls back to original events, records the fault and disables GHI.
 - GHI settings are stored as optional `v3ghi` project data; V2-compatible export removes them.
+- `GTS3.createGhiFilter(config, options)` creates independent filter instances (own configuration, progression cache,
+  fault state and lifecycle; no DOM and no import-time side effect; no global `tickEvents` patch).
+  An instance can be plugged into `GTS3.events` without touching the legacy path.
+- The legacy `GTS3.ghi` API and the single compatibility gateway on `tickEvents` remain for the UI, serialization,
+  live/export consumers and historical tests. These consumers are **not yet migrated** to `GTS3.events`.
 
 ## Test evidence
 
-The suite runs the dev.3 CORE/MIDI/transport tests and the HIGTS GHI integration tests together. Results are not assumed from historical reports: the current branch's GitHub Actions run is the evidence for this workbench. A successful automated run still does not establish listening quality, performance on the user's actual computer, Ableton Live behavior or hardware MIDI compatibility.
+The suite runs the dev.3 CORE/MIDI/transport tests, the HIGTS GHI integration tests and the GHI contract tests
+(`tests/v3/test-ghi-contract.js`) together. Results are not assumed from historical reports: the current branch's GitHub Actions
+run is the evidence for this workbench. A successful automated run still does not establish listening quality, performance on
+the user's actual computer, Ableton Live behavior or hardware MIDI compatibility.
 
-See [INTEGRATION-STATUS.md](INTEGRATION-STATUS.md) for provenance and validation gates.
+Evidence levels for the current branch (`core/ghi-filter-2026-12-23`): the independent GHI factory is implemented,
+unit-tested and integration-tested in Node VM without DOM (not yet browser-tested on its own); the compatibility gateway on
+`tickEvents` is still exercised by historical and browser tests; no official release promotion has been made.
+
+See [INTEGRATION-STATUS.md](INTEGRATION-STATUS.md) for provenance and validation gates, and
+[02-HI-GTS/GHI-FILTER-CONTRACT-2026-12-23.md](02-HI-GTS/GHI-FILTER-CONTRACT-2026-12-23.md) for the GHI filter contract and limits.

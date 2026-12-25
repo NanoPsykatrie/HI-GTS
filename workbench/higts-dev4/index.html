@@ -834,6 +834,23 @@ const GTS3 = {
 };
 /* Adaptateur V2 : seul point de lecture des globaux du moteur V2 (résolus à l'appel, après le chargement d'engine.js). */
 GTS3.v2 = {
+  /* GHI integration seam: scale table access and optional event filter.
+     The filter is installed once; when GHI is OFF it returns the original event array. */
+  scales: () => SCALES,
+  installTickFilter: f => {
+    if (GTS3._rawTick) return;
+    GTS3._rawTick = tickEvents;
+    tickEvents = (S, P, B, tk) => {
+      const raw = GTS3._rawTick(S, P, B, tk);
+      try { return f(S, raw, tk); }
+      catch (e) {
+        GTS3._fault = String(e && e.message || e);
+        if (GTS3.onFault) GTS3.onFault(GTS3._fault);
+        return raw;
+      }
+    };
+  },
+
   blank: n => blank(n),
   clamp: (x, a, b) => clamp(x, a, b),
   rint: (r, a, b) => rint(r, a, b),
@@ -865,6 +882,52 @@ GTS3.seed3 = function (S, role, salt) {
   return GTS3.v2.h32('v3/' + role, (salt | 0), (((S.seed >>> 0) ^ (3 << 16) ^ GTS3.GENERATOR_VERSION) >>> 0));
 };
 GTS3.rng3 = (S, role, salt) => GTS3.v2.rng(GTS3.seed3(S, role, salt));
+/* GTS V3 — EVENT PIPELINE (additif, sans remplacement du chemin historique).
+   Contrat : une instance possède sa source et sa liste ordonnée de filtres.
+   Aucun global tickEvents n'est modifié ici. Les consommateurs historiques restent inchangés.
+   Les filtres doivent être déterministes et ne pas muter les événements reçus. */
+GTS3.events = (() => {
+  function create(options = {}) {
+    if (typeof options.source !== 'function') throw new TypeError('EventPipeline: source() requise');
+    const filters = [];
+    let disposed = false, nextId = 1;
+    function use(id, filter, priority = 0) {
+      if (disposed) throw new Error('EventPipeline: instance détruite');
+      if (typeof filter !== 'function') throw new TypeError('EventPipeline: filter() requise');
+      const entry = { token: nextId++, id: String(id || 'filter'), filter, priority: Number(priority) || 0 };
+      filters.push(entry);
+      filters.sort((a, b) => a.priority - b.priority || a.token - b.token);
+      let active = true;
+      return () => { if (!active) return; active = false; const i = filters.indexOf(entry); if (i >= 0) filters.splice(i, 1); };
+    }
+    function process(state, pattern, base, tick, context) {
+      if (disposed) throw new Error('EventPipeline: instance détruite');
+      const raw = options.source(state, pattern, base, tick);
+      if (!Array.isArray(raw)) throw new TypeError('EventPipeline: source doit retourner un tableau');
+      let current = raw;
+      for (const entry of filters.slice()) {
+        try {
+          const result = entry.filter(state, current, tick, context);
+          if (!Array.isArray(result)) throw new TypeError('filtre doit retourner un tableau');
+          current = result;
+        } catch (error) {
+          if (typeof options.onError === 'function') options.onError(error, entry.id, raw);
+          if (options.failOpen === false) throw error;
+          return raw;
+        }
+      }
+      return current;
+    }
+    return Object.freeze({
+      process,
+      use,
+      filters: () => filters.map(({ token, id, priority }) => ({ token, id, priority })),
+      dispose: () => { disposed = true; filters.length = 0; },
+      get disposed() { return disposed; }
+    });
+  }
+  return Object.freeze({ create });
+})();
 /* GTS V3 — ADN musical (DNA) : schéma, assainissement, préréglages.
    Un DNA décrit l'INTENTION d'un projet : grammaire de style, énergie, syncope, remplissage, relations entre rôles.
    Il ne remplace rien de V2 : sans S.dna / avec S.genVersion≠3, le projet reste un projet V2. */
@@ -1582,18 +1645,19 @@ GTS3.transport = (function (V, U) {
 GTS3.toProject = function (S) {
   const o = GTS3.util.deep(S);
   if (S.v3midi) o.v3midi = GTS3.midi.sanitizeConf(S.v3midi, []);
+  if (S.v3ghi) o.v3ghi = GTS3.ghi.sane(S.v3ghi);
   if (S.genVersion === 3) {
     o.v = 3; o.genVersion = 3;
     o.dna = GTS3.dna.sanitize(S.dna, []);
     o.v3 = { app: GTS3.APP_VERSION, generator: GTS3.GENERATOR_VERSION, format: GTS3.PROJECT_FORMAT };
-  } else if (S.dna || S.v3midi) {           // mode V2 avec DNA / réglages MIDI « dormants » : le retour V2 → V3 reste sans perte (v:2, genVersion:2)
+  } else if (S.dna || S.v3midi || S.v3ghi) {           // mode V2 avec DNA / réglages MIDI « dormants » : le retour V2 → V3 reste sans perte (v:2, genVersion:2)
     o.genVersion = 2; if (S.dna) o.dna = GTS3.dna.sanitize(S.dna, []);
   }
   return o;
 };
 GTS3.exportV2 = function (S) {
   const o = GTS3.util.deep(S);
-  delete o.genVersion; delete o.dna; delete o.v3; delete o.v3midi; o.v = 2;
+  delete o.genVersion; delete o.dna; delete o.v3; delete o.v3midi; delete o.v3ghi; o.v = 2;
   return o;
 };
 /* sanitizeProject(o) -> {ok, error, state, notes, isV3}  — enveloppe de sanitizeState V2 (qui reste inchangé). */
@@ -1604,18 +1668,19 @@ GTS3.sanitizeProject = function (o) {
   if (typeof o.v === 'number' && o.v > GTS3.PROJECT_FORMAT) return { ok: false, error: 'format de projet v' + o.v + ' inconnu (cette version lit jusqu\'à v' + GTS3.PROJECT_FORMAT + ')', notes: [] };
   if (o.genVersion !== undefined && o.genVersion !== 2 && o.genVersion !== 3) return { ok: false, error: 'genVersion ' + JSON.stringify(o.genVersion) + ' inconnue', notes: [] };
   if (!wantsV3) {
-    if ((o.genVersion === undefined || o.genVersion === 2) && (o.dna !== undefined || o.v3midi !== undefined)) {   // V2 avec DNA / réglages MIDI dormants
-      const c = GTS3.util.deep(o), dna = c.dna, mc = c.v3midi; delete c.dna; delete c.genVersion; delete c.v3midi;
+    if ((o.genVersion === undefined || o.genVersion === 2) && (o.dna !== undefined || o.v3midi !== undefined || o.v3ghi !== undefined)) {   // V2 avec DNA / réglages MIDI dormants
+      const c = GTS3.util.deep(o), dna = c.dna, mc = c.v3midi, gc = c.v3ghi; delete c.dna; delete c.genVersion; delete c.v3midi; delete c.v3ghi;
       const r = V.sanitizeState(c); if (!r.ok) return r;
       if (o.genVersion === 2) r.state.genVersion = 2;
       if (dna !== undefined) r.state.dna = GTS3.dna.sanitize(dna, r.notes);
       if (mc !== undefined) r.state.v3midi = GTS3.midi.sanitizeConf(mc, r.notes);
+      if (gc !== undefined) r.state.v3ghi = GTS3.ghi.sane(gc);
       r.isV3 = false; return r;
     }
     const r = V.sanitizeState(o); r.isV3 = false; return r;
   }
-  const copy = GTS3.util.deep(o), dna = copy.dna, mconf = copy.v3midi;
-  delete copy.dna; delete copy.genVersion; delete copy.v3; delete copy.v3midi;
+  const copy = GTS3.util.deep(o), dna = copy.dna, mconf = copy.v3midi, ghc = copy.v3ghi;
+  delete copy.dna; delete copy.genVersion; delete copy.v3; delete copy.v3midi; delete copy.v3ghi;
   copy.v = 2;
   const r = V.sanitizeState(copy);
   if (!r.ok) return r;
@@ -1623,6 +1688,7 @@ GTS3.sanitizeProject = function (o) {
   if (dna === undefined) notes.push('DNA absent : préréglage de la grammaire appliqué.');
   r.state.dna = GTS3.dna.sanitize(dna, notes);
   if (mconf !== undefined) r.state.v3midi = GTS3.midi.sanitizeConf(mconf, notes);
+  if (ghc !== undefined) r.state.v3ghi = GTS3.ghi.sane(ghc);
   r.state.genVersion = 3;
   r.notes = notes; r.isV3 = true;
   return r;
@@ -1662,6 +1728,279 @@ GTS3.ports = (function () {
     return { id, name: 'MOCK ' + id, caps: Object.assign({ clock: true, transport: true, cc: true, note: true }, caps || {}), sent, send(bytes, atMs) { sent.push({ bytes: bytes.slice(), atMs: atMs === undefined ? null : atMs }); } };
   }
   return { KINDS, CAPS, validate, mockOut };
+})();
+/* ---------- GTS V3 : GHI — noyau d'intelligence harmonique géométrique (PUR) ----------
+   Fichier NOUVEAU. Aucune dépendance : ni S, ni DOM, ni audio, ni MIDI, ni transport. Reçoit des paramètres et des questions, rend des hauteurs.
+   ORIGINES : AUTEUR (Áureo Puerta Carreño, livre 1) : numérotation en horloge, cycles d'intervalle k (gammes mères), miroir quartes/quintes, majeur/mineur en miroir ;
+   STANDARD : Tonnetz, transformations P/L/R (Riemann), plus court chemin entre triades, cycle des quintes ;
+   GTS EXPÉRIMENTAL : comportements STABLE/TENSION/TRANSFORM/EXPLORE, fonction de coût de resolve(), poids, coordonnées 3D du tore (visualisation du Tonnetz standard,
+   NON présentée comme formalisation démontrée du modèle original). */
+GTS3.GHI = (() => {const mod=(x,n=12)=>((x%n)+n)%n,NAMES=['do','do♯','ré','ré♯','mi','fa','fa♯','sol','sol♯','la','la♯','si'],clock=p=>p===0?12:p,gcd=(a,b)=>b?gcd(b,a%b):a;
+const SCALES={majeure:[0,2,4,5,7,9,11],mineure:[0,2,3,5,7,8,10],dorien:[0,2,3,5,7,9,10],phrygien:[0,1,3,5,7,8,10],lydien:[0,2,4,6,7,9,11],mixolydien:[0,2,4,5,7,9,10],locrien:[0,1,3,5,6,8,10],'mineure harm.':[0,2,3,5,7,8,11],'phrygien dom.':[0,1,4,5,7,8,10],'tons entiers':[0,2,4,6,8,10],diminuée:[0,2,3,5,6,8,9,11],'pentat. mineure':[0,3,5,7,10],chromatique:[0,1,2,3,4,5,6,7,8,9,10,11],acidcore:[0,1,3,5,6,7,8,10]};
+const cycle=k=>{const n=12/gcd(12,mod(k)||12),o=[];for(let i=0;i<n;i++)o.push(mod(i*k));return o};
+const triad=(r,q)=>q==='M'?[mod(r),mod(r+4),mod(r+7)]:[mod(r),mod(r+3),mod(r+7)];
+const PLR={P:(r,q)=>[r,q==='M'?'m':'M'],L:(r,q)=>q==='M'?[mod(r+4),'m']:[mod(r+8),'M'],R:(r,q)=>q==='M'?[mod(r+9),'m']:[mod(r+3),'M']};
+const mirrorSet=(s,n)=>s.map(p=>mod(n-p)),own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k),scaleSet=(r,name)=>SCALES[own(SCALES,name)?name:'majeure'].map(i=>mod(r+i));
+const relative=(r,name)=>name==='majeure'?[mod(r+9),'mineure']:name==='mineure'?[mod(r+3),'majeure']:[r,name];
+const f5=p=>mod(7*p),fdist=(a,b)=>{const d=mod(f5(b)-f5(a));return Math.min(d,12-d)};
+const tkey=(r,q)=>q+r;function tdist(a,b){const A=tkey(...a),B=tkey(...b);if(A===B)return 0;const seen={[A]:0};let fr=[a];while(fr.length){const nx=[];for(const t of fr)for(const m of 'PLR'){const u=PLR[m](...t),k=tkey(...u);if(!(k in seen)){seen[k]=seen[tkey(...t)]+1;if(k===B)return seen[k];nx.push(u)}}fr=nx}return -1}
+const torus=p=>{const a=f5(p);return{u:(a/4)%1,v:a/12}};
+const rng=s=>()=>{s=(s+0x6D2B79F5)|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const pick=(r,items)=>{let tot=0;for(const i of items)tot+=i[1];let x=r()*tot;for(const i of items){x-=i[1];if(x<=0)return i[0]}return items[0][0]};
+/* état harmonique : {root,scale,chord:[r,q]} ; une mesure = 16 pas */
+/* Pondération par distance : plus un candidat est proche de la distance visée (croissante avec l'énergie), plus il a de poids. Tonnetz (triades) et quintes (régions) mesurés depuis l'accord/la tonique de DÉPART (home). */
+const near=(cs,f,tgt)=>cs.map(c=>[c,1/(1+Math.pow(f(c)-tgt,2))]);
+function nextRegion(st,beh,r,en){let{root,scale,chord}=st,ev='';const home=st.home||st.chord;
+ if(beh==='STABLE'){const deg=pick(r,[[0,4],[5,2],[7,2],[9,1]]);chord=[mod(root+deg),(MINQ.test(scale)||(scale==='majeure'&&deg===9))?'m':'M'];ev='degré '+deg}
+ else if(beh==='TENSION'){const cs=[[root,MINQ.test(scale)?'m':'M'],[mod(root+7),'M'],[mod(root+6),'m'],[mod(root+1),'M']];chord=pick(r,near(cs,c=>tdist(home,c),.5+3*en));ev='tension d='+tdist(home,chord)}
+ else if(beh==='TRANSFORM'){const m=pick(r,near(['P','L','R'],m=>tdist(home,PLR[m](...chord)),1+3*en));chord=PLR[m](...chord);ev=m+' d='+tdist(home,chord);root=chord[0];scale=chord[1]==='M'?'majeure':'mineure'}
+ else{const mv=pick(r,near([['f+',mod(root+7)],['f-',mod(root+5)],['f2',mod(root+2)],['mir',root],['exo',root]],c=>fdist(home[0],c[1]),1+4*en).map(([c,w])=>[c[0],w*(c[0]==='mir'?1+en:c[0]==='exo'?.05+.8*en:1)]));ev=mv;
+  if(mv==='f+')root=mod(root+7);else if(mv==='f-')root=mod(root+5);else if(mv==='f2')root=mod(root+2);
+  else if(mv==='mir'){[root,scale]=relative(root,scale==='majeure'||scale==='mineure'?scale:'majeure')}
+  else scale=pick(r,[['phrygien dom.',1],['tons entiers',1],['diminuée',1],['lydien',1],['dorien',1]]);
+  chord=[root,MINQ.test(scale)?'m':'M'];ev+=' qd='+fdist(home[0],root)}
+ return{root,scale,chord,ev,home}}
+function bar(st,beh,r,en,steps=16){const nx=nextRegion(st,beh,r,en),sc=scaleSet(nx.root,nx.scale),ch=triad(...nx.chord),out=[];
+ const tens=[mod(nx.root+6),mod(nx.root+1),mod(nx.root+11)];let last=40+nx.root%12;if(last>52)last-=12;
+ for(let i=0;i<steps;i++){const strong=i%4===0,on=strong||r()<.35+.55*en;if(!on){out.push({on:false});continue}
+  const items=[];for(let m=34;m<=55;m++){const p=mod(m);let w=0;if(ch.includes(p))w=3;else if(sc.includes(p))w=1.5;else if(beh==='TENSION'||beh==='EXPLORE')w=(tens.includes(p)?.9:.3)*(.3+en);if(!w)continue;w*=1/(1+Math.abs(m-last)/4);items.push([m,w])}
+  const m=pick(r,items);out.push({on:true,note:m,pc:mod(m),acc:strong?r()<.55:r()<.15,slide:Math.abs(m-last)<=2&&r()<.35,out:!sc.includes(mod(m))&&!ch.includes(mod(m))});last=m}
+ return{...nx,steps:out,scaleSet:sc,chordSet:ch}}
+function selfTest(){const T=[],t=(n,c)=>T.push([n,!!c]);
+ t('12 classes → 12 positions de tore distinctes',new Set([...Array(12).keys()].map(p=>{const q=torus(p);return q.u.toFixed(3)+','+q.v.toFixed(3)})).size===12);
+ t('cycle 5 (quartes) = cycle 7 (quintes) parcouru à l\'envers',JSON.stringify(cycle(5))===JSON.stringify([0,...cycle(7).slice(1).reverse()]));
+ t('cycles : 1→12 notes, 2→6, 3→4, 4→3, 6→2',[1,2,3,4,6].map(k=>cycle(k).length).join()==='12,6,4,3,2');
+ t('mi majeur (4,8,11) et do♯ mineur (1,4,8) liés par R',(()=>{const r=PLR.R(4,'M');return r[0]===1&&r[1]==='m'})());
+ t('mi majeur et do♯ mineur : mêmes 7 notes (relative)',(()=>{const a=scaleSet(4,'majeure').sort((x,y)=>x-y),[r,n]=relative(4,'majeure'),b=scaleSet(r,n).sort((x,y)=>x-y);return a.join()===b.join()})());
+ t('P, L, R sont des involutions (24 triades)',[...Array(12).keys()].every(r=>['M','m'].every(q=>'PLR'.split('').every(m=>{const u=PLR[m](r,q),v=PLR[m](...u);return v[0]===r&&v[1]===q}))));
+ t('miroir d\'ensemble : involution et do majeur → do mineur (axe 7)',mirrorSet(mirrorSet([0,4,7],7),7).join()==='0,4,7'&&mirrorSet([0,4,7],7).sort((a,b)=>a-b).join()==='0,3,7');
+ t('Tonnetz : diamètre du graphe des 24 triades = 5, do M→do m = 1',(()=>{let mx=0;for(let r=0;r<12;r++)for(const q of 'Mm')for(let r2=0;r2<12;r2++)for(const q2 of 'Mm')mx=Math.max(mx,tdist([r,q],[r2,q2]));return mx===5&&tdist([0,'M'],[0,'m'])===1})());
+ t('distance de quintes do→sol = 1, do→fa♯ = 6',fdist(0,7)===1&&fdist(0,6)===6);
+ t('tierce majeure = déplacement pur le long du tube (u constant)',[...Array(12).keys()].every(p=>Math.abs(torus(p).u-torus(mod(p+4)).u)<1e-9));
+ const r=rng(1);let okS=true,okT=true;for(let k=0;k<200;k++){const b=bar({root:mod(k),scale:'mineure',chord:[0,'m']},'STABLE',r,.6);for(const s of b.steps)if(s.on&&s.out)okS=false}
+ t('STABLE : 100 % des notes dans la gamme ou l\'accord (200 mesures)',okS);
+ let outT=0,tot=0;const r2=rng(2);for(let k=0;k<200;k++){const b=bar({root:0,scale:'mineure',chord:[0,'m']},'TENSION',r2,.9);for(const s of b.steps)if(s.on){tot++;if(s.out)outT++}}
+ t('TENSION : des notes hors gamme apparaissent ('+(100*outT/tot).toFixed(1)+' %)',outT/tot>.02&&outT/tot<.5);
+ const a1=bar({root:0,scale:'majeure',chord:[0,'M']},'EXPLORE',rng(9),.7),a2=bar({root:0,scale:'majeure',chord:[0,'M']},'EXPLORE',rng(9),.7);
+ t('déterminisme : même graine → même mesure',JSON.stringify(a1)===JSON.stringify(a2));
+ t('EXPLORE s\'éloigne de la tonique initiale en 64 mesures',(()=>{let st={root:0,scale:'majeure',chord:[0,'M']},r=rng(5),mx=0;for(let i=0;i<64;i++){const b=bar(st,'EXPLORE',r,.8);st={root:b.root,scale:b.scale,chord:b.chord};mx=Math.max(mx,fdist(0,b.root))}return mx>=2})());
+ return T}
+
+/* ---- Intégration GTS : progression harmonique (pure, mémoïsée) et re-harmonisation d'une note ---- */
+const MEMO=new Map(),MINQ=/mineure|phrygien|dorien|locrien|harm|acidcore/;
+/* Le cache de progression est fourni par l'appelant (une Map par instance de filtre) ; sans cache explicite, on garde le cache historique du noyau. */
+function prog(P,seed,bar,memo){const M=memo||MEMO,key=JSON.stringify([P,seed]);let a=M.get(key);const an=P.anchor;if(!a){if(M.size>24)M.clear();const c0=an?an.chord:[P.root,MINQ.test(P.scale)?'m':'M'];a=[{root:an?an.root:P.root,scale:an?an.scale:P.scale,chord:c0,home:an?an.home:c0,ev:an?'ancré':'init'}];M.set(key,a)}
+ const bpc=P.bpc||1,b0=an?an.bar:0;while(a.length<=bar){const i=a.length,prev=a[i-1];if(i<=b0||(i-b0)%bpc){a.push(prev);continue}const n=nextRegion(prev,P.beh,rng(seed*7919+i*104729),P.en);n.home=prev.home;a.push(n)}return a}
+function context(P,seed,bar,memo){const a=prog(P,seed,bar+1,memo),c=a[bar],n=a[bar+1];return{root:c.root,scale:c.scale,chord:c.chord,ev:c.ev,home:c.home,scaleSet:scaleSet(c.root,c.scale),chordSet:triad(...c.chord),next:triad(...n.chord),nextChord:n.chord,beh:P.beh,en:P.en,dist:tdist(c.home,c.chord),fifths:fdist(c.home[0],c.root)}}
+function resolve(ctx,q){let best=q.pitch,bc=1e9;const pos=q.tick%16,strong=q.strong||q.accent,beh=ctx.beh,en=ctx.en,col=beh==='TENSION'||beh==='EXPLORE';
+ for(let m=q.pitch-6;m<=q.pitch+6;m++){if(m<0||m>127)continue;const pc=mod(m),inC=ctx.chordSet.includes(pc),inS=ctx.scaleSet.includes(pc);let c=Math.abs(m-q.pitch)*.9;
+  if(strong)c+=inC?-.8:2.2;if(!inS)c+=col?3.4-2.6*en*q.rnd('t',m):6;
+  if(pos>=13){if(ctx.next.includes(pc))c-=1.1;if(beh==='TENSION'&&pc===mod(ctx.nextChord[0]-1))c-=.9}
+  if(pos<=1&&inC)c-=.5;c+=.35*q.rnd('j',m);if(c<bc){bc=c;best=m}}return best}
+return{own,NAMES,SCALES,clock,mod,cycle,triad,PLR,mirrorSet,scaleSet,relative,fdist,tdist,torus,rng,bar,selfTest,context,resolve,nextRegion}})();
+/* ---------- GTS V3 : GHI — filtre indépendant, sans effet de bord à l'import ----------
+   Fabrique `GTS3.createGhiFilter(config, options)` : chaque instance possède sa configuration, son cache de progression,
+   son état de panne et sa durée de vie. Aucun accès DOM ; aucun patch de `tickEvents` ; aucun état global GTS3 modifié.
+   Le filtre ne modifie que `note` et `prev` des événements Acid/Lead autorisés ; tout le reste est conservé.
+   Le noyau harmonique reste `GTS3.GHI` (ghi-core.js) ; ce fichier n'est que l'instance et sa politique d'erreur.
+   Intégration Event Pipeline : `pipeline.use('ghi', instance.filter, priorité)` (contexte ignoré, signature compatible). */
+GTS3.createGhiFilter = (() => {
+  const BASE_DEF = Object.freeze({ on: false, beh: 'STABLE', amount: 60, root: null, structure: null, bpc: 1, lockToo: false, acid: true, lead: true });
+  const own = GTS3.GHI.own;
+  const sane = c => {
+    const o = Object.assign({}, BASE_DEF, c || {});
+    o.on = !!o.on;
+    if (!['STABLE', 'TENSION', 'TRANSFORM', 'EXPLORE'].includes(o.beh)) o.beh = 'STABLE';
+    o.amount = GTS3.v2.clamp(+o.amount || 0, 0, 100);
+    o.bpc = [1, 2, 4].includes(+o.bpc) ? +o.bpc : 1;
+    o.root = (o.root == null || o.root === '') ? null : (((+o.root | 0) % 12) + 12) % 12;
+    o.structure = typeof o.structure === 'string' && own(GTS3.GHI.SCALES, o.structure) ? o.structure : null;
+    const a = o.anchor;
+    o.anchor = null;
+    if (a && typeof a === 'object' && Number.isInteger(a.bar) && a.bar >= 0 && own(GTS3.GHI.SCALES, a.scale) &&
+        Number.isInteger(a.root) && Array.isArray(a.chord) && Array.isArray(a.home) &&
+        ['M', 'm'].includes(a.chord[1]) && ['M', 'm'].includes(a.home[1])) {
+      o.anchor = { bar: a.bar, root: ((a.root % 12) + 12) % 12, scale: a.scale,
+        chord: [((a.chord[0] | 0) % 12 + 12) % 12, a.chord[1]], home: [((a.home[0] | 0) % 12 + 12) % 12, a.home[1]] };
+    }
+    o.lockToo = !!o.lockToo;
+    o.acid = o.acid !== false;
+    o.lead = o.lead !== false;
+    return o;
+  };
+  const nameOf = iv => {
+    const s = iv.join();
+    for (const k in GTS3.GHI.SCALES) if (GTS3.GHI.SCALES[k].join() === s) return k;
+    return iv[2] === 3 ? 'mineure' : 'majeure';
+  };
+  const params = (S, c) => ({
+    beh: c.beh, en: c.amount / 100,
+    root: c.root == null ? (((S.root | 0) % 12) + 12) % 12 : c.root,
+    scale: c.structure || nameOf(GTS3.v2.scales()[S.scale] || [0, 2, 4, 5, 7, 9, 11]),
+    bpc: c.bpc, anchor: c.anchor || undefined
+  });
+  const copyCfg = c => {
+    const o = Object.assign({}, c);
+    if (c.anchor) o.anchor = Object.assign({}, c.anchor, { chord: c.anchor.chord.slice(), home: c.anchor.home.slice() });
+    return o;
+  };
+
+  function createGhiFilter(config, options) {
+    options = options || {};
+    if (!GTS3.GHI || typeof GTS3.GHI.context !== 'function' || typeof GTS3.GHI.resolve !== 'function') throw new Error('GHI: noyau harmonique absent');
+    const memo = new Map();
+    const onFault = typeof options.onFault === 'function' ? options.onFault : null;
+    let cfg = sane(config), fault = null, disposed = false;
+
+    function recordFault(error) {
+      const msg = String(error && error.message || error);
+      fault = msg;
+      cfg = Object.assign({}, cfg, { on: false });
+      if (onFault) { try { onFault(msg, error); } catch (_) { /* le callback de panne ne doit jamais casser le filtrage */ } }
+      return msg;
+    }
+    function ctxAt(S, tk, c = cfg) {
+      return GTS3.GHI.context(params(S, c), S.seed >>> 0, Math.floor(tk / 16), memo);
+    }
+    /* Filtrage sans capture : utilisé par filter() (avec gestion de panne) et compare() (comportement historique). */
+    function runFilter(S, evs, tk, c) {
+      if (!c.on || c.amount <= 0 || !evs.length) return evs;
+      const seed = S.seed >>> 0, P = params(S, c), h = GTS3.v2.hash01, bar = Math.floor(tk / 16);
+      const ctx = GTS3.GHI.context(P, seed, bar, memo);
+      let ch = false;
+      const out = evs.map(e => {
+        if (!((e.id === 'acid' && c.acid) || (e.id === 'lead' && c.lead))) return e;
+        const t = S.tracks && S.tracks.find(x => x.id === e.id);
+        if (t && t.lock && !c.lockToo) return e;
+        if (h('ghisel' + e.id, tk, seed) * 100 >= c.amount) return e;
+        const mk = (p, k) => GTS3.GHI.resolve(
+          k === tk ? ctx : GTS3.GHI.context(P, seed, Math.floor(k / 16), memo),
+          { pitch: p, tick: k, strong: k % 4 === 0, accent: !!e.acc, rnd: (g, m) => h('ghi' + g + e.id + m, k, seed) }
+        );
+        const r = Object.assign({}, e, { note: mk(e.note, tk) });
+        if (e.prev != null && tk > 0) r.prev = mk(e.prev, tk - 1);
+        if (r.note !== e.note || r.prev !== e.prev) ch = true;
+        return r;
+      });
+      return ch ? out : evs;
+    }
+    /* Signature Event Pipeline : (state, events, tick, context). Le contexte est optionnel et n'est pas relu ici :
+       le filtre reste piloté par sa configuration propre et par l'état transmis par l'appelant. */
+    function filter(S, evs, tk) {
+      if (disposed) return evs;
+      try {
+        if (!Array.isArray(evs)) throw new TypeError('GHI filter: tableau d’événements attendu');
+        return runFilter(S, evs, tk, cfg);
+      } catch (error) {
+        recordFault(error);
+        return evs;
+      }
+    }
+    function eventFilter(S, evs, tk, context) { return filter(S, evs, tk); }
+    function compare(S, bars = 8, c = cfg, source) {
+      if (typeof source !== 'function') throw new TypeError('GHI compare: fonction source requise');
+      const on = Object.assign({}, c, { on: true });
+      let mel = 0, chg = 0, rhythmSame = true, samples = [];
+      for (let tk = 0; tk < bars * 16; tk++) {
+        const raw = source(S, null, null, tk), f = runFilter(S, raw, tk, on);
+        raw.forEach((e, i) => {
+          const g = f[i];
+          if (e.id !== 'acid' && e.id !== 'lead') return;
+          mel++;
+          if (g.note !== e.note) { chg++; if (samples.length < 6) samples.push({ tick: tk, id: e.id, off: e.note, on: g.note }); }
+          for (const k of ['id', 'ch', 'vel', 'dur', 'acc', 'slideIn', 't']) if (e[k] !== g[k]) rhythmSame = false;
+        });
+      }
+      return { bars, melodic: mel, changed: chg, pct: mel ? Math.round(1000 * chg / mel) / 10 : 0, rhythmSame, samples };
+    }
+    const api = {
+      DEF: BASE_DEF,
+      get: () => copyCfg(cfg),
+      set: c => {
+        if (disposed) return copyCfg(cfg);
+        cfg = sane(Object.assign({}, cfg, c));
+        if (cfg.on) fault = null;
+        return copyCfg(cfg);
+      },
+      replace: c => {
+        if (disposed) return copyCfg(cfg);
+        cfg = sane(c);
+        if (cfg.on) fault = null;
+        return copyCfg(cfg);
+      },
+      disable: () => { cfg = Object.assign({}, cfg, { on: false }); return copyCfg(cfg); },
+      reset: () => {
+        if (disposed) return copyCfg(cfg);
+        cfg = sane(null); fault = null; memo.clear();
+        return copyCfg(cfg);
+      },
+      dispose: () => {
+        if (disposed) return;
+        disposed = true; cfg = Object.assign({}, cfg, { on: false }); fault = null; memo.clear();
+      },
+      get disposed() { return disposed; },
+      getFault: () => fault,
+      clearFault: () => { fault = null; },
+      cacheSize: () => memo.size,
+      clearCache: () => { memo.clear(); },
+      rebase: (S, tk) => {
+        if (disposed) return;
+        if (!cfg.on) { cfg.anchor = null; return; }
+        const x = ctxAt(S, tk, cfg);
+        cfg.anchor = { bar: Math.floor(tk / 16), root: x.root, scale: x.scale, chord: x.chord.slice(), home: x.home.slice() };
+      },
+      clearAnchor: () => { cfg.anchor = null; },
+      sane, filter, eventFilter, compare, ctxAt,
+      params: (S, c = cfg) => params(S, c)
+    };
+    return Object.freeze(api);
+  }
+  return createGhiFilter;
+})();
+GTS3.ghiFilter = Object.freeze({ create: GTS3.createGhiFilter });
+/* ---------- GTS V3 : GHI — adaptateur de compatibilité (SEUL code qui connaît S et les événements historiques) ----------
+   Le filtrage est assuré par une instance indépendante de `GTS3.createGhiFilter` (ghi-filter.js, chargé avant ce fichier).
+   Cet adaptateur expose l'API historique `GTS3.ghi` pour l'interface, la sérialisation et les tests existants, et installe
+   UNE seule passerelle de compatibilité sur le `tickEvents` historique (les consommateurs live/export ne sont pas migrés).
+   Le filtre lui-même ne patche rien : plusieurs instances indépendantes peuvent être créées via `GTS3.createGhiFilter` ou
+   `GTS3.ghi.createFilter` et branchées sur `GTS3.events` sans toucher à cette passerelle.
+   GHI inactif (ou intensité 0) : le tableau d'événements d'origine est rendu TEL QUEL (même objet). */
+GTS3.ghi = (() => {
+  if (GTS3.ghi && GTS3.ghi._compatFactory === true) return GTS3.ghi;
+  if (typeof GTS3.createGhiFilter !== 'function') throw new Error('GHI adapter: ghi-filter.js doit être chargé avant ghi-adapter.js');
+  let compat = null;
+  /* Compatibilité de l'ancien point d'entrée global : l'interface et les tests historiques lisent GTS3._fault. */
+  GTS3.onFault = () => { if (compat) compat.disable(); };
+  const instance = GTS3.createGhiFilter(null, {
+    onFault: msg => {
+      GTS3._fault = msg;
+      if (typeof GTS3.onFault === 'function') { try { GTS3.onFault(msg); } catch (_) { } }
+    }
+  });
+  compat = instance;
+  /* Une seule installation : core3.js conserve le garde-fou `_rawTick` ; recharger cet adaptateur ne réinstalle rien. */
+  GTS3.v2.installTickFilter((S, evs, tk) => instance.filter(S, evs, tk));
+  return {
+    _compatFactory: true,
+    DEF: instance.DEF,
+    get: instance.get,
+    set: instance.set,
+    replace: instance.replace,
+    rebase: instance.rebase,
+    clearAnchor: instance.clearAnchor,
+    disable: instance.disable,
+    reset: instance.reset,
+    dispose: instance.dispose,
+    getFault: instance.getFault,
+    clearFault: instance.clearFault,
+    sane: instance.sane,
+    filter: instance.filter,
+    eventFilter: instance.eventFilter,
+    compare: (S, bars, c) => instance.compare(S, bars, c, GTS3._rawTick),
+    ctxAt: instance.ctxAt,
+    params: instance.params,
+    createFilter: GTS3.createGhiFilter
+  };
 })();
 /* ---------- Écoute : synthés Web Audio + scheduler + sortie MIDI ---------- */
 let ac=null,bus=null,noiseBuf=null,dlySend=null,dlNode=null;
@@ -2754,6 +3093,55 @@ function i5Init() {
     if (a && bar && bar.offsetParent !== null) { const d = new Float32Array(a.fftSize); a.getFloatTimeDomainData(d); let p = 0; for (const x of d) p = Math.max(p, Math.abs(x)); bar.style.width = Math.min(100, p * 100) + '%'; } }, 100);
 }
 setTimeout(i5Init, 0);                                                                   // après le démarrage de l'application (ui2.js, dernière ligne) : v3panel et v4panel existent
+/* ---------- HIGTS : section GHI de l'interface (injectée, comme ui5.js) ----------
+   N'écrit que dans GTS3.ghi (réglages) et dans S.v3ghi (clé facultative du projet, comme S.v3midi). Ne touche ni au transport, ni à l'audio, ni au MIDI, ni aux pistes.
+   Placement : juste sous « Machine » ; repliée par défaut ; la ligne de titre indique l'état (GHI OFF / ON · comportement). */
+(function () {
+  const G = GTS3.ghi, first = document.querySelector('section.panel'); if (!first) return;
+  const NAMES = GTS3.GHI.NAMES, sec = document.createElement('section'); sec.className = 'panel'; sec.id = 'ghipanel';
+  sec.innerHTML = '<details id="ghiBox"><summary id="ghiSum">GHI — Intelligence harmonique géométrique · OFF</summary>' +
+    '<div class="row" style="margin-top:8px"><label class="chk"><input id="ghiOn" type="checkbox"> GHI ON</label>' +
+    '<div class="f"><label class="lbl" for="ghiBeh">Comportement</label><select id="ghiBeh"><option>STABLE</option><option>TENSION</option><option>TRANSFORM</option><option>EXPLORE</option></select></div>' +
+    '<div class="f"><label class="lbl" for="ghiRoot">Tonique</label><select id="ghiRoot"><option value="">projet</option>' + NAMES.map((n, i) => '<option value="' + i + '">' + n + '</option>').join('') + '</select></div>' +
+    '<div class="f"><label class="lbl" for="ghiSt">Structure</label><select id="ghiSt"><option value="">projet</option>' + Object.keys(GTS3.GHI.SCALES).map(n => '<option>' + n + '</option>').join('') + '</select></div></div>' +
+    '<div class="row"><div class="f grow"><label class="lbl" for="ghiAmt">Intensité <span id="ghiAv"></span></label><input id="ghiAmt" type="range" min="0" max="100"></div>' +
+    '<div class="f"><label class="lbl" for="ghiBpc">Mesures / accord</label><select id="ghiBpc"><option>1</option><option>2</option><option>4</option></select></div></div>' +
+    '<div class="row"><label class="chk"><input id="ghiAc" type="checkbox"> Acid</label><label class="chk"><input id="ghiLd" type="checkbox"> Lead</label><label class="chk"><input id="ghiLk" type="checkbox"> aussi pistes verrouillées</label></div>' +
+    '<div class="row"><button id="ghiCmp" type="button">Comparer OFF / ON</button><canvas id="ghiCv" width="110" height="110" style="width:110px;height:110px;border-radius:8px;background:rgba(128,128,128,.14)"></canvas><div id="ghiState" class="hint" style="flex:1;min-width:180px"></div></div><p id="ghiRes" class="hint"></p><p id="ghiFault" class="hint" style="color:#c0392b"></p>' +
+    '<p class="hint">Origine : numérotation en horloge, gammes mères et miroir = Áureo Puerta Carreño (livre 1) ; Tonnetz et P/L/R = théorie standard ; comportements, poids et coordonnées du tore = extensions expérimentales GTS. Le GHI ne change que la hauteur des notes Acid et Lead ; les distances de Tonnetz (accords) et de quintes (régions) pondèrent les mouvements. Réglages enregistrés dans le projet.</p></details>';
+  first.parentNode.insertBefore(sec, first.nextSibling);
+  const h1 = document.querySelector('h1'); if (h1 && !/HIGTS/.test(h1.textContent)) h1.textContent = 'HIGTS · ' + h1.textContent;
+  document.title = 'HIGTS — Harmonic Intelligent Generative Tekno Sequencer';
+  const ids = ['ghiOn', 'ghiBeh', 'ghiRoot', 'ghiSt', 'ghiAmt', 'ghiBpc', 'ghiAc', 'ghiLd', 'ghiLk'];
+  function toUI() { const c = G.get(); $('ghiOn').checked = c.on; $('ghiBeh').value = c.beh; $('ghiRoot').value = c.root == null ? '' : c.root; $('ghiSt').value = c.structure || ''; $('ghiAmt').value = c.amount; $('ghiBpc').value = c.bpc; $('ghiAc').checked = c.acid; $('ghiLd').checked = c.lead; $('ghiLk').checked = c.lockToo; }
+  let last = JSON.stringify(G.get()); toUI();
+  const live = () => typeof playing !== 'undefined' && playing;
+  function read(ev) {
+    const id = ev && ev.target && ev.target.id;
+    if (live() && (id === 'ghiBeh' || id === 'ghiAmt' || id === 'ghiBpc')) G.rebase(S, tick);       // continuité : la nouvelle progression repart de l'état courant
+    else if (id === 'ghiRoot' || id === 'ghiSt' || !live()) G.clearAnchor();
+    G.set({ on: $('ghiOn').checked, beh: $('ghiBeh').value, root: $('ghiRoot').value, structure: $('ghiSt').value || null, amount: +$('ghiAmt').value, bpc: +$('ghiBpc').value, acid: $('ghiAc').checked, lead: $('ghiLd').checked, lockToo: $('ghiLk').checked });
+    paint();
+  }
+  for (const id of ids) $(id).addEventListener('input', read);
+  $('ghiCmp').onclick = () => { const r = G.compare(S, 8, Object.assign(G.get(), { on: true, anchor: null }));
+    $('ghiRes').textContent = 'Mêmes conditions, 8 mesures : ' + r.changed + ' / ' + r.melodic + ' notes Acid/Lead modifiées (' + r.pct + ' %) ; rythme identique : ' + (r.rhythmSame ? 'oui' : 'NON') + '. ' + r.samples.slice(0, 4).map(s => s.id + '@' + s.tick + ' ' + s.off + '→' + s.on).join(' · '); };
+  function sync() {   // le projet (S.v3ghi) et les réglages restent cohérents : chargement d'un projet → réglages ; modification → projet
+    const sj = S.v3ghi ? JSON.stringify(G.sane(S.v3ghi)) : null, cur = JSON.stringify(G.get());
+    if (sj !== null && sj !== last) { G.replace(S.v3ghi); last = JSON.stringify(G.get()); toUI(); }
+    else if (cur !== last) { if (cur === JSON.stringify(G.sane(null))) delete S.v3ghi; else S.v3ghi = G.get(); last = cur; if (typeof changed === 'function') changed(); }
+  }
+  function paint() { try { paintInner(); } catch (e) { GTS3._fault = String(e && e.message || e); G.set({ on: false }); try { paintInner(); } catch (e2) { } } }   /* l'interface elle-même ne doit jamais lever d'exception à cause du GHI */
+  function paintInner() {
+    if (typeof S === 'undefined' || !S || !S.tracks) return; sync(); const c = G.get(), g = $('ghiCv').getContext('2d'); $('ghiAv').textContent = c.amount + ' %'; g.clearRect(0, 0, 110, 110);
+    const tk = live() ? tick : 0, x = G.ctxAt(S, tk, c), on = c.on, pos = p => [55 + 42 * Math.sin(2 * Math.PI * p / 12), 55 - 42 * Math.cos(2 * Math.PI * p / 12)];
+    for (let p = 0; p < 12; p++) { const [px, py] = pos(p), inC = x.chordSet.includes(p), inS = x.scaleSet.includes(p); g.beginPath(); g.arc(px, py, inC ? 8 : inS ? 6 : 3, 0, 7); g.fillStyle = !on ? '#8a8fa3' : inC ? '#e0861a' : inS ? '#4a78b8' : '#9aa0b4'; g.fill(); }
+    const txt = on ? (NAMES[x.root] + ' ' + x.scale + ' · accord ' + NAMES[x.chord[0]] + (x.chord[1] === 'M' ? ' maj' : ' min') + ' · mouvement ' + x.ev + ' · mesure ' + (Math.floor(tk / 16) + 1) + ' · distance Tonnetz ' + x.dist + ', quintes ' + x.fifths) : 'GHI OFF : génération actuelle de GTS, inchangée.';
+    $('ghiState').textContent = txt; $('ghiSum').textContent = 'GHI — Intelligence harmonique géométrique · ' + (on ? c.beh + ' ' + c.amount + ' %' : 'OFF');
+    if (GTS3._fault) { $('ghiFault').textContent = 'Le GHI a rencontré une erreur (' + GTS3._fault + ') : il a été désactivé et GTS joue sa génération d\'origine.'; $('ghiOn').checked = false; G.set({ on: false }); GTS3._fault = null; }
+  }
+  setInterval(paint, 250); setTimeout(paint, 0);
+})();
 /* ---------- Panneaux, morph, évolution, export, MIDI live, démarrage ---------- */
 function msg(t){$('msg').textContent=t;}
 /* v2.2 (B4) : la validation est portée par sanitizeState (engine.js). validState reste disponible (compatibilité). */

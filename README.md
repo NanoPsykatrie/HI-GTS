@@ -26,8 +26,8 @@ This repository gathers the GTS / HI-GTS project: sequencer engine, harmonic int
 The folders above establish a shared navigation and collaboration structure. They do **not** imply that every component is production-ready or that a canonical source tree has already been selected.
 
 Current cautious assessment:
-- **CORE:** GTS V2.2 is a candidate baseline; reproduce its tests and compatibility before freezing it as canonical.
-- **HI-GTS:** GHI prototypes and dev.0/dev.1 integration snapshots exist; canonical integration needs to be selected and verified.
+- **CORE:** GTS V2.2 is a candidate baseline; reproduce its tests and compatibility before freezing it as canonical. On isolated branches (not merged), the workbench also contains a unit-tested additive V3 event pipeline; live/export consumers still use the legacy path.
+- **HI-GTS:** GHI prototypes and dev.0/dev.1 integration snapshots exist; canonical integration needs to be selected and verified. On branch `core/ghi-filter-2026-12-23` (not merged), the workbench adds an independent per-instance filter factory and a compatibility adapter; the factory is unit/integration tested in Node VM without DOM, while the legacy `tickEvents` compatibility gateway remains for un-migrated consumers. Listening, Live 12 and real hardware are not validated.
 - **SYNTH:** experimental DSP work exists; code correctness, real-time performance and listening validation remain necessary.
 - **PLUGIN:** architecture/specification work exists; a working native VST3/AU build is not established by this repository map.
 - **ARCHIVES:** historical packages and user project data are preserved.

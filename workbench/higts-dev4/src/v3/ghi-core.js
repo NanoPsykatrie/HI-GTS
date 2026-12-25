@@ -57,9 +57,10 @@ function selfTest(){const T=[],t=(n,c)=>T.push([n,!!c]);
 
 /* ---- Intégration GTS : progression harmonique (pure, mémoïsée) et re-harmonisation d'une note ---- */
 const MEMO=new Map(),MINQ=/mineure|phrygien|dorien|locrien|harm|acidcore/;
-function prog(P,seed,bar){const key=JSON.stringify([P,seed]);let a=MEMO.get(key);const an=P.anchor;if(!a){if(MEMO.size>24)MEMO.clear();const c0=an?an.chord:[P.root,MINQ.test(P.scale)?'m':'M'];a=[{root:an?an.root:P.root,scale:an?an.scale:P.scale,chord:c0,home:an?an.home:c0,ev:an?'ancré':'init'}];MEMO.set(key,a)}
+/* Le cache de progression est fourni par l'appelant (une Map par instance de filtre) ; sans cache explicite, on garde le cache historique du noyau. */
+function prog(P,seed,bar,memo){const M=memo||MEMO,key=JSON.stringify([P,seed]);let a=M.get(key);const an=P.anchor;if(!a){if(M.size>24)M.clear();const c0=an?an.chord:[P.root,MINQ.test(P.scale)?'m':'M'];a=[{root:an?an.root:P.root,scale:an?an.scale:P.scale,chord:c0,home:an?an.home:c0,ev:an?'ancré':'init'}];M.set(key,a)}
  const bpc=P.bpc||1,b0=an?an.bar:0;while(a.length<=bar){const i=a.length,prev=a[i-1];if(i<=b0||(i-b0)%bpc){a.push(prev);continue}const n=nextRegion(prev,P.beh,rng(seed*7919+i*104729),P.en);n.home=prev.home;a.push(n)}return a}
-function context(P,seed,bar){const a=prog(P,seed,bar+1),c=a[bar],n=a[bar+1];return{root:c.root,scale:c.scale,chord:c.chord,ev:c.ev,home:c.home,scaleSet:scaleSet(c.root,c.scale),chordSet:triad(...c.chord),next:triad(...n.chord),nextChord:n.chord,beh:P.beh,en:P.en,dist:tdist(c.home,c.chord),fifths:fdist(c.home[0],c.root)}}
+function context(P,seed,bar,memo){const a=prog(P,seed,bar+1,memo),c=a[bar],n=a[bar+1];return{root:c.root,scale:c.scale,chord:c.chord,ev:c.ev,home:c.home,scaleSet:scaleSet(c.root,c.scale),chordSet:triad(...c.chord),next:triad(...n.chord),nextChord:n.chord,beh:P.beh,en:P.en,dist:tdist(c.home,c.chord),fifths:fdist(c.home[0],c.root)}}
 function resolve(ctx,q){let best=q.pitch,bc=1e9;const pos=q.tick%16,strong=q.strong||q.accent,beh=ctx.beh,en=ctx.en,col=beh==='TENSION'||beh==='EXPLORE';
  for(let m=q.pitch-6;m<=q.pitch+6;m++){if(m<0||m>127)continue;const pc=mod(m),inC=ctx.chordSet.includes(pc),inS=ctx.scaleSet.includes(pc);let c=Math.abs(m-q.pitch)*.9;
   if(strong)c+=inC?-.8:2.2;if(!inS)c+=col?3.4-2.6*en*q.rnd('t',m):6;

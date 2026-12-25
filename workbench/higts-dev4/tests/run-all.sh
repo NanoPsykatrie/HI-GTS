@@ -29,6 +29,7 @@ run v3-audit        node tests/v3/test-v3-audit.js
 run v3-midi-limites node tests/v3/test-v3-midi-limites.js
 echo "== HI-GTS : GHI optionnel, intégration et continuité"
 run ghi-integration node tests/ghi/test-ghi.js
+run ghi-contract    node tests/v3/test-ghi-contract.js
 echo "== Tests historiques (88 assertions = 41 + 30 + 17)"
 run test-engine node tests/test-engine.js
 run test-v2     node tests/test-v2.js

@@ -53,3 +53,21 @@ The live sequencer, MIDI export and any plugin host should call the same explici
 ## Promotion rule
 
 No merge or release promotion until the follow-up CI is green, code review is complete, and separate listening / Live 12 / real MIDI hardware checks have been recorded. A green automated suite is not proof of musical quality or hardware behavior.
+
+## Follow-up — GHI filter branch (2026-12-23, `core/ghi-filter-2026-12-23`)
+
+This section records what changed after the review above; the original findings above are left as historical record.
+
+- **P2 — partially addressed.** `GTS3.createGhiFilter` (`src/v3/ghi-filter.js`) provides per-instance configuration, progression
+  cache, fault state and lifecycle, with no DOM access, no import-time side effect and no `tickEvents` patching in the filter.
+  `ghi-adapter.js` delegates to such an instance and keeps a single compatibility gateway on `tickEvents` for the UI,
+  serialization, live/export consumers and historical tests. Because those consumers are not migrated yet, the global wrapper
+  is still installed by the adapter; P2 is **not closed**.
+- **P5 — still open.** GHI remains bundled in `dist/gts3-engine.js`. Separate core-only / core+GHI build targets are still to do.
+- **P6 — cache is now instance-owned, threshold unchanged.** Each filter instance has its own `Map`; the historical default
+  cache remains for direct `GTS3.GHI.context()` calls. The 24-entry eviction threshold is unchanged and no benchmark was run;
+  keep as a profiling item.
+- **New evidence (Node VM, no DOM):** `tests/v3/test-ghi-contract.js` and `tests/ghi/test-ghi.js`; see
+  `02-HI-GTS/GHI-FILTER-CONTRACT-2026-12-23.md` for the contract and the explicit non-goals.
+- **Still not validated:** live/offline consumers still call `tickEvents` / `renderEvents`; the pipeline is not yet on the
+  product path; browser/live-audio/listening/Live 12/hardware validation remains separate.
