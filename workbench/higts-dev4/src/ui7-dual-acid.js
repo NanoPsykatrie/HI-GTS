@@ -62,19 +62,24 @@ scheduleTick = function (tk, t0) {
   const useV3 = v3DualHasAcid();
   if (!useV3) return v3DualPreviousScheduleTick(tk, t0);
 
-  const originalTickEvents = tickEvents;
-  tickEvents = function () {
-    return originalTickEvents.apply(this, arguments).filter(e => e.id !== 'acid');
+  const runCombinedTick = () => {
+    const originalTickEvents = tickEvents;
+    tickEvents = function () {
+      return originalTickEvents.apply(this, arguments).filter(e => e.id !== 'acid');
+    };
+    try {
+      v3DualPreviousScheduleTick(tk, t0);
+    } finally {
+      tickEvents = originalTickEvents;
+    }
+    const sd = stepSec(S.bpm);
+    const when = t0 + swingOff(S, tk) * sd;
+    V3DUAL.manager.current.processTick(S, tk, when, sd, S.seed);
   };
-  try {
-    v3DualPreviousScheduleTick(tk, t0);
-  } finally {
-    tickEvents = originalTickEvents;
-  }
-
-  const sd = stepSec(S.bpm);
-  const when = t0 + swingOff(S, tk) * sd;
-  V3DUAL.manager.current.processTick(S, tk, when, sd, S.seed);
+  /* ui4 peut appliquer un BPM externe temporaire pendant le tick. Le traitement V3
+     doit être dans le même contexte BPM que le chemin V2, pas après sa restauration. */
+  if (typeof v4WithBpm === 'function') v4WithBpm(runCombinedTick);
+  else runCombinedTick();
 };
 
 /* Hydrate avant le premier tick programmé. L'ancien scheduler a déjà créé AudioContext,
@@ -124,6 +129,12 @@ function v3DualSourcePattern() {
       offset: 0, ratchet: 1, n: 0
     };
   });
+  if (!steps.some(s => s.on)) {
+    /* Pattern de démonstration déterministe si la piste Acid historique est vide. */
+    [[0,45],[4,48],[7,52],[10,43],[12,45],[15,48]].forEach(([i,n]) => {
+      if (i < steps.length) steps[i] = Object.assign({}, steps[i], { on: true, note: n, velocity: 100, duration: 1, accent: i === 0 || i === 12 });
+    });
+  }
   return { length, steps };
 }
 
