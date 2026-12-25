@@ -38,7 +38,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     'autosave/reload : les deux instances et leurs patterns sont restaurés');
 
   await page.locator('#play').click();
-  await page.waitForFunction(() => V3DUAL.ready && V3DUAL.manager && V3DUAL.manager.list().length === 2, { timeout: 8000 });
+  await page.waitForFunction(() => V3DUAL.ready && V3DUAL.manager && V3DUAL.manager.list().length === 2, null, { timeout: 8000 });
   const setup = await page.evaluate(() => {
     const m = V3DUAL.manager.current, list = m.list();
     const ids = list.map(x => x.instanceId);
@@ -64,7 +64,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
   await page.evaluate(id => v3DualUpdateMix(id, 'mute', true), setup.ids[0]);
   await page.waitForTimeout(300);
   const muted = await page.evaluate(() => {
-    const rms = an => { const a = new Float32Array(an.fftSize); an.getFloatTimeDomainData(a); return Math.sqrt(a.reduce((s, x) => s + x*x, 0) / a.length); };
+    const rms = an => { const a = new Float32Array(an.fftSize); an.getFloatTimeDomainData(a); return Math.sqrt(a.reduce((s, x) => s+x*x, 0) / a.length); };
     return { a: rms(window.__dualAnalyzers[0]), b: rms(window.__dualAnalyzers[1]),
       dispatch: V3DUAL.manager.current.registry.list().map(x => x.dispatches) };
   });
@@ -80,7 +80,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
   const afterDispose = await page.evaluate(() => {
     const a = new Float32Array(window.__dualAnalyzers[1].fftSize);
     window.__dualAnalyzers[1].getFloatTimeDomainData(a);
-    const rms = Math.sqrt(a.reduce((s, x) => s + x*x, 0) / a.length);
+    const rms = Math.sqrt(a.reduce((s, x) => s+x*x, 0) / a.length);
     return { hosts: V3DUAL.manager.list().map(x => x.instanceId), rms, disposedA: V3DUAL.manager.current.disposedCount };
   });
   ok(afterDispose.hosts.length === 1 && afterDispose.hosts[0] === setup.ids[1] && afterDispose.rms > 1e-5,
