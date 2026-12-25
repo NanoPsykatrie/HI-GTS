@@ -7,6 +7,7 @@ on:
       - integration/higts-dev3-ghi
       - architecture/core-ghi-foundation-2026-12-23
       - feat/drum-engines-mobile-efficiency-2026-12-25
+      - feat/drum-engine-808-core-2026-12-25
     paths:
       - 'workbench/higts-dev4/**'
       - 'build.js'
