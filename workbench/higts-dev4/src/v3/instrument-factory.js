@@ -23,9 +23,10 @@ GTS3.createInstrumentFactory = function (options) {
   if (!output || typeof output.connect !== 'function') throw new TypeError('createInstrumentFactory : sortie commune invalide');
   const hosts = new Map();
   const disposedHosts = [];
-  let attached = false, disposed = false, compiled = null, boundTrackIds = [];
+  let attached = false, disposed = false, disposing = false, compiled = null, boundTrackIds = [];
+  let runtimeDisposed = false, outputDisconnected = !ownsOutput;
   const now = () => Number.isFinite(ac.currentTime) ? ac.currentTime : 0;
-  const assertActive = () => { if (disposed) throw new Error('instrument factory disposed'); };
+  const assertActive = () => { if (disposed || disposing) throw new Error('instrument factory disposed or disposing'); };
 
   function ramp(param, value, when) {
     if (!param) return;
@@ -101,6 +102,7 @@ GTS3.createInstrumentFactory = function (options) {
       const host = {
         instanceId, engineId: ENGINE_ID, trackId, roleId, engine, gainNode, gain, mute,
         ready: true, failed: false, disposed: false, error: null,
+        cleanup: { registry: false, gain: false, warnings: [] },
         steps, params: Object.assign({}, params), createdAt: when
       };
       hosts.set(instanceId, host);
@@ -179,6 +181,56 @@ GTS3.createInstrumentFactory = function (options) {
     return true;
   }
 
+  function disposeInstanceDetailed(instanceId, when) {
+    if (disposed) return { ok: true, alreadyDisposed: true, instanceId };
+    const h = hosts.get(instanceId);
+    if (!h) return { ok: true, alreadyDisposed: true, instanceId };
+    const t = when === undefined || when === null ? now() : Math.max(now(), Number(when) || 0);
+    const errors = [];
+    const warnings = h.cleanup.warnings || (h.cleanup.warnings = []);
+
+    if (!h.cleanup.registry) {
+      try {
+        let result;
+        if (typeof registry.unregisterDetailed === 'function') {
+          result = registry.unregisterDetailed(instanceId, t);
+        } else {
+          const removed = registry.unregister(instanceId, t);
+          result = { ok: !!removed, removed: !!removed };
+        }
+        if (result && (result.removed || result.alreadyRemoved)) {
+          h.cleanup.registry = true;
+          (result.warnings || []).forEach(w => warnings.push(w));
+        } else {
+          (result && result.errors || []).forEach(e => errors.push(e));
+          if (!errors.length) errors.push({ phase: 'registry', message: 'registry entry remains pending' });
+        }
+      } catch (e) {
+        errors.push({ phase: 'registry', message: e && e.message ? e.message : String(e) });
+      }
+    }
+
+    if (!h.cleanup.gain) {
+      try {
+        ramp(h.gainNode && h.gainNode.gain, 0, t);
+        if (h.gainNode && typeof h.gainNode.disconnect === 'function') h.gainNode.disconnect();
+        h.cleanup.gain = true;
+      } catch (e) {
+        errors.push({ phase: 'gain-node', message: e && e.message ? e.message : String(e) });
+      }
+    }
+
+    if (h.cleanup.registry && h.cleanup.gain) {
+      h.ready = false; h.disposed = true;
+      hosts.delete(instanceId);
+      disposedHosts.push({ instanceId, at: t });
+      return { ok: true, removed: true, instanceId, warnings };
+    }
+    h.ready = false; h.failed = true;
+    h.error = errors.map(e => e.message).join('; ') || 'cleanup pending';
+    return { ok: false, pending: true, instanceId, errors, warnings };
+  }
+
   function list() {
     if (disposed) return [];
     return Array.from(hosts.values()).map(h => ({
@@ -218,11 +270,21 @@ GTS3.createInstrumentFactory = function (options) {
     return true;
   }
 
+  function detachDetailed() {
+    if (!attached) return { ok: true, alreadyDetached: true };
+    if (typeof output.disconnect !== 'function') return { ok: false, pending: true, errors: [{ phase: 'detach', message: 'output.disconnect indisponible' }] };
+    try {
+      output.disconnect();
+      attached = false;
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, pending: true, errors: [{ phase: 'detach', message: e && e.message ? e.message : String(e) }] };
+    }
+  }
+
   function detach() {
-    if (!attached) return false;
-    try { if (typeof output.disconnect === 'function') output.disconnect(); } catch (e) { /* ignore */ }
-    attached = false;
-    return true;
+    const result = detachDetailed();
+    return result.ok;
   }
 
   function compileTracks(tracks, bindings) {
@@ -244,6 +306,57 @@ GTS3.createInstrumentFactory = function (options) {
     return runtime.processTrackTick(S || {}, compiled, tick, when, stepDuration, seed);
   }
 
+  function disposeDetailed(when) {
+    if (disposed) return { ok: true, alreadyDisposed: true, pending: [], errors: [], warnings: [] };
+    disposing = true;
+    const t = when === undefined || when === null ? now() : Math.max(now(), Number(when) || 0);
+    const results = Array.from(hosts.keys()).map(id => disposeInstanceDetailed(id, t));
+    const pendingInstances = results.filter(result => !result.ok);
+    const errors = pendingInstances.flatMap(result => result.errors || []);
+    const warnings = results.flatMap(result => result.warnings || []);
+    if (hosts.size) return { ok: false, pending: Array.from(hosts.keys()), errors, warnings };
+
+    if (typeof registry.disposeDetailed === 'function') {
+      try {
+        const rr = registry.disposeDetailed(t);
+        if (!rr.ok) {
+          (rr.errors || []).forEach(e => errors.push(e));
+          return { ok: false, pending: rr.pending || [], errors, warnings: warnings.concat(rr.warnings || []) };
+        }
+        warnings.push(...(rr.warnings || []));
+      } catch (e) {
+        errors.push({ phase: 'registry-dispose', message: e && e.message ? e.message : String(e) });
+        return { ok: false, pending: ['registry'], errors, warnings };
+      }
+    } else {
+      try { registry.dispose(t); } catch (e) {
+        errors.push({ phase: 'registry-dispose', message: e && e.message ? e.message : String(e) });
+        return { ok: false, pending: ['registry'], errors, warnings };
+      }
+    }
+
+    if (!runtimeDisposed) {
+      try { runtime.dispose(); runtimeDisposed = true; }
+      catch (e) { errors.push({ phase: 'runtime-dispose', message: e && e.message ? e.message : String(e) }); }
+    }
+    const detached = detachDetailed();
+    if (!detached.ok) errors.push(...detached.errors);
+    if (compiled && typeof compiled.dispose === 'function') {
+      try { compiled.dispose(); compiled = null; }
+      catch (e) { errors.push({ phase: 'compiled-dispose', message: e && e.message ? e.message : String(e) }); }
+    }
+    if (!outputDisconnected && typeof output.disconnect === 'function') {
+      try { output.disconnect(); outputDisconnected = true; }
+      catch (e) { errors.push({ phase: 'output-disconnect', message: e && e.message ? e.message : String(e) }); }
+    }
+    if (errors.length || !runtimeDisposed || !outputDisconnected || attached || compiled) {
+      return { ok: false, pending: ['factory-resources'], errors, warnings };
+    }
+    disposed = true;
+    disposing = false;
+    return { ok: true, pending: [], errors: [], warnings };
+  }
+
   function dispose(when) {
     if (disposed) return;
     const t = when === undefined || when === null ? now() : Math.max(now(), Number(when) || 0);
@@ -257,7 +370,7 @@ GTS3.createInstrumentFactory = function (options) {
   }
 
   return {
-    create, get, list, setParam, setGain, setMute, disposeInstance, dispose, verify, attach, detach, compileTracks, processTick,
+    create, get, list, setParam, setGain, setMute, disposeInstance, disposeInstanceDetailed, dispose, disposeDetailed, verify, attach, detach, detachDetailed, compileTracks, processTick,
     registry, runtime, output,
     get compiled() { return compiled; },
     get boundTrackIds() { return boundTrackIds.slice(); },
