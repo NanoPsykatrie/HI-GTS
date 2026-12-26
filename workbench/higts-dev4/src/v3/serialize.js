@@ -46,6 +46,11 @@ GTS3.canonicalProjectJSON = function (S) {
   return stable(GTS3.toProject(S));
 };
 GTS3.exportV2 = function (S) {
+  const v3TrackCount = Array.isArray(S && S.v3tracks) ? S.v3tracks.length : 0;
+  const v3InstanceCount = Array.isArray(S && S.v3instances) ? S.v3instances.length : 0;
+  if (v3TrackCount || v3InstanceCount) {
+    throw new TypeError('Export V2 refuse pour eviter une perte de donnees : le projet contient ' + v3TrackCount + ' piste(s) V3 et ' + v3InstanceCount + ' instance(s) V3. Sauvegarde le projet au format natif V3.');
+  }
   const o = GTS3.util.deep(S);
   delete o.genVersion; delete o.dna; delete o.v3; delete o.v3midi; delete o.v3ghi; delete o.v3tracks; delete o.v3instances; o.v = 2;
   return o;
