@@ -141,6 +141,21 @@ Constats :
 
 L'audit indépendant DeepSeek PR #62 (source-level, aucun test exécuté) confirme notamment que l'export V2 supprimait les pistes `v3tracks` en entier, que les listes de clés V3 sont codées en dur à plusieurs endroits, et qu'un registre partagé Acid/DrumKit est incompatible avec le `verify()` Acid actuel.
 
+### 7.1 Cycle de vie DrumKit — défaut supplémentaire confirmé
+
+La lecture croisée de `drum-kit-factory.js`, `drum-track-channel.js`, `drum-voices-808.js` et `instrument-registry.js` révèle un défaut plus profond que l'absence de persistance :
+
+- `releaseTrack()` retire d'abord la piste des Maps `tracks` et `instrumentIds`, puis appelle `voice.dispose()` et `channel.dispose()` en absorbant leurs exceptions.
+- L'adaptateur audio du registre appelle `releaseTrack()` sans résultat détaillé. Le registre peut donc considérer la destruction réussie et supprimer son entrée même si une ressource n'a pas été libérée.
+- `DrumVoice808.dispose()` et `DrumTrackChannel.dispose()` absorbent eux-mêmes les erreurs de déconnexion et passent à l'état `disposed`.
+- `createDrumKitFromDescriptor()` effectue un rollback via `kit.dispose()`, qui ne retourne pas de rapport de nettoyage.
+
+**Conséquence :** contrairement au chemin Acid amélioré dans PR #60, le cycle de vie DrumKit ne garantit pas encore qu'une destruction partiellement échouée reste suivie et réessayable. C'est un blocage avant un coordinateur global qui doit pouvoir garantir le rollback de tous les kits.
+
+**Pourquoi je ne corrige pas ce point dans cette branche :** la correction doit être cohérente sur trois couches (VoiceHandle, DrumTrackChannel, DrumKitFactory) et leur adaptateur de registre partagé. Un correctif isolé dans la factory pourrait simplement déplacer la perte de référence ou casser le nettoyage multi-kit. Il faut une API détaillée et idempotente, des états indépendants par ressource, puis des tests injectant des échecs de `disconnect` et de `dispose` à chaque étape.
+
+**Aide recommandée :** Claude peut implémenter ce contrat sur une branche dédiée ; DeepSeek doit ensuite faire un contre-audit indépendant et rejouer les tests de destruction partielle. Aucun des deux ne doit toucher à la persistance DrumKit ou au coordinateur dans le même changement.
+
 ## 8. Mixeur
 
 Le modèle de piste persiste `gain`, `pan`, `mute`, `solo`, `groupId` et `sends`. Cela ne signifie pas que le mixeur complet existe.
