@@ -127,5 +127,31 @@ ok(failedCreateRetry.ok && failedCreateManager.retiredCount === 0 && failedCreat
   'failed construction cleanup is retried and eventually released');
 ok(failedCreateManager.disposeDetailed().ok, 'manager disposes after failed-construction cleanup completes');
 
+
+/* Manager disposal itself stays pending/retryable while the currently active engine refuses cleanup. */
+let activeDisposeCalls = 0;
+const activeDisposeManager = GTS3.createAcidRuntimeManager({
+  ac,
+  paramSchema: schema,
+  createEngine() {
+    const out = node();
+    return {
+      out, trigger() {}, setParam() { return true; }, allNotesOff() {},
+      dispose() { activeDisposeCalls++; if (activeDisposeCalls === 1) throw new Error('active engine dispose once'); out.disconnect(); }
+    };
+  }
+});
+const activeLoad = activeDisposeManager.hydrate(
+  [{ instanceId: 'active-dispose', engineId: 'gts-synth', params: {} }],
+  [makeTrack('active-dispose-track', 'active-dispose')]
+);
+const activeDispose1 = activeDisposeManager.disposeDetailed();
+ok(activeLoad.ok && !activeDispose1.ok && !activeDisposeManager.disposed && activeDisposeManager.disposing,
+  'manager disposal reports active runtime cleanup pending');
+ok(!activeDisposeManager.prepare([], []).ok, 'manager rejects new staging while disposal is pending');
+const activeDispose2 = activeDisposeManager.disposeDetailed();
+ok(activeDispose2.ok && activeDisposeManager.disposed && activeDisposeCalls === 2,
+  'manager retries active runtime disposal and reaches terminal disposed state');
+
 console.log('Résumé Acid Disposal : ' + pass + ' réussite(s), ' + fail + ' échec(s)');
 if (fail) process.exit(1);
