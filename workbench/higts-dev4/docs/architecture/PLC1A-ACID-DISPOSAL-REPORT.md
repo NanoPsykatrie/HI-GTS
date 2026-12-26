@@ -72,7 +72,7 @@ The cleanup ledger is currently an in-memory Set of runtime objects plus their f
 ## 5. Tests added
 
 - `tests/v3/test-instrument-disposal.js` — registry-level failed disposal, disabled pending entries, retry, registry-wide retry and legacy behavior.
-- `tests/v3/test-acid-disposal.js` — factory instance retry, factory-wide retry, manager commit with old-runtime cleanup pending, retained old runtime, retry and final manager disposal.
+- `tests/v3/test-acid-disposal.js` — factory instance retry, factory-wide retry, manager commit with old-runtime cleanup pending, retained old runtime, retry, final manager disposal, and failed staged-abort retry.
 - Both tests are registered in `tests/run-all.sh`.
 
 ## 6. Executed validation
@@ -82,7 +82,7 @@ The exact branch source files were loaded into an isolated JavaScript V8 harness
 | Test | Result | Meaning |
 |---|---:|---|
 | `test-instrument-disposal.js` | 9/9 | Detailed registry disposal contract |
-| `test-acid-disposal.js` | 10/10 | Factory and manager cleanup retry |
+| `test-acid-disposal.js` | 12/12 | Factory and manager cleanup retry |
 | `test-acid-staging.js` | 25/25 | Staging/commit/abort behavior |
 | `test-dual-acid-runtime.js` | 13/13 | Existing Acid runtime regression |
 | `test-instrument-registry.js` | 22/22 | Existing registry contract |
