@@ -45,5 +45,21 @@ registry3.register({
 ok(registry3.unregister('legacy') === true && registry3.size === 0,
   'legacy unregister keeps its best-effort compatibility behavior');
 
+
+/* Audio and MIDI ownership are retried independently; a successful target is not disposed twice. */
+let audioDisposeCalls = 0, midiDisposeCalls = 0;
+const registry4 = GTS3.createInstrumentRegistry();
+registry4.register({
+  instrumentId: 'split-owned', trackId: 'track-split', roles: 'acid', owned: true,
+  audio: { trigger() {}, dispose() { audioDisposeCalls++; } },
+  midi: { send() {}, dispose() { midiDisposeCalls++; if (midiDisposeCalls === 1) throw new Error('MIDI dispose once'); } }
+});
+const split1 = registry4.unregisterDetailed('split-owned');
+ok(!split1.ok && audioDisposeCalls === 1 && midiDisposeCalls === 1,
+  'detailed unregister tracks audio and MIDI disposal independently');
+const split2 = registry4.unregisterDetailed('split-owned');
+ok(split2.ok && audioDisposeCalls === 1 && midiDisposeCalls === 2,
+  'retry disposes only the failed MIDI target');
+
 console.log('Résumé Instrument Disposal : ' + pass + ' réussite(s), ' + fail + ' échec(s)');
 if (fail) process.exit(1);
