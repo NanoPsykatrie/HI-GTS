@@ -32,6 +32,7 @@ run ghi-integration node tests/ghi/test-ghi.js
 run v3-event-pipeline node tests/v3/test-event-pipeline.js
 run v3-event-identity node tests/v3/test-event-identity.js
 run v3-instrument-registry node tests/v3/test-instrument-registry.js
+run v3-instrument-disposal node tests/v3/test-instrument-disposal.js
 run v3-instrument-runtime node tests/v3/test-instrument-runtime.js
 run v3-track-model node tests/v3/test-track-model.js
 run v3-instance-model node tests/v3/test-instance-model.js
