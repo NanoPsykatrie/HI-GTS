@@ -397,6 +397,7 @@ GTS3.createAcidRuntimeManager = function (options) {
   const destination = options.destination || null;
   let current = null, bindings = [], notes = [], lastError = null, generation = 0, disposed = false, disposing = false;
   const stagedHandles = new Set();
+  const retiredRuntimes = new Set();
   const now = () => Number.isFinite(ac.currentTime) ? ac.currentTime : 0;
 
   function emptySwap(when) {
@@ -458,6 +459,7 @@ GTS3.createAcidRuntimeManager = function (options) {
           }
           // Section synchrone et sans callback : conserver l'ancien runtime pour sa retraite post-commit.
           const previousRuntime = current;
+          if (previousRuntime) retiredRuntimes.add(previousRuntime);
           const previousBindings = bindings.slice();
           const previousNotes = notes.slice();
           current = temp;
@@ -517,6 +519,31 @@ GTS3.createAcidRuntimeManager = function (options) {
     }
   }
 
+  function retireRuntime(runtime, when) {
+    if (!runtime) return { ok: true, alreadyRetired: true };
+    let report;
+    try {
+      report = typeof runtime.disposeDetailed === 'function'
+        ? runtime.disposeDetailed(when)
+        : (runtime.detach(), runtime.dispose(when), { ok: true });
+    } catch (e) {
+      report = { ok: false, pending: true, errors: [{ message: e && e.message ? e.message : String(e) }] };
+    }
+    if (report.ok) retiredRuntimes.delete(runtime);
+    else retiredRuntimes.add(runtime);
+    return report;
+  }
+
+  function retryCleanup(when) {
+    const reports = [];
+    Array.from(retiredRuntimes).forEach(runtime => reports.push(retireRuntime(runtime, when)));
+    return {
+      ok: retiredRuntimes.size === 0,
+      pending: retiredRuntimes.size,
+      reports
+    };
+  }
+
   function hydrate(instances, tracks, opts) {
     if (disposed || disposing) return { ok: false, error: 'gestionnaire runtime dispose ou en nettoyage', notes: [] };
     opts = opts || {};
@@ -537,13 +564,8 @@ GTS3.createAcidRuntimeManager = function (options) {
       return { ok: false, error: msg, notes: stagedResult.notes || [] };
     }
     const old = published.previousRuntime;
-    let cleanup = { status: 'complete', report: null };
-    if (old) {
-      const report = typeof old.disposeDetailed === 'function'
-        ? old.disposeDetailed(when)
-        : (old.detach(), old.dispose(when), { ok: true });
-      cleanup = { status: report.ok ? 'complete' : 'pending', report };
-    }
+    const report = old ? retireRuntime(old, when) : { ok: true, alreadyRetired: true };
+    const cleanup = { status: report.ok ? 'complete' : 'pending', report };
     return {
       ok: true,
       runtime: published.runtime,
@@ -584,36 +606,40 @@ GTS3.createAcidRuntimeManager = function (options) {
         current = null;
         bindings = [];
         notes = [];
-        generation++;
       }
     }
-    if (stagedPending.length || stagedHandles.size || !activeResult.ok) {
+    const retiredResult = retryCleanup(when);
+    if (stagedPending.length || stagedHandles.size || !activeResult.ok || !retiredResult.ok) {
       return {
         ok: false,
         pending: {
           staged: Array.from(stagedHandles).length,
-          activeRuntime: current ? current.hostCount : 0
+          activeRuntime: current ? current.hostCount : 0,
+          retiredRuntimes: retiredRuntimes.size
         },
         staged: stagedResults,
-        active: activeResult
+        active: activeResult,
+        retired: retiredResult
       };
     }
     current = null; bindings = []; notes = [];
     generation++;
     disposed = true;
     disposing = false;
-    return { ok: true, pending: { staged: 0, activeRuntime: 0 }, staged: stagedResults, active: activeResult };
+    return { ok: true, pending: { staged: 0, activeRuntime: 0, retiredRuntimes: 0 }, staged: stagedResults, active: activeResult, retired: retiredResult };
   }
   function dispose(when) { return disposeDetailed(when); }
 
   return {
-    prepare, hydrate, setParam, setGain, setMute, disposeInstance, get, list, claimRoles, dispose, disposeDetailed,
+    prepare, hydrate, setParam, setGain, setMute, disposeInstance, get, list, claimRoles, retireRuntime, retryCleanup, dispose, disposeDetailed,
     get current() { return current; },
     get hosts() { return current ? current.list() : []; },
     get bindings() { return bindings.slice(); },
     get notes() { return notes.slice(); },
     get lastError() { return lastError; },
     get generation() { return generation; },
+    get retiredCount() { return retiredRuntimes.size; },
+    get disposing() { return disposing; },
     get disposed() { return disposed; }
   };
 };
