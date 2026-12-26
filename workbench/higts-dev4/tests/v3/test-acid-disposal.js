@@ -48,7 +48,7 @@ function createManagerEngine() {
   const out = node();
   const engine = {
     out, trigger() {}, setParam() { return true; }, allNotesOff() {},
-    dispose() { calls++; if (index === 0 && calls === 1) throw new Error('retire A once'); out.disconnect(); },
+    dispose() { calls++; if (index === 0 && calls === 1) throw new Error('retire A once'); out.disconnect(); this.disposed = true; },
     get disposeCalls() { return calls; }
   };
   created.push(engine);
@@ -69,7 +69,7 @@ ok(loadA.ok && loadB.ok && loadB.cleanup.status === 'pending', 'new project comm
 ok(manager.get('mgr-B') && manager.retiredCount === 1 && !created[0].disposed,
   'manager retains failed previous runtime without disturbing active B');
 const retry = manager.retryCleanup();
-ok(retry.ok && manager.retiredCount === 0 && created[0].disposeCalls === 2,
+ok(retry.ok && manager.retiredCount === 0 && created[0].disposeCalls === 2 && created[0].disposed,
   'manager cleanup retry disposes retained previous runtime');
 const managerDispose = manager.disposeDetailed();
 ok(managerDispose.ok && manager.disposed, 'manager detailed disposal completes after retirement retry');
