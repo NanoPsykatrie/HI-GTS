@@ -34,7 +34,8 @@ GTS3.createInstrumentRegistry = function (options) {
     if (!audio && !midi) throw new TypeError('instrument requires an audio engine or MIDI route');
     entries.set(instrumentKey, {
       instrumentId: instrumentKey, trackId: trackKey, roles: new Set(roles),
-      audio, midi, enabled: spec.enabled !== false, owned: spec.owned === true, dispatches: 0
+      audio, midi, enabled: spec.enabled !== false, owned: spec.owned === true, dispatches: 0,
+      disposal: { audioDone: !audio || !spec.owned || typeof audio.dispose !== 'function', midiDone: !midi || !spec.owned || typeof midi.dispose !== 'function' }
     });
     return instrumentKey;
   }
@@ -110,6 +111,54 @@ GTS3.createInstrumentRegistry = function (options) {
     return true;
   }
 
+  /* Detailed, retryable unregister for transactional retirement.
+     Legacy unregister remains behavior-compatible; new coordinators must use this API. */
+  function unregisterDetailed(instrumentId, at) {
+    assertActive();
+    const entry = entries.get(instrumentId);
+    if (!entry) return { ok: true, removed: false, alreadyRemoved: true, errors: [], warnings: [] };
+    entry.enabled = false;
+    const warnings = [];
+    const errors = [];
+    const panicErrors = [];
+    if (entry.audio && typeof entry.audio.allNotesOff === 'function') {
+      try { entry.audio.allNotesOff(at); } catch (error) { panicErrors.push(error); }
+    }
+    if (entry.midi && typeof entry.midi.allNotesOff === 'function') {
+      try { entry.midi.allNotesOff(at); } catch (error) { panicErrors.push(error); }
+    }
+    panicErrors.forEach(error => {
+      warnings.push({ phase: 'panic', message: error && error.message ? error.message : String(error) });
+      try { onError({ instrumentId, error }); } catch (ignored) {}
+    });
+    if (entry.owned) {
+      const targets = [
+        { key: 'audioDone', target: entry.audio },
+        { key: 'midiDone', target: entry.midi }
+      ];
+      targets.forEach(item => {
+        if (entry.disposal[item.key]) return;
+        if (!item.target || typeof item.target.dispose !== 'function') {
+          entry.disposal[item.key] = true;
+          return;
+        }
+        try {
+          item.target.dispose(at);
+          entry.disposal[item.key] = true;
+        } catch (error) {
+          errors.push({
+            target: item.key === 'audioDone' ? 'audio' : 'midi',
+            message: error && error.message ? error.message : String(error)
+          });
+          try { onError({ instrumentId, error }); } catch (ignored) {}
+        }
+      });
+    }
+    if (errors.length) return { ok: false, removed: false, pending: true, instrumentId: entry.instrumentId, errors, warnings };
+    entries.delete(instrumentId);
+    return { ok: true, removed: true, instrumentId: entry.instrumentId, errors: [], warnings };
+  }
+
   function setEnabled(instrumentId, enabled) {
     assertActive(); const entry = entries.get(instrumentId); if (!entry) return false;
     entry.enabled = !!enabled; if (!entry.enabled) panic(entry);
@@ -135,9 +184,25 @@ GTS3.createInstrumentRegistry = function (options) {
     disposed = true;
   }
 
+  function disposeDetailed(at) {
+    if (disposed) return { ok: true, alreadyDisposed: true, pending: [], errors: [] };
+    const results = Array.from(entries.keys()).map(id => unregisterDetailed(id, at));
+    const pending = results.filter(result => !result.ok);
+    if (entries.size === 0) {
+      disposed = true;
+      return { ok: true, pending: [], errors: [], warnings: results.flatMap(result => result.warnings || []) };
+    }
+    return {
+      ok: false,
+      pending: Array.from(entries.keys()),
+      errors: pending.flatMap(result => result.errors || []),
+      warnings: results.flatMap(result => result.warnings || [])
+    };
+  }
+
   return {
-    register, unregister, setEnabled, list, dispatch, dispatchAudio, dispatchMidi,
-    allNotesOff, clear, dispose,
+    register, unregister, unregisterDetailed, setEnabled, list, dispatch, dispatchAudio, dispatchMidi,
+    allNotesOff, clear, dispose, disposeDetailed,
     get size() { return entries.size; },
     get disposed() { return disposed; }
   };
