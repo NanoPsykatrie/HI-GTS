@@ -380,12 +380,11 @@ GTS3.createAcidRuntimeManager = function (options) {
             : { ok: true };
         },
         get state() { return state; },
-        get runtime() { return temp; },
         get bindings() { return bd.bindings.slice(); },
         get notes() { return allNotes.slice(); },
         get unbound() { return bd.unbound.slice(); }
       };
-      return { ok: true, staged: handle, runtime: temp, hosts: temp ? temp.list() : [], bindings: bd.bindings.slice(), unbound: bd.unbound, notes: allNotes };
+      return { ok: true, staged: handle, hosts: temp ? temp.list() : [], bindings: bd.bindings.slice(), unbound: bd.unbound, notes: allNotes };
     } catch (e) {
       const msg = e && e.message ? e.message : String(e);
       if (temp) {
