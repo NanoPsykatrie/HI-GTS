@@ -50,10 +50,9 @@ ok(generationA === 1, 'baseline generation starts at one');
 // Preparing B allocates a separate graph but must not publish or dispose A.
 const b = project('B', 52);
 const preparedB = manager.prepare(b.instances, b.tracks);
-const runtimeB = preparedB && preparedB.staged && preparedB.staged.runtime;
 ok(preparedB.ok && preparedB.staged.state === 'prepared', 'prepare returns a prepared handle');
 ok(manager.current === runtimeA && manager.get('acid-A') && !manager.get('acid-B'), 'prepare leaves active manager and bindings on A');
-ok(runtimeB && runtimeB !== runtimeA && runtimeB.list()[0].instanceId === 'acid-B', 'staging B has an isolated runtime');
+ok(preparedB.hosts.length === 1 && preparedB.hosts[0].instanceId === 'acid-B', 'staging B has an isolated private runtime');
 ok(!engines[0].disposed, 'prepare does not dispose A engine');
 
 // Abort must dispose only staged B and preserve A.
@@ -80,7 +79,7 @@ ok(engines[0].disposed, 'caller can retire previous A after publication');
 // An empty target is a valid prepared state; it must not clear current before publication.
 const runtimeC = manager.current;
 const empty = manager.prepare([], []);
-ok(empty.ok && empty.staged.runtime === null && manager.current === runtimeC, 'empty target prepares without clearing C');
+ok(empty.ok && empty.hosts.length === 0 && manager.current === runtimeC, 'empty target prepares without clearing C');
 const emptyPublished = empty.staged.publish();
 ok(manager.current === null && emptyPublished.previousRuntime === runtimeC, 'empty target publishes null while retaining previous runtime');
 ok(!engines[2].disposed, 'empty publish does not dispose previous C');
