@@ -477,3 +477,32 @@ Direct source observation on PR #63 head:
 8. Tag and publish Web V1; only then expand kits/PolySynth and start native plugin extraction.
 
 This is ChatGPT's read-only audit and recommendation, not an independent code execution or an approval to merge. The cited PRs #53/#57/#58/#62/#64/#66/#69/#70 remain proposals/audits unless their live GitHub state changes.
+
+
+## 13. User hands-on test report — dev4 standalone preview (2026-12-26)
+
+**Source:** direct user testing of the downloadable standalone preview associated with workflow run `51961147523`, candidate SHA `dab77a12d832fc0e9d5e43229b4cfa85613d6705`. These are user observations on this build, not universal product certification.
+
+### 13.1 Positive observations
+
+- The machine generates sound and the different styles correctly.
+- Generators and synths have noticeably evolved and are beginning to sound good.
+- GHI changes harmonics and appears musically coherent to the user.
+
+### 13.2 Defects / limitations observed
+
+- MIDI output still causes audible crackling/grizzling on the user's external hardware.
+- MIDI appears to transmit notes that are too low for the user's external synthesizers to play usefully. Root cause is not established; investigate note-number/octave mapping, per-track transpose, external synth key ranges, timing/clock congestion, event density, velocity and port routing before changing behavior.
+- “Composition coordonnée V3 · expérimental” does not work in the user's test.
+- The user cannot return from that V3 mode to V2. This is a serious usability/recovery defect: mode switching must be reversible and failure-safe, and V2 must remain accessible. Do not treat coordinated V3 composition as a usable feature in this build.
+
+### 13.3 Classification and next verification
+
+- Style/sound generation: **USER-OBSERVED WORKING** on this candidate.
+- Synth/generator sound quality: **USER-OBSERVED IMPROVED / PROMISING**, subjective listening evidence, not formal audio measurement.
+- GHI harmonic behavior: **USER-OBSERVED COHERENT**, not a full harmonic correctness audit.
+- MIDI crackling and low note range: **USER-OBSERVED DEFECTS**, root cause **UNKNOWN / NOT DIAGNOSED**.
+- Coordinated V3 composition: **USER-OBSERVED NOT WORKING**.
+- V3-to-V2 fallback: **USER-OBSERVED NOT WORKING**; elevate reversible mode selection/fallback to a release-blocking usability requirement if the experimental mode is exposed in the test build.
+
+Recommended focused test missions: (1) capture actual MIDI note numbers, timestamps, channels, velocities and clock bytes for a short pattern; compare with expected pitch and target synth ranges; (2) isolate MIDI note output from MIDI clock/transport and test event density/throttling; (3) reproduce V3 composition failure with console/error trace and define a reliable V2 fallback; (4) repeat on a clean reload and record exact build SHA/browser/device setup.
