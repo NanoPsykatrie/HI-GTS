@@ -234,3 +234,102 @@ This initial register does not yet contain a complete file-by-file inventory of 
 ## 9. Update log
 
 - **2026-12-26:** Initial master register created from available context. Added Phase 2 strict audit status, DrumKit test evidence boundary, Grok PERSIST-1 proposal, open risks and next actions.
+
+---
+
+## 10. Product completion gates — HI-GTS as a usable instrument
+
+**Source:** Nano's product-level assessment supplied 2026-12-26. This is a strategic assessment/roadmap, not an independently audited code report. Preserve the distinction between existing reported components and integrated product proof.
+
+### 10.1 Existing foundation (reported baseline, not necessarily one merged product)
+
+- Sequencer/pattern V2 core and V3 layers (tracks, instances, DNA, partial GHI).
+- DrumKit 808 runtime in memory with isolation, mute/solo and nominal dispose.
+- Dual Acid and instance factories advanced on some branches, not necessarily unified in one merged product.
+- Strict V2 export correction reduces silent data loss, but remains subject to publication/integration gates in §3.
+- Substantial architecture documents exist (Session TX, PLC, Groove, PolySynth primitives), but many are not integrated into one build.
+
+### 10.2 Definition of “finished” — web instrument V1
+
+HI-GTS is not considered a finished web instrument until there is one reproducible product baseline, not a collection of disconnected branches and prototypes.
+
+Required product gates:
+
+**P0-A — Unified product baseline**
+- One designated release branch/tag and one reproducible web build.
+- CI green on that exact SHA.
+- A repeatable musical smoke-test scenario executed against that build.
+- All agents and contributors work against the same declared baseline.
+
+**P0-B — End-to-end multi-instrument chain**
+- Two independent Acid instances produce separately measurable audio (not merely two objects).
+- Save/reload preserves their parameters and patterns.
+- Disposing one instance does not break the other.
+- V2 backward compatibility/non-regression is tested.
+- All evidence must be tied to a published SHA.
+
+**P0-C — DrumKit project persistence**
+- Native project persistence for DrumKit descriptors, including sanitize, save, reload and runtime recreation.
+- This is PERSIST-1; current factory descriptor hydration alone does not satisfy it.
+- Unknown `definitionId` policy must be explicitly decided and tested.
+
+### 10.3 Instrument-grade validation gates
+
+**P1-A — Audio proof**
+- Execute browser/OfflineAudio tests and document actual measurements.
+- Validate clicks/transients, levels/RMS, nonlinearities where relevant, and long-session stability.
+- Do not infer audio quality from fake-audio graph tests or Node green counts.
+- Respect the existing L0–L5 validation framework; do not claim an L2 pass without measurements and thresholds.
+
+**P1-B — Transactional project replacement**
+- A failed multi-engine project load must leave the previous runtime intact.
+- Define and test transactional load/rollback across synths, DrumKits and other engines.
+- This is a separate reliability gate beyond simply serializing descriptors.
+
+**P1-C — Real hardware MIDI/transport**
+- Verify master/slave, clock, Start/Stop/Continue, stuck-note prevention, port changes and recovery on real DAW/hardware.
+- Evidence should identify the actual DAW/device, connection/routing, test scenario and observed result.
+- Code presence or simulated MIDI tests do not count as real hardware proof.
+
+### 10.4 Native plugin / standalone gate
+
+A VST3/standalone product requires an additional portability phase:
+- Extract a portable core (generation, event model, project state) independent of DOM, `localStorage` and browser-only Web Audio.
+- Establish a clean boundary between portable DSP/core and web adapter/UI.
+- Build and test a first native binary (MIDI-first may be a sensible first milestone; audio follows).
+- A feasibility study or architecture document is not a delivered native plugin.
+
+This phase follows the integrated web instrument gates; it must not substitute for them.
+
+### 10.5 Priority roadmap
+
+| Priority | Deliverable |
+|---|---|
+| **P0** | One unified web build + Dual Acid measurable audio + save/reload + isolated disposal |
+| **P0** | DrumKit PERSIST-1: descriptor → native project → recreate runtime |
+| **P1** | Lifecycle disposal under injected failures; no orphaned resources |
+| **P1** | Browser audio suite + long-session stability |
+| **P1** | Real studio MIDI output/transport validation |
+| **P1** | Transactional project replacement / rollback |
+| **P2** | Expanded mixer, additional drum definitions, full PolySynth engine |
+| **P2** | Native portable core and first plugin/standalone binary (after web baseline and core proof) |
+
+### 10.6 Product-level conclusion
+
+The principal blocker is not a shortage of feature ideas or architecture documents. It is the absence, so far, of integrated proof on one declared build SHA.
+
+Shortest credible path to a usable V1:
+1. Declare and stabilize one product baseline.
+2. Close Dual Acid measurable audio + save/reload + independent disposal.
+3. Close DrumKit PERSIST-1.
+4. Prove V2 non-regression.
+5. Run browser audio and long-session validation.
+6. Validate real MIDI/transport on studio hardware.
+7. Only then widen engines/kits and proceed to native plugin extraction.
+
+This sequence is a roadmap recommendation, not evidence that these gates have already passed.
+
+## 11. Update log
+
+- **2026-12-26:** Initial master register created from available context.
+- **2026-12-26:** Added Nano's product-level completion gates: unified build, Dual Acid end-to-end proof, DrumKit persistence, transactional project replacement, browser audio, real MIDI hardware, and native plugin portability phase.
