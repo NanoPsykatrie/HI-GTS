@@ -332,3 +332,52 @@ PLC-1 is ready for implementation only when the design review accepts:
 - performance claims.
 
 This document is a proposed design. It does not claim that any of these APIs or guarantees are implemented.
+
+
+## 14. Strategy comparison and decision record
+
+| Strategy | Atomicity boundary | Strength | Limitation in current HI-GTS | PLC decision |
+|---|---|---|---|---|
+| A. Synchronous protected commit | One JavaScript call stack while all mutating entry points are gated | Smallest viable first step with transport stopped; no task callback can interleave | Does not itself create one pointer; every commit operation must be prevalidated, non-throwing and callback-free | Use for PLC-1 only, with strict no-fail publication operations |
+| B. Single `ActiveSession` reference | One reference replacement | Cleanest long-term model; document/runtimes/mixer/generation are one published unit | Requires migrating every reader/writer; a partial migration creates two sources of truth | Adopt as target architecture; do not pretend PLC-1 has completed it |
+| C. Quiescence barrier | Wait for scheduler/callback/audio work to become quiescent, then publish | Useful for transport and external dispatch safety | Waiting is asynchronous and must be completed before the synchronous commit; it does not cancel already-rendered audio or retract sent MIDI | Use only as a precondition to commit; PLC-1 simply rejects while playing |
+
+### Commit failure semantics: strict boundary
+
+The commit section must not contain a sequence of fallible adapter method calls. All fallible work belongs in prepare/verify. Before entering commit, validate the staged handle's state, generation, target document and destination.
+
+The publication primitive should be a private, synchronous, callback-free, non-throwing operation that only changes already-validated references and scalar generation fields. If the Acid adapter cannot offer this primitive, PLC-1 is not ready.
+
+The commit section must not:
+- call user-defined engine methods;
+- connect/disconnect arbitrary AudioNodes if those operations can throw in the supported runtime;
+- invoke observers, event emitters or UI callbacks;
+- serialize or access localStorage;
+- await promises;
+- dispose resources.
+
+If a publication operation can still fail after another live pointer has changed, the design does not satisfy the pre-commit rollback invariant. Do not paper over this with a compensating rollback that may itself fail.
+
+### Exact guarantee boundary
+
+With a synchronous, callback-free commit on the same JavaScript agent, no other JavaScript task can observe intermediate assignments. This is the guarantee PLC-1 can realistically test.
+
+It does **not** prove:
+- audio-render-thread atomicity at a sample boundary;
+- no old tail after commit;
+- no already-sent MIDI event reaching external hardware;
+- rollback after tab/process crash;
+- no resource leak in browser implementations.
+
+A full `ActiveSession` reference remains preferable because it reduces the number of published references to one and makes the invariant structural rather than procedural.
+
+## 15. Additional source-level risks to carry into implementation review
+
+1. **Acid registry verification:** current factory `verify()` expects registry entry count to equal Acid host count and checks every entry's `owned === true`. Do not put DrumKit bindings in this registry without redesigning that invariant.
+2. **Registry disposal ownership:** current registry `unregister()` catches target `dispose()` errors and removes the entry anyway. A retryable cleanup ledger needs a new ownership/disposal contract; otherwise the resource can become untracked after a failed dispose.
+3. **Compile replacement:** current factory `compileTracks()` disposes its prior compiled object before assigning the new one. Staging must use a fresh factory so it cannot destroy the active compiled graph.
+4. **Empty Acid project:** current `emptySwap()` immediately clears and disposes the active runtime. The staged API must represent an empty target as a valid prepared handle whose publish sets the new runtime to null but retains the previous runtime for post-commit retirement.
+5. **MIDI event generation:** generation checks can drop software-queued events before sending, but cannot retract messages already sent to a MIDI port. A MIDI ledger must distinguish queued, sent, and note-off-sent states.
+6. **Legacy V2 audio:** PLC-1 must not change the V2 voice/scheduler behavior except for the project-load gate and deferred-work invalidation. A separate regression suite must prove V2 remains unchanged.
+
+These points are design-review obligations, not completed implementation work.
