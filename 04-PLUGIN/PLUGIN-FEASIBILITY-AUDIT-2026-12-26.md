@@ -215,7 +215,7 @@ Le format projet web gère V2/V3, DNA, MIDI, GHI, `v3tracks` et `v3instances`. L
 
 ### Correction faite dans cette branche
 
-`GTS3.exportV2()` refuse maintenant l'export lorsqu'un projet contient des pistes ou instances V3, au lieu de les supprimer silencieusement. L'interface affiche le motif et n'enregistre aucun fichier. Deux assertions ont été ajoutées à `test-v3-compat.js`.
+`GTS3.exportV2()` refuse maintenant l'export lorsqu'un projet contient des pistes ou instances V3, au lieu de les supprimer silencieusement. L'interface affiche le motif et n'enregistre aucun fichier. Trois assertions ont été ajoutées à `test-v3-compat.js`.
 
 Cette correction ne résout pas la persistance DrumKit ; elle empêche seulement une perte de données silencieuse lors de l'export V2.
 
