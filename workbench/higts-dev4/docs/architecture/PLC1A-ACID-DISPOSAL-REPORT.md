@@ -41,7 +41,7 @@ New methods:
 - `disposeDetailed(when)`
 - `detachDetailed()`
 
-Each host tracks registry removal and gain-node disconnection independently. A failed engine disposer does not cause the host record to be discarded. The registry entry remains disabled, the gain node is disconnected when possible, and another call can retry the failed engine disposal.
+Each host tracks registry removal and gain-node disconnection independently. The factory also tracks resources allocated during a failed `create()` before a host could be registered. A failed engine disposer does not cause the host record to be discarded. Failed cleanup during partial engine construction is also retained as an orphaned-resource record and retried by the factory/manager cleanup path. The registry entry remains disabled, the gain node is disconnected when possible, and another call can retry the failed engine disposal.
 
 Factory-wide disposal:
 - enters a disposing state that blocks new active operations;
@@ -72,7 +72,7 @@ The cleanup ledger is currently an in-memory Set of runtime objects plus their f
 ## 5. Tests added
 
 - `tests/v3/test-instrument-disposal.js` — registry-level failed disposal, disabled pending entries, retry, registry-wide retry and legacy behavior.
-- `tests/v3/test-acid-disposal.js` — factory instance retry, factory-wide retry, manager commit with old-runtime cleanup pending, retained old runtime, retry, final manager disposal, and failed staged-abort retry.
+- `tests/v3/test-acid-disposal.js` — factory instance retry, factory-wide retry, manager commit with old-runtime cleanup pending, retained old runtime, retry, final manager disposal, and failed staged-abort retry, and cleanup retry after partially constructed engine failure.
 - Both tests are registered in `tests/run-all.sh`.
 
 ## 6. Executed validation
@@ -82,7 +82,7 @@ The exact branch source files were loaded into an isolated JavaScript V8 harness
 | Test | Result | Meaning |
 |---|---:|---|
 | `test-instrument-disposal.js` | 9/9 | Detailed registry disposal contract |
-| `test-acid-disposal.js` | 12/12 | Factory and manager cleanup retry |
+| `test-acid-disposal.js` | 15/15 | Factory and manager cleanup retry |
 | `test-acid-staging.js` | 25/25 | Staging/commit/abort behavior |
 | `test-dual-acid-runtime.js` | 13/13 | Existing Acid runtime regression |
 | `test-instrument-registry.js` | 22/22 | Existing registry contract |
