@@ -44,10 +44,11 @@ ok(whole2.ok && factory2.disposed && factory2.hostCount === 0 && flaky2.disposeC
 const created = [];
 function createManagerEngine() {
   let calls = 0;
+  const index = created.length;
   const out = node();
   const engine = {
     out, trigger() {}, setParam() { return true; }, allNotesOff() {},
-    dispose() { calls++; if (created.length === 1 && calls === 1) throw new Error('retire A once'); out.disconnect(); },
+    dispose() { calls++; if (index === 0 && calls === 1) throw new Error('retire A once'); out.disconnect(); },
     get disposeCalls() { return calls; }
   };
   created.push(engine);
