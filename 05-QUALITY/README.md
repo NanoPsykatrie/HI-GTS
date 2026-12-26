@@ -15,8 +15,8 @@ This area records reproducible test evidence, release-candidate manifests, and t
 ## Quality and protocol documents
 
 - [MIDI note lifecycle audit — 2026-12-26](MIDI-NOTE-LIFECYCLE-AUDIT-2026-12-26.md) — reported Grok findings on the note ledger, `stopAll()`, hot port removal, stuck-note risks, proposed panic contract, mock tests and required hardware campaign. Documentation only; no code or hardware validation.
-- [L2 aliasing analysis](L2-ALIASING-ANALYSIS.md) — proposed signal-analysis protocol for aliasing; thresholds and HI-GTS measurements remain open and unclaimed.
-- [Evidence register and CI traceability](EVIDENCE-REGISTER.md) — available in the corresponding open documentation PR; not yet part of main.
+- **PR #65 (Draft)** — evidence register and CI traceability policy; not yet merged into `main`.
+- **PR #67 (Draft)** — L2 aliasing analysis protocol; not yet merged into `main`.
 
 ## Current release record
 
