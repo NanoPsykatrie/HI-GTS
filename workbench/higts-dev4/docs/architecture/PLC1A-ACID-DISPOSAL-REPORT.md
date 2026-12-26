@@ -81,7 +81,7 @@ The exact branch source files were loaded into an isolated JavaScript V8 harness
 
 | Test | Result | Meaning |
 |---|---:|---|
-| `test-instrument-disposal.js` | 9/9 | Detailed registry disposal contract |
+| `test-instrument-disposal.js` | 11/11 | Detailed registry disposal contract |
 | `test-acid-disposal.js` | 15/15 | Factory and manager cleanup retry |
 | `test-acid-staging.js` | 25/25 | Staging/commit/abort behavior |
 | `test-dual-acid-runtime.js` | 13/13 | Existing Acid runtime regression |
