@@ -82,7 +82,9 @@ The exact source files from this branch were loaded into an isolated JavaScript 
 | Test | Result | Environment / meaning |
 |---|---:|---|
 | Existing `test-dual-acid-runtime.js` | 13/13 | Isolated V8 harness; contract assertions, not Node CLI or browser |
-| New `test-acid-staging.js` | 23/23 | Isolated V8 harness; contract assertions, not Node CLI or browser |
+| New `test-acid-staging.js` | 25/25 | Isolated V8 harness; contract assertions, not Node CLI or browser |
+| Existing `test-instrument-registry.js` | 22/22 | Isolated V8 harness; registry contract |
+| Existing `test-instrument-runtime.js` | 13/13 | Isolated V8 harness; event routing contract |
 | Syntax parse of modified factory | PASS | V8 parser |
 | Syntax parse of new test | PASS | V8 parser |
 
