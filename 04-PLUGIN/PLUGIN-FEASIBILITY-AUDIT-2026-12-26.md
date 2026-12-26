@@ -219,6 +219,8 @@ Le format projet web gère V2/V3, DNA, MIDI, GHI, `v3tracks` et `v3instances`. L
 
 Cette correction ne résout pas la persistance DrumKit ; elle empêche seulement une perte de données silencieuse lors de l'export V2.
 
+Validation ciblée : `test-v3-compat.js` **62/62** dans un harnais V8 isolé, avec le bundle portable existant et le `serialize.js` corrigé ; un `TextEncoder` minimal a été fourni au harnais. Ce n'est pas une exécution Node CLI. La validation CI complète du nouveau SHA est en cours via PR #63.
+
 ## 12. Licences et dépendances
 
 - Le dépôt n'a pas de licence globale GTS choisie (la documentation le dit explicitement).
