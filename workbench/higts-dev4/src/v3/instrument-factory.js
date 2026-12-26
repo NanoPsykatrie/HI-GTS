@@ -23,6 +23,7 @@ GTS3.createInstrumentFactory = function (options) {
   if (!output || typeof output.connect !== 'function') throw new TypeError('createInstrumentFactory : sortie commune invalide');
   const hosts = new Map();
   const disposedHosts = [];
+  const orphanedResources = [];
   let attached = false, disposed = false, disposing = false, compiled = null, boundTrackIds = [];
   let runtimeDisposed = false, outputDisconnected = !ownsOutput;
   const now = () => Number.isFinite(ac.currentTime) ? ac.currentTime : 0;
@@ -38,12 +39,81 @@ GTS3.createInstrumentFactory = function (options) {
   }
 
   function cleanup(engine, gainNode, registered, instanceId, when) {
-    if (registered) { try { registry.unregister(instanceId, when); return; } catch (e) { /* fall through */ } }
-    if (engine) {
-      if (typeof engine.allNotesOff === 'function') { try { engine.allNotesOff(when); } catch (e) { /* ignore */ } }
-      if (typeof engine.dispose === 'function') { try { engine.dispose(when); } catch (e) { /* ignore */ } }
+    const record = {
+      engine, gainNode, registered, instanceId, engineDone: !engine,
+      registryDone: !registered, gainDone: !gainNode, warnings: []
+    };
+    if (registered && typeof registry.unregisterDetailed === 'function') {
+      try {
+        const result = registry.unregisterDetailed(instanceId, when);
+        record.registryDone = !!(result && (result.removed || result.alreadyRemoved));
+        record.engineDone = record.registryDone;
+        record.warnings.push(...(result && result.warnings || []));
+        if (result && result.errors) record.warnings.push(...result.errors);
+      } catch (e) {
+        record.warnings.push({ phase: 'registry-cleanup', message: e && e.message ? e.message : String(e) });
+      }
+    } else if (registered) {
+      try {
+        registry.unregister(instanceId, when);
+        record.registryDone = true;
+        record.engineDone = true;
+        record.warnings.push({ phase: 'registry-cleanup', message: 'legacy unregister: disposal outcome not observable' });
+      } catch (e) {
+        record.warnings.push({ phase: 'registry-cleanup', message: e && e.message ? e.message : String(e) });
+      }
+    } else if (engine) {
+      if (typeof engine.allNotesOff === 'function') {
+        try { engine.allNotesOff(when); } catch (e) { record.warnings.push({ phase: 'panic', message: e && e.message ? e.message : String(e) }); }
+      }
+      if (typeof engine.dispose === 'function') {
+        try { engine.dispose(when); record.engineDone = true; }
+        catch (e) { record.warnings.push({ phase: 'engine-dispose', message: e && e.message ? e.message : String(e) }); }
+      } else {
+        record.warnings.push({ phase: 'engine-dispose', message: 'engine.dispose indisponible' });
+      }
     }
-    if (gainNode && typeof gainNode.disconnect === 'function') { try { gainNode.disconnect(); } catch (e) { /* ignore */ } }
+    if (gainNode) {
+      try {
+        if (typeof gainNode.disconnect === 'function') gainNode.disconnect();
+        record.gainDone = true;
+      } catch (e) {
+        record.warnings.push({ phase: 'gain-disconnect', message: e && e.message ? e.message : String(e) });
+      }
+    }
+    if (!record.registryDone || !record.engineDone || !record.gainDone) orphanedResources.push(record);
+    return { ok: record.registryDone && record.engineDone && record.gainDone, pending: !(record.registryDone && record.engineDone && record.gainDone), record };
+  }
+
+  function retryOrphanedResource(record, when) {
+    const errors = [];
+    if (!record.registryDone && record.registered) {
+      try {
+        const result = registry.unregisterDetailed(record.instanceId, when);
+        if (result && (result.removed || result.alreadyRemoved)) {
+          record.registryDone = true;
+          record.engineDone = true;
+        } else (result && result.errors || []).forEach(e => errors.push(e));
+      } catch (e) { errors.push({ phase: 'registry-cleanup', message: e && e.message ? e.message : String(e) }); }
+    } else if (!record.engineDone && record.engine) {
+      try {
+        if (typeof record.engine.dispose !== 'function') throw new Error('engine.dispose indisponible');
+        record.engine.dispose(when);
+        record.engineDone = true;
+      } catch (e) { errors.push({ phase: 'engine-dispose', message: e && e.message ? e.message : String(e) }); }
+    }
+    if (!record.gainDone && record.gainNode) {
+      try {
+        if (typeof record.gainNode.disconnect === 'function') record.gainNode.disconnect();
+        record.gainDone = true;
+      } catch (e) { errors.push({ phase: 'gain-disconnect', message: e && e.message ? e.message : String(e) }); }
+    }
+    const ok = record.registryDone && record.engineDone && record.gainDone;
+    if (ok) {
+      const i = orphanedResources.indexOf(record);
+      if (i >= 0) orphanedResources.splice(i, 1);
+    }
+    return { ok, pending: !ok, instanceId: record.instanceId, errors, warnings: record.warnings || [] };
   }
 
   function create(spec, binding, opts) {
@@ -306,6 +376,11 @@ GTS3.createInstrumentFactory = function (options) {
     return runtime.processTrackTick(S || {}, compiled, tick, when, stepDuration, seed);
   }
 
+  function retryOrphaned(when) {
+    const reports = orphanedResources.slice().map(record => retryOrphanedResource(record, when));
+    return { ok: orphanedResources.length === 0, pending: orphanedResources.length, reports };
+  }
+
   function disposeDetailed(when) {
     if (disposed) return { ok: true, alreadyDisposed: true, pending: [], errors: [], warnings: [] };
     disposing = true;
@@ -314,7 +389,11 @@ GTS3.createInstrumentFactory = function (options) {
     const pendingInstances = results.filter(result => !result.ok);
     const errors = pendingInstances.flatMap(result => result.errors || []);
     const warnings = results.flatMap(result => result.warnings || []);
-    if (hosts.size) return { ok: false, pending: Array.from(hosts.keys()), errors, warnings };
+    const orphanReport = retryOrphaned(t);
+    orphanReport.reports.forEach(report => errors.push(...(report.errors || [])));
+    if (hosts.size || orphanedResources.length) {
+      return { ok: false, pending: { hosts: Array.from(hosts.keys()), orphaned: orphanedResources.length }, errors, warnings, orphaned: orphanReport };
+    }
 
     if (typeof registry.disposeDetailed === 'function') {
       try {
@@ -377,6 +456,7 @@ GTS3.createInstrumentFactory = function (options) {
     get attached() { return attached; },
     get disposed() { return disposed; },
     get hostCount() { return hosts.size; },
+    get orphanedCount() { return orphanedResources.length; },
     get disposedCount() { return disposedHosts.length; },
     get ownsOutput() { return ownsOutput; }
   };
