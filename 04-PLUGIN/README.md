@@ -3,19 +3,32 @@
 ## Mission
 Deliver the native plugin and standalone product architecture, parameter automation, preset handling, MIDI input/output and host integration.
 
-## Reference material
-- Plugin/standalone architecture proposal and GTS dev.4 specification are preserved under `GTS psykatrie groove lab/`.
-- Pure-DSP synth experiments may inform a future native implementation.
+## Current status — 2026-12-26
 
-## Status
-**Architecture and specifications exist; this repository map does not establish that a working VST3/AU plugin or standalone application has been built.**
+**No native VST3, CLAP, AU or standalone binary is implemented in this repository.** The current work is architecture/specification plus a web integration workbench. The native plugin is not yet buildable.
 
-Keep plugin integration downstream of a stable CORE API and a tested DSP boundary. Avoid presenting a web AudioWorklet prototype as a native plugin.
+The cross-folder feasibility review is in [PLUGIN-FEASIBILITY-AUDIT-2026-12-26.md](PLUGIN-FEASIBILITY-AUDIT-2026-12-26.md).
 
-## Acceptance checklist
-- [ ] Choose framework and licensing strategy.
-- [ ] Define shared DSP interface and parameter IDs.
-- [ ] Build a minimal native proof of concept.
-- [ ] Verify MIDI, automation, state save/restore and preset compatibility in hosts.
-- [ ] Test standalone startup, audio devices and crash recovery.
-- [ ] Publish reproducible build instructions and CI artifacts.
+### Existing foundations
+- Portable JavaScript musical engine bundle: `workbench/higts-dev4/dist/gts3-engine.js`.
+- Experimental integrated web application: `workbench/higts-dev4/`.
+- Historical pure-JavaScript DSP candidate: `GTS psykatrie groove lab/psykatrie-groove-lab-v3.0.0-dev.2-synth-exp/.../src/v3/synth5-core.js`.
+- Proposed native architecture: historical document `docs/27-ARCHITECTURE-PLUGIN-STANDALONE.md` inside the dev.2-synth-exp package.
+
+These are not a native plugin implementation.
+
+## Required gates
+1. Decide project licensing and native framework.
+2. Build a minimal VST3 host probe for Windows 11 / Ableton Live 12 before porting the engine.
+3. Measure MIDI input/output routing, channel behavior, PPQ/transport, loops, locate, tempo/signature changes and offline render in Live.
+4. Freeze the CORE/event/parameter/state contracts.
+5. Implement a real-time-safe native reader and DSP boundary.
+6. Implement stable host parameter IDs, automation, state save/restore and preset migration.
+7. Validate plugin and standalone builds in real hosts and on the target machine.
+
+## Rules
+- Keep the musical core independent of JUCE or any plugin wrapper.
+- Do not use the Web Audio application runtime as the native plugin audio engine.
+- Do not claim VST3/Live compatibility from browser tests.
+- Do not choose JUCE licensing or the GTS project licence by assumption.
+- Keep the web application and historical packages intact while the native path is developed.
