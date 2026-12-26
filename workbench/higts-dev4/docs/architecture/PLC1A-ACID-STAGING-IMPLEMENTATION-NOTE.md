@@ -88,7 +88,7 @@ The exact source files from this branch were loaded into an isolated JavaScript 
 
 **Not yet executed:** `bash tests/run-all.sh`, Node CLI, Playwright/Chromium, real AudioContext, listening tests, resource stress/leak cycles.
 
-The GitHub workflow currently filters PR base branches and does not run for a PR targeting the PR #55 branch. The workflow file was updated on this feature branch to include this branch for push runs, but a workflow file change on a feature branch does not alter the default branch's push filter. Do not claim CI passed until a real run is observed.
+The GitHub workflow currently filters PR base branches and does not run for a PR targeting the PR #55 branch. No CI result is claimed for this branch. Do not claim CI passed until a real run is observed.
 
 ## 4. Review questions before PLC-1B
 
