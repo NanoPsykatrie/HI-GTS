@@ -73,6 +73,7 @@ if node -e "require('playwright')" 2>/dev/null; then
   run v3-browser-synth node tests/v3/test-browser-synth.js
   run v3-browser-dual-acid node tests/v3/test-browser-dual-acid.js
   run v3-browser-dev3  node tests/v3/test-browser-dev3.js
+  run v3-browser-drum-routing node tests/v3/test-browser-drum-routing.js
   run v3-c-harness     node tests/v3/test-c-harness.js
   run higts-browser node tests/ghi/test-browser-higts.js
 else

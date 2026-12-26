@@ -82,3 +82,7 @@ Validation performed in this session:
 - No real AudioContext/OfflineAudioContext render, human listening, desktop/mobile CPU/RAM measurement or hardware test has been completed.
 
 The next implementation gate is therefore a real per-track routing topology (or an explicit fail-closed mixer contract), followed by browser/OfflineAudioContext tests and full regression. Do not start 909/707 families or claim independent track mixing until these gates pass.
+
+## Update — per-track routing implemented (branch `feat/drum-kit-per-track-routing-2026-12-26`)
+
+The limitation "the adapter does not yet create independent per-track audio taps" is addressed on the follow-up branch: one `VoiceHandle` and one `DrumTrackChannel` per track, summed once in the kit. Independence is proven by OfflineAudioContext renders and a Chromium AudioContext smoke test; see `docs/architecture/DRUM-PER-TRACK-ROUTING-V1.md` for the topology, the options compared, the evidence and the remaining limits (no listening, no CPU/RAM measurement, no persistence integration). The text above is kept unchanged as the historical audit record.
