@@ -2,7 +2,7 @@
 
 **Purpose:** Record a read-only inspection performed while reviewing PR #65.  
 **Repository:** `NanoPsykatrie/HI-GTS`  
-**Inspected default-branch commit:** `69ef215d1bc72fcda668857e08f9f26c2cfe8047` (the PR #65 base SHA reported by GitHub at inspection time).  
+**Inspected default-branch commit:** `69ef215d1bc72fcda668857e08f9f26c2cfe8047` (PR #65 base SHA at inspection time).  
 **Inspected workflow:** `.github/workflows/higts-dev4.yml`, as present on `main`.  
 **Inspection type:** GitHub API/source inspection only. No workflow was dispatched and no tests were run for this snapshot.
 
@@ -36,17 +36,17 @@ The root listing did show the project folders `00-START-HERE` through `05-QUALIT
 
 ## 3. PR #65 CI status at inspection time
 
-PR #65 head commit inspected: `ef07152d5b7643a7bda2f23fa6dfcba516d3ab83`.
+PR #65 head commit inspected: `667604e8eaab84b83a7472d53c9edb9a9895d404`.
 
-GitHub API observations:
+GitHub API observations for this exact SHA:
 
 - commit status contexts: empty;
 - check runs: `total_count = 0`;
-- workflow runs queried for this SHA with `event=pull_request`: none returned.
+- workflow runs queried by `head_sha`: `total_count = 0`.
 
-PR #65 changes only quality documentation. Its changed paths do not match the current `higts-dev4.yml` path filters, so absence of a runtime workflow is consistent with the configured filters.
+The PR changes only quality documentation (three files). Its changed paths do not match the current `higts-dev4.yml` path filters, so absence of a runtime workflow is consistent with the configured filters.
 
-**Classification:** CI unavailable/not triggered for this documentation PR; not a pass and not a failure. No runtime validation is claimed.
+**Classification:** no CI run/check was present for this exact PR head at inspection time; this is neither a pass nor a failure. No runtime validation is claimed.
 
 ## 4. Risks and recommended follow-up
 
