@@ -9,6 +9,14 @@ This area records reproducible test evidence, release-candidate manifests, and t
 - A passing RMS/signal-presence test is not a listening or sound-quality test.
 - Do not call a build production-ready until real audio, DAW and hardware validation appropriate to its claims has been completed.
 - Keep test-build artifacts immutable; corrections create a new numbered build and new checksums.
+- An independent AI audit is a reported analysis until its source claims and test results are independently reproduced.
+- A mock MIDI adapter, browser Web MIDI test or simulated transport is not evidence of physical MIDI reliability.
+
+## Quality and protocol documents
+
+- [MIDI note lifecycle audit — 2026-12-26](MIDI-NOTE-LIFECYCLE-AUDIT-2026-12-26.md) — reported Grok findings on the note ledger, `stopAll()`, hot port removal, stuck-note risks, proposed panic contract, mock tests and required hardware campaign. Documentation only; no code or hardware validation.
+- **PR #65 (Draft)** — evidence register and CI traceability policy; not yet merged into `main`.
+- **PR #67 (Draft)** — L2 aliasing analysis protocol; not yet merged into `main`.
 
 ## Current release record
 
