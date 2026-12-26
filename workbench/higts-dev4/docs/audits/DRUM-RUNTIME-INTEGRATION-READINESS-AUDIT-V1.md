@@ -60,3 +60,25 @@ Source files inspected:
 ## Explicit non-claims
 
 This audit does not implement a 909, 707, Analog Rytm-inspired or DRM1-inspired engine. It does not claim that the current 808-style model sounds like original hardware. It does not claim any CPU/RAM improvement. The current fake-Web-Audio test suite is contract/lifecycle evidence only.
+
+## Follow-up implementation in this audit branch
+
+A first, deliberately bounded runtime adapter has now been added:
+- `src/v3/drum-kit-factory.js`: one engine instance, several independent registry bindings (one unique `instrumentId` per track), explicit role-to-voice mapping, and kit-owned lifecycle.
+- `tests/v3/test-drum-kit-factory.js`: binding, dispatch mapping, unbind, panic/dispose ownership and invalid-role checks.
+- `build.js`, `tests/v3/load.js`, and `tests/run-all.sh`: source/test registration.
+
+Validation performed in this session:
+- JavaScript syntax parsing: build script, factory, test and V3 loader all passed.
+- A focused executable contract harness using the actual registry and factory source passed 5/5 checks.
+- GitHub Actions lookup for the current head returned no workflow runs; the repository's full `tests/run-all.sh` suite has **not** been executed here.
+
+## Remaining integration limitations (intentional)
+
+- The adapter shares one kit engine but does not yet create independent per-track audio taps. Track-specific gain/pan/mute/solo must not be presented as complete for this shared-kit path.
+- TrackModel persistence/hydration does not yet have a first-class DrumKitDefinition/DrumKitInstance schema.
+- The current implementation is a runtime adapter/prototype, not a complete drum-kit UI or mixer integration.
+- The existing 808 engine remains 808-style, not a verified hardware emulation.
+- No real AudioContext/OfflineAudioContext render, human listening, desktop/mobile CPU/RAM measurement or hardware test has been completed.
+
+The next implementation gate is therefore a real per-track routing topology (or an explicit fail-closed mixer contract), followed by browser/OfflineAudioContext tests and full regression. Do not start 909/707 families or claim independent track mixing until these gates pass.
