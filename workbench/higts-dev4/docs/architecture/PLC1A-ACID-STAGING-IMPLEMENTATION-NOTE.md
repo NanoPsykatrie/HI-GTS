@@ -73,7 +73,7 @@ Assertions cover:
 6. published handle cannot be aborted;
 7. previous runtime can be retired by the caller;
 8. empty target prepare/publish;
-9. stale staged handle rejected after a newer publication.
+9. stale staged handle rejected after a newer publication;\n10. manager disposal aborts outstanding staged handles and disposes the active runtime.
 
 ### Executed validation
 
