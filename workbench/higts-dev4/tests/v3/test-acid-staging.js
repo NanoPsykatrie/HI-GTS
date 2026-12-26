@@ -96,7 +96,15 @@ try { preparedD.staged.publish(); } catch (err) { conflict = /conflit de generat
 ok(loadedE.ok && conflict, 'stale staged handle is rejected after another publish');
 ok(manager.get('acid-E') && !manager.get('acid-D'), 'stale publish cannot replace current E');
 ok(preparedD.staged.abort().ok, 'stale staged handle can still be aborted');
+
+// Manager disposal must not strand an uncommitted staging factory.
+const fProject = project('F', 69);
+const preparedF = manager.prepare(fProject.instances, fProject.tracks);
+const stagedFEngine = engines[5];
 manager.dispose();
+ok(preparedF.ok && preparedF.staged.state === 'aborted' && stagedFEngine.disposed,
+  'manager dispose aborts outstanding staged runtimes');
+ok(manager.disposed && engines[4].disposed, 'manager dispose also releases active E');
 
 console.log('Résumé Acid Staging : ' + pass + ' réussite(s), ' + fail + ' échec(s)');
 if (fail) process.exit(1);
