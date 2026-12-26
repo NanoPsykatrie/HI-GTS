@@ -37,6 +37,7 @@ run v3-track-model node tests/v3/test-track-model.js
 run v3-instance-model node tests/v3/test-instance-model.js
 run v3-dual-acid-runtime node tests/v3/test-dual-acid-runtime.js
 run v3-drum-engine-808 node tests/v3/test-drum-engine-808.js
+run v3-drum-kit-factory node tests/v3/test-drum-kit-factory.js
 run ghi-contract node tests/ghi/test-ghi-contract.js
 run ghi-portable-context node tests/ghi/test-ghi-portable-context.js
 echo "== Tests historiques (88 assertions = 41 + 30 + 17)"
