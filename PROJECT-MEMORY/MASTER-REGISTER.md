@@ -333,3 +333,147 @@ This sequence is a roadmap recommendation, not evidence that these gates have al
 
 - **2026-12-26:** Initial master register created from available context.
 - **2026-12-26:** Added Nano's product-level completion gates: unified build, Dual Acid end-to-end proof, DrumKit persistence, transactional project replacement, browser audio, real MIDI hardware, and native plugin portability phase.
+
+## 12. ChatGPT independent product-readiness audit — 2026-12-26
+
+**Method:** read-only inspection through GitHub: repository metadata, branch/PR metadata, commit comparisons, source files, workflow run metadata and job logs. No source was modified and no local test suite was run by ChatGPT. Conclusions below distinguish direct source/CI observations from reported audit documents.
+
+### 12.1 Executive verdict
+
+Nano's product-completion roadmap is directionally correct, but it understates three immediate blockers:
+1. The repository has no declared, main-rooted product baseline. The most advanced workbench is still a stacked candidate branch, not a released product line.
+2. The current P0 DrumKit persistence design (PR #57 / DRUM-PERSIST-0) is not safe to implement as written; the later critique PR #70 identifies multiple concrete serialization and transaction errors.
+3. Hardware MIDI lifecycle needs to be treated as a reliability gate, not only a later compatibility check: the Grok audit recorded a hot-port removal path that can strand ledger state and potentially leave notes held.
+
+Positive correction to earlier project summaries: browser audio tests were in fact executed by GitHub Actions on the candidate SHA. Grok's separate replay did not run Playwright, but CI did. This is real evidence for measured routing/audio behavior, not sound-quality or listening validation.
+
+### 12.2 Repository convergence and product baseline
+
+Direct GitHub observations:
+- Default branch is `main`, inspected at `69ef215d1bc72fcda668857e08f9f26c2cfe8047`. Its current combined status and workflow-run query returned no checks/runs for that SHA.
+- The current dev.4 candidate branch `feat/project-load-coordinator-plc1-acid-staging-2026-12-26` at `6f96f4b1abbac9b587cbd4da38fd45b361a01c49` compares to main as **230 ahead / 24 behind**, status `diverged`, merge base `3ee11313b8787aba7b89d430e4e2ff05d02b147d`.
+- PR #63 head `8e6d126761d2acccd8e159724b08652ce09bdbb0` is a 61-commit, 32-file aggregate candidate. It targets the older Drum Engine branch `feat/drum-engine-808-core-2026-12-25` at `c96dc3660b9076d8d80ab08329d575459a7e51a1`, not main. It descends from the PLC/DrumKit stack; it is not an isolated plugin PR.
+- PR #63 remains Draft/open/unmerged. The candidate contains `workbench/higts-dev4/build.js`, generated `index.html`, `dist/artifact-fragment.html`, `dist/gts3-engine.js`, tests and workflow. This is a buildable candidate, not a promoted release baseline.
+- Branch map PR #66 reports a separate divergence earlier in the Drum Engine history: PR #45→#47 and #47→#48 are divergent; PR #47 was `mergeable=false`. PR #48 onward has a verified DrumKit/PLC ancestry stack (#48→#50→#51→#52→#55→#59→#60), while #63 is an aggregate descendant targeting the older #48 base. Reconcile this history deliberately; do not merge stacked PRs as independent changesets.
+- PR #66 is a Draft documentation map, not a merge or integration.
+
+**Verdict:** P0-A (one baseline) is not closed. A reproducible candidate build exists, but no single release branch/tag/main-rooted SHA is designated and green.
+
+### 12.3 CI evidence — important correction
+
+**Run #109 / PR #61 validation-only**
+- SHA: `dab77a12d832fc0e9d5e43229b4cfa85613d6705` (PLC-1A staging/disposal stack).
+- GitHub Actions run `51961147523`: completed **success**.
+- Job rebuilt the dev.4 app, ran the integrated suite and uploaded artifact `hi-gts-dev4-standalone-preview` (artifact ID `17917800735`, 14-day retention).
+- Log summary: V2 intact 11; V3 portability 59; V3 unit 126; compatibility 59; transport 55; CC 33; GHI 67; InstanceModel 36; DrumKit factory 70; Dual Acid browser 12; DrumKit browser routing 24; browser synth 46; V2 golden/B suites; total **0 failures**.
+- PR #61 is closed without merge; this is validation evidence for that exact SHA, not a release.
+
+**Run #113 / PR #63 head**
+- SHA: `8e6d126761d2acccd8e159724b08652ce09bdbb0`.
+- GitHub Actions run `51963392818`: completed **failure**.
+- Exactly two test groups failed in the log: `v3-track-model` and `v3-instance-model`. Their existing tests still expect `exportV2` to return a lossy V2 project; the candidate serializer now throws when V3 tracks/instances exist. This is a contract/test mismatch that must be resolved, not ignored.
+- All browser suites shown later in the same log passed, including Dual Acid 12/12 and DrumKit routing 24/24. Thus the CI is not green overall, but browser audio tests did execute and pass on this exact SHA.
+- Historical V2 and golden/B tests in this run passed; overall run remains failed.
+
+**Interpretation:** Dual Acid and DrumKit audio routing have stronger browser evidence than previously recorded. The current #63 candidate still does not have a green full CI run.
+
+### 12.4 Dual Acid — evidence and remaining gap
+
+On `8e6d126...`, `tests/v3/test-browser-dual-acid.js` exercises:
+- two distinct engine objects and two GainNodes;
+- two distinct bindings and increasing dispatch counts;
+- separate per-instance AudioContext analyser RMS above threshold;
+- muting A makes A silent while B continues;
+- disposing A leaves B active and audible;
+- Stop sends allNotesOff to the remaining instance;
+- Acid events route once to MIDI send and not to legacy Acid audio.
+
+**DEMONSTRATED by GitHub CI:** browser-level two-instance audio independence, mute isolation, disposal isolation and scheduler dispatch on the tested Chromium run.
+
+**Partial / not yet proven to the strict product criterion:** the save/reload portion checks canonical serialization success and the counts of two instances/two tracks after reload, but does not assert exact restored parameter values and exact pattern-step contents after the actual page reload. Add a golden before/after comparison of the full project state and runtime parameter values. The test does not prove physical MIDI output or listening quality.
+
+**Verdict:** Dual Acid is close to the stated P0, not merely an in-memory object prototype. Close the exact-value save/reload assertions and rerun full CI on a published candidate SHA.
+
+### 12.5 DrumKit — current state and PERSIST-0 design defects
+
+**Runtime/audio:** PR #55 code and tests establish per-track 808 voices/channels and a shared kit output. GitHub CI on `dab77...` and `8e6d126...` reports 70 factory assertions and 24 Chromium browser routing/audio assertions. The browser test uses real 808 voice/channel/registry code in OfflineAudioContext and AudioContext; it measures cross-talk, gain, pan, mute, solo, hat isolation, parameter isolation, accent/velocity, linearity and lifecycle. It is not a listening test, fidelity certification, CPU/RAM benchmark or long-run test.
+
+**Persistence is not implemented:** `serialize.js` on PR #63 head has no dedicated `v3drumkits` project-model path. The current `describe()` result is a runtime inspection descriptor, not a canonical project schema. No native project save/reload/recreate test for DrumKit is present in the inspected suite.
+
+**PR #70 critique of PR #57 (documentation-only, Claude-authored; methodological rather than human-independent review) identifies these concrete defects on code SHA `cd9c918cc0242b89e652a8f559aa89c26ba91d49`:**
+- `toProject` deep-copies unknown `v3drumkits` without validation, while `sanitizeProject` silently drops unknown keys; a V2 dormant file containing only this key can lose it without a note.
+- `v3.requires` proposed in #57 is not a working mechanism: current serialization does not preserve/read it.
+- `exportV2` can leak `v3drumkits` because it is not in the deletion list; it also removes `v3tracks` entirely, including their mixer state.
+- `TrackModel.sanitize` strips `kitId`; do not store the association there without changing the model contract.
+- Reusing the live shared registry for hydration fails when the same instrument IDs are already registered. Acid uses a separate staging factory/registry.
+- “Kits before Acid” is not enough for atomic replacement: Acid hydrate's empty-target path destroys the prior Acid runtime; old kits also need to remain live until the new Acid and kits are verified and published together.
+- No application path outside the V3 source calls `createDrumKit*`; DrumKit is not yet wired into UI/transport/project hydration. A future hook must prevent duplicate legacy V2 drum audio.
+- `describe()` duplicates `mixer`, `instrumentId` and `roleId` already owned by TrackModel; persisting it directly creates two sources of truth.
+- `releaseTrack` removes indexes before calling dispose and swallows exceptions; retry/reference recovery is not demonstrated.
+- Solo restoration semantics and edit cascades (delete track/binding/kit, change role, duplicate track) remain unspecified.
+
+**Recommended architecture (PR #70 proposal, NOT Nano-approved):**
+- Separate pure `DrumKitModel` persisted as `S.v3drumkits`: `kitId`, `definitionId`, `bindings[{trackId, params}]`.
+- `TrackModel.mixer` remains the single persisted source for gain/pan/mute/solo; do not duplicate it inside the kit model.
+- Keep runtime DrumKit instances and AudioNodes out of project JSON.
+- Unknown definitions should preferably remain opaque/dormant and round-trip without loss, rather than making the entire project unreadable. This requires an explicit envelope and tests.
+- Replace nonfunctional `v3.requires` with a tested format-version policy; PR #70 suggests conditional `v:4` when kits exist. This needs Nano's arbitration.
+- Hydrate new kits and Acid in staged, generation-scoped registries; publish only after all verify; dispose previous generation after commit.
+- Add fault-injection lifecycle tests separately.
+
+**Verdict:** DrumKit PERSIST-1 remains P0 and should not be implemented from PR #57 without adopting/correcting the PR #70 findings and resolving the open product decisions.
+
+### 12.6 Transactional project loading
+
+- PR #58 is a design document for **Acid-only** transactional project replacement. It explicitly excludes DrumKit, unified mixer and seamless playback; it is not a delivered coordinator.
+- PR #59 implements non-publishing Acid runtime staging; PR #60 adds observable/retryable Acid disposal. These are Draft/unmerged. They do not prove one multi-engine ProjectLoadCoordinator across Acid + DrumKit + mixer + document state.
+- The intended transaction must keep old document + all old runtimes active until all new family runtimes validate; only then publish a single coherent generation. Failure before commit leaves old project intact; post-commit cleanup failure is reported/retryable without reverting the new project.
+- Treat cross-family transaction as a dependency of reliable DrumKit persistence, not a distant polish item. It can be a P0 sub-gate for a production-safe V1.
+
+### 12.7 MIDI / transport reliability
+
+- PR #69 is a Draft documentation record of Grok's audit, not a code fix or hardware test.
+- Reported source risk: `removePort(name)` removes the port and queued messages without first panicking active notes or reconciling the note ledger; the UI hot-port removal path calls it without panic. Reconnecting under the same name may risk stale ledger state.
+- The report proposes port-scoped panic before removal, explicit release/unconfirmed/cancelled states, port generations, and tests for repeated notes, queued Note Off, mode changes and slave-clock loss.
+- No physical DAW/device campaign is evidenced by PR #69. SPP Master emission is a separate undecided product requirement.
+- **Priority adjustment:** for a V1 that advertises reliable external MIDI, note lifecycle/hot-port safety and a basic real-device campaign should be P0/P1 release gates, not postponed after unrelated mixer expansion.
+
+### 12.8 Generator and mixer scope — missing acceptance gates
+
+Direct source observation on PR #63 head:
+- `TrackModel` stores generator types (`manual/style/algorithm/ai/external-midi/imported`), but its `eventsForTracks()` reads `track.pattern`, applies probability/ratchets and emits events; it does not dispatch on `track.generator.type` or execute those generator engines.
+- `compose.js` is a real generation path for grammar roles, but uses V2 `genTrack` for roles outside the grammar. This is a hybrid/legacy adapter, not proof of a generic V3 per-track generator registry.
+- Therefore the V1 musical smoke test must exercise the actual intended user-facing generation workflow (style/DNA/compose or explicitly declared manual-pattern workflow) through scheduler to audio and MIDI. Do not advertise all TrackModel generator types as implemented.
+- PR #53 mixer audit reports TrackModel persists gain/pan/mute/solo/group/sends, while Acid runtime has gain/mute but lacks per-instance pan/solo/sends/group routing; DrumKit has per-track channels but solo scope is kit-local. Full bus/group/parallel/send/automation mixer can remain P2, but a minimum honest per-track strip (gain, pan, mute, clearly scoped solo) should be P1 before calling the multi-instrument mixer complete.
+
+### 12.9 Plugin / portable core
+
+- `build.js` emits `dist/gts3-engine.js` without DOM or Web Audio adapters, which is a useful portable JavaScript bundle.
+- It still includes V2 `engine.js` and `styles.js`; V3 `core3.js` delegates to `GTS3.v2`, and `compose.js` uses V2 generation for legacy roles. It is not yet an independent V2-free musical CORE.
+- No native VST3/CLAP/AU project, native host adapter, parameter ABI/state contract, or plugin binary was identified in the inspected candidate. Native plugin/standalone remains a later phase.
+
+### 12.10 Revised priority recommendation
+
+| Priority | Close-out gate |
+|---|---|
+| **P0-A** | Select one candidate SHA; reconcile the 24-commit main divergence and the earlier #47/#48 history; produce reproducible build + green full CI + published smoke-test evidence. |
+| **P0-B** | Dual Acid: preserve exact patterns and parameter values through save/reload; two measured independent outputs; mute/dispose isolation; V2 golden/non-regression. |
+| **P0-C** | DrumKit project model + save/reload + recreate runtime; schema/versioning and unknown-definition policy decided; no lossy V2 leak. |
+| **P0-D** | Cross-family transactional load for document + Acid + DrumKit; old runtime survives any pre-commit failure; cleanup retry after commit. |
+| **P0/P1-E** | MIDI note lifecycle/hot-port panic and no stale port generations; then DAW/hardware clock/transport validation. |
+| **P1-F** | Browser audio/session stability: clicks/transients, RMS/headroom, L2 aliasing/nonlinearities/THD+N/IMD where applicable, CPU/RAM, long-run and listening. Existing OfflineAudio routing tests are a strong base, not final quality proof. |
+| **P1-G** | Minimum live per-track mixer controls (gain/pan/mute and defined solo semantics); full buses/groups/sends/automation later. |
+| **P2** | Additional drum definitions, full PolySynth, advanced mixer, broader UI/skins, native plugin after portable-core boundary. |
+
+### 12.11 Shortest low-risk sequence
+
+1. Freeze feature work temporarily; declare the candidate source SHA and reconcile Git ancestry. Do not merge the 61-commit aggregate PR #63 wholesale.
+2. Fix the two exportV2 test failures on top of the strict contract; rerun the entire workflow and require a green run on the exact new SHA.
+3. Tighten Dual Acid browser test to assert exact serialized patterns/params before and after reload, not only instance/track counts.
+4. Implement a corrected DrumKitModel and project serializer/hydrator; do not copy `describe()` as project JSON.
+5. Integrate DrumKit and Acid under one staged cross-family transaction and generation-scoped registries; fault-inject failures.
+6. Fix MIDI hot-port removal/note ledger and add mock regression tests; then run the physical DAW/hardware campaign.
+7. Validate minimum per-track mixer and audio quality on Chromium; listen and run long sessions before release.
+8. Tag and publish Web V1; only then expand kits/PolySynth and start native plugin extraction.
+
+This is ChatGPT's read-only audit and recommendation, not an independent code execution or an approval to merge. The cited PRs #53/#57/#58/#62/#64/#66/#69/#70 remain proposals/audits unless their live GitHub state changes.
