@@ -407,7 +407,15 @@ GTS3.createAcidRuntimeManager = function (options) {
       stagingDestination: dest || undefined
     });
     if (!stagedResult.ok) return stagedResult;
-    const published = stagedResult.staged.publish();
+    let published;
+    try {
+      published = stagedResult.staged.publish();
+    } catch (e) {
+      try { stagedResult.staged.abort(); } catch (ignored) { /* best effort */ }
+      const msg = e && e.message ? e.message : String(e);
+      lastError = msg;
+      return { ok: false, error: msg, notes: stagedResult.notes || [] };
+    }
     const old = published.previousRuntime;
     if (old) {
       try { old.detach(); } catch (e) { /* legacy hydrate remains best-effort */ }
