@@ -294,11 +294,15 @@ GTS3.createAcidRuntimeManager = function (options) {
     }
   }
 
-  function hydrate(instances, tracks, opts) {
+  /* Prépare un runtime isolé sans toucher au runtime actif.
+     Le handle retourné sépare explicitement publication, abandon et retraite de l'ancien runtime.
+     Aucun attachement à la destination live n'est effectué, sauf stagingDestination explicite. */
+  function prepare(instances, tracks, opts) {
     if (disposed) return { ok: false, error: 'gestionnaire runtime dispose', notes: [] };
     opts = opts || {};
-    const dest = opts.destination !== undefined ? opts.destination : destination;
     const when = opts.when === undefined ? now() : Math.max(now(), Number(opts.when) || 0);
+    const expectedCurrent = current;
+    const expectedGeneration = generation;
     const im = GTS3.InstanceModel.sanitize(instances, { paramSchema });
     if (!im.ok) { lastError = im.error; return { ok: false, error: im.error, notes: im.notes || [] }; }
     const tm = GTS3.TrackModel.sanitize(tracks || []);
@@ -306,44 +310,117 @@ GTS3.createAcidRuntimeManager = function (options) {
     const bd = GTS3.InstanceModel.bind(im.instances, tm.tracks);
     const allNotes = (im.notes || []).concat(tm.notes || [], bd.notes || []);
     if (!bd.ok) { lastError = bd.error; return { ok: false, error: bd.error, notes: allNotes }; }
-    if (!bd.bindings.length) {
-      emptySwap(when);
-      notes = allNotes;
-      return { ok: true, runtime: null, hosts: [], bindings: [], unbound: bd.unbound, notes: allNotes };
-    }
+
     let temp = null;
+    let state = 'prepared';
     try {
-      temp = GTS3.createInstrumentFactory({ ac, createEngine, paramSchema });
-      const instById = new Map(im.instances.map(i => [i.instanceId, i]));
-      for (const b of bd.bindings) {
-        const spec = instById.get(b.instanceId);
-        temp.create(spec, { trackId: b.trackId, roleId: b.roleId, gain: b.gain, mute: b.mute }, { when });
+      if (bd.bindings.length) {
+        temp = GTS3.createInstrumentFactory({ ac, createEngine, paramSchema });
+        const instById = new Map(im.instances.map(i => [i.instanceId, i]));
+        for (const b of bd.bindings) {
+          const spec = instById.get(b.instanceId);
+          temp.create(spec, { trackId: b.trackId, roleId: b.roleId, gain: b.gain, mute: b.mute }, { when });
+        }
+        temp.verify();
+        temp.compileTracks(tm.tracks, bd.bindings);
+        const list = temp.list();
+        if (list.length !== bd.bindings.length || !list.every(h => h.ready)) {
+          throw new Error('toutes les instances ne sont pas operationnelles');
+        }
+        if (opts.stagingDestination) temp.attach(opts.stagingDestination);
       }
-      temp.verify();
-      temp.compileTracks(tm.tracks, bd.bindings);
-      const list = temp.list();
-      if (list.length !== bd.bindings.length || !list.every(h => h.ready)) throw new Error('toutes les instances ne sont pas operationnelles');
-      if (dest) temp.attach(dest);
-      const old = current;
-      current = temp;
-      bindings = bd.bindings.slice();
-      notes = allNotes;
-      generation++;
-      lastError = null;
-      if (old) {
-        try { old.detach(); } catch (e) { /* ignore */ }
-        try { old.dispose(when); } catch (e) { /* ignore */ }
-      }
-      return { ok: true, runtime: temp, hosts: temp.list(), bindings: bindings.slice(), unbound: bd.unbound, notes: allNotes };
+
+      const handle = {
+        verify() {
+          if (state !== 'prepared') throw new Error('staging Acid non disponible : ' + state);
+          if (temp) temp.verify();
+          return true;
+        },
+        publish() {
+          if (state !== 'prepared') throw new Error('staging Acid deja consomme : ' + state);
+          if (disposed) throw new Error('gestionnaire runtime dispose avant publication');
+          if (current !== expectedCurrent || generation !== expectedGeneration) {
+            throw new Error('conflit de generation : runtime actif modifie pendant le staging');
+          }
+          // Section synchrone et sans callback : conserver l'ancien runtime pour sa retraite post-commit.
+          const previousRuntime = current;
+          const previousBindings = bindings.slice();
+          const previousNotes = notes.slice();
+          current = temp;
+          bindings = bd.bindings.slice();
+          notes = allNotes.slice();
+          generation++;
+          lastError = null;
+          state = 'published';
+          return {
+            ok: true,
+            runtime: current,
+            previousRuntime,
+            previousBindings,
+            previousNotes,
+            generation,
+            hosts: current ? current.list() : [],
+            bindings: bindings.slice(),
+            unbound: bd.unbound,
+            notes: notes.slice()
+          };
+        },
+        abort() {
+          if (state === 'aborted') return { ok: true, alreadyAborted: true };
+          if (state === 'published') return { ok: false, error: 'staging deja publie : abort interdit' };
+          if (state !== 'prepared') return { ok: false, error: 'etat staging invalide : ' + state };
+          let cleanupError = null;
+          if (temp) {
+            try { temp.detach(); } catch (e) { cleanupError = e; }
+            try { temp.dispose(when); } catch (e) { if (!cleanupError) cleanupError = e; }
+          }
+          state = 'aborted';
+          return cleanupError
+            ? { ok: false, error: cleanupError.message || String(cleanupError) }
+            : { ok: true };
+        },
+        get state() { return state; },
+        get runtime() { return temp; },
+        get bindings() { return bd.bindings.slice(); },
+        get notes() { return allNotes.slice(); },
+        get unbound() { return bd.unbound.slice(); }
+      };
+      return { ok: true, staged: handle, runtime: temp, hosts: temp ? temp.list() : [], bindings: bd.bindings.slice(), unbound: bd.unbound, notes: allNotes };
     } catch (e) {
       const msg = e && e.message ? e.message : String(e);
       if (temp) {
-        try { temp.detach(); } catch (x) { /* ignore */ }
-        try { temp.dispose(when); } catch (x) { /* ignore */ }
+        try { temp.detach(); } catch (x) { /* best effort; cleanup observability is a later PLC milestone */ }
+        try { temp.dispose(when); } catch (x) { /* best effort; cleanup observability is a later PLC milestone */ }
       }
       lastError = msg;
       return { ok: false, error: msg, notes: allNotes };
     }
+  }
+
+  function hydrate(instances, tracks, opts) {
+    if (disposed) return { ok: false, error: 'gestionnaire runtime dispose', notes: [] };
+    opts = opts || {};
+    const dest = opts.destination !== undefined ? opts.destination : destination;
+    const when = opts.when === undefined ? now() : Math.max(now(), Number(opts.when) || 0);
+    const stagedResult = prepare(instances, tracks, {
+      when,
+      stagingDestination: dest || undefined
+    });
+    if (!stagedResult.ok) return stagedResult;
+    const published = stagedResult.staged.publish();
+    const old = published.previousRuntime;
+    if (old) {
+      try { old.detach(); } catch (e) { /* legacy hydrate remains best-effort */ }
+      try { old.dispose(when); } catch (e) { /* legacy hydrate remains best-effort */ }
+    }
+    return {
+      ok: true,
+      runtime: published.runtime,
+      hosts: published.hosts,
+      bindings: published.bindings,
+      unbound: published.unbound,
+      notes: published.notes
+    };
   }
 
   function setParam(instanceId, key, value, when) { return current ? current.setParam(instanceId, key, value, when) : false; }
@@ -365,7 +442,7 @@ GTS3.createAcidRuntimeManager = function (options) {
   }
 
   return {
-    hydrate, setParam, setGain, setMute, disposeInstance, get, list, claimRoles, dispose,
+    prepare, hydrate, setParam, setGain, setMute, disposeInstance, get, list, claimRoles, dispose,
     get current() { return current; },
     get hosts() { return current ? current.list() : []; },
     get bindings() { return bindings.slice(); },
