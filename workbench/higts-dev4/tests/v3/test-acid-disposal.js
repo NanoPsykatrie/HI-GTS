@@ -39,5 +39,39 @@ const whole2 = factory2.disposeDetailed();
 ok(whole2.ok && factory2.disposed && factory2.hostCount === 0 && flaky2.disposeCalls === 2,
   'factory-wide disposal retry reaches complete state');
 
+
+/* Manager keeps the previous runtime reachable when post-publication retirement fails. */
+const created = [];
+function createManagerEngine() {
+  let calls = 0;
+  const out = node();
+  const engine = {
+    out, trigger() {}, setParam() { return true; }, allNotesOff() {},
+    dispose() { calls++; if (created.length === 1 && calls === 1) throw new Error('retire A once'); out.disconnect(); },
+    get disposeCalls() { return calls; }
+  };
+  created.push(engine);
+  return engine;
+}
+const manager = GTS3.createAcidRuntimeManager({ ac, createEngine: createManagerEngine, paramSchema: schema });
+const makeTrack = (id, instrumentId) => ({
+  trackId: id, instrumentId, roleId: 'acid', name: id, enabled: true,
+  generator: { type: 'manual', id: 'test', params: {} },
+  pattern: { patternId: id + ':p', length: 1, steps: [{ on: true, note: 45, velocity: 100, duration: 1, probability: 100 }] },
+  instrument: { family: 'synth', engineId: 'gts-synth', params: {} },
+  mixer: { gain: 1, pan: 0, mute: false, solo: false, groupId: null, sends: {} },
+  midi: { enabled: false, port: '', channel: 1 }
+});
+const loadA = manager.hydrate([{ instanceId: 'mgr-A', engineId: 'gts-synth', params: {} }], [makeTrack('mgr-track-A', 'mgr-A')]);
+const loadB = manager.hydrate([{ instanceId: 'mgr-B', engineId: 'gts-synth', params: {} }], [makeTrack('mgr-track-B', 'mgr-B')]);
+ok(loadA.ok && loadB.ok && loadB.cleanup.status === 'pending', 'new project commits while old runtime retirement is pending');
+ok(manager.get('mgr-B') && manager.retiredCount === 1 && !created[0].disposed,
+  'manager retains failed previous runtime without disturbing active B');
+const retry = manager.retryCleanup();
+ok(retry.ok && manager.retiredCount === 0 && created[0].disposeCalls === 2,
+  'manager cleanup retry disposes retained previous runtime');
+const managerDispose = manager.disposeDetailed();
+ok(managerDispose.ok && manager.disposed, 'manager detailed disposal completes after retirement retry');
+
 console.log('Résumé Acid Disposal : ' + pass + ' réussite(s), ' + fail + ' échec(s)');
 if (fail) process.exit(1);
