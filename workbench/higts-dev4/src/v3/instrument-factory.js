@@ -283,6 +283,7 @@ GTS3.createAcidRuntimeManager = function (options) {
   const paramSchema = options.paramSchema || null;
   const destination = options.destination || null;
   let current = null, bindings = [], notes = [], lastError = null, generation = 0, disposed = false;
+  const stagedHandles = new Set();
   const now = () => Number.isFinite(ac.currentTime) ? ac.currentTime : 0;
 
   function emptySwap(when) {
@@ -352,6 +353,7 @@ GTS3.createAcidRuntimeManager = function (options) {
           generation++;
           lastError = null;
           state = 'published';
+          stagedHandles.delete(handle);
           return {
             ok: true,
             runtime: current,
@@ -375,6 +377,7 @@ GTS3.createAcidRuntimeManager = function (options) {
             try { temp.dispose(when); } catch (e) { if (!cleanupError) cleanupError = e; }
           }
           state = 'aborted';
+          stagedHandles.delete(handle);
           return cleanupError
             ? { ok: false, error: cleanupError.message || String(cleanupError) }
             : { ok: true };
@@ -384,6 +387,7 @@ GTS3.createAcidRuntimeManager = function (options) {
         get notes() { return allNotes.slice(); },
         get unbound() { return bd.unbound.slice(); }
       };
+      stagedHandles.add(handle);
       return { ok: true, staged: handle, hosts: temp ? temp.list() : [], bindings: bd.bindings.slice(), unbound: bd.unbound, notes: allNotes };
     } catch (e) {
       const msg = e && e.message ? e.message : String(e);
@@ -444,6 +448,7 @@ GTS3.createAcidRuntimeManager = function (options) {
   }
   function dispose(when) {
     if (disposed) return;
+    Array.from(stagedHandles).forEach(handle => { try { handle.abort(); } catch (e) { /* best effort */ } });
     if (current) { try { current.detach(); } catch (e) { /* ignore */ } try { current.dispose(when); } catch (e) { /* ignore */ } }
     current = null; bindings = []; generation++; disposed = true;
   }
