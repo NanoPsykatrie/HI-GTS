@@ -1,4 +1,4 @@
-/* GTS V3 — moteur portable (engine + styles V2 + src/v3). Aucun accès DOM. Généré par build.js. */
+/* GTS V3 — moteur portable (engine + styles V2 + src/v3 core). Aucun adaptateur UI/GHI singleton. Généré par build.js. */
 'use strict';
 /* ---------- Moteur : théorie, générateurs, mutation, morph, MIDI ---------- */
 const NOTE_NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
@@ -599,6 +599,25 @@ const GTS3 = {
 };
 /* Adaptateur V2 : seul point de lecture des globaux du moteur V2 (résolus à l'appel, après le chargement d'engine.js). */
 GTS3.v2 = {
+  /* GHI integration seam: scale table access and optional event filter.
+     The filter is installed once; when GHI is OFF it returns the original event array. */
+  scales: () => SCALES,
+  installTickFilter: f => {
+    if (GTS3._rawTick) return;
+    GTS3._rawTick = tickEvents;
+    tickEvents = (S, P, B, tk) => {
+      const raw = GTS3._rawTick(S, P, B, tk);
+      try { return f(S, raw, tk); }
+      catch (e) {
+        GTS3._fault = String(e && e.message || e);
+        if (GTS3.onFault) GTS3.onFault(GTS3._fault);
+        return raw;
+      }
+    };
+  },
+  /* Explicit source for isolated V3 pipelines: bypasses the legacy global GHI wrapper when present. */
+  rawTickEvents: (S, P, B, tk) => (GTS3._rawTick || tickEvents)(S, P, B, tk),
+
   blank: n => blank(n),
   clamp: (x, a, b) => clamp(x, a, b),
   rint: (r, a, b) => rint(r, a, b),
@@ -630,6 +649,1524 @@ GTS3.seed3 = function (S, role, salt) {
   return GTS3.v2.h32('v3/' + role, (salt | 0), (((S.seed >>> 0) ^ (3 << 16) ^ GTS3.GENERATOR_VERSION) >>> 0));
 };
 GTS3.rng3 = (S, role, salt) => GTS3.v2.rng(GTS3.seed3(S, role, salt));
+/* GTS V3 — identité d'événement indépendante de la génération V2.
+   roleId = fonction musicale ; trackId = piste/générateur source ; instrumentId = instance sonore ciblée.
+   id reste un alias de roleId pour les dispatchers historiques.
+   Le fallback legacy ne distingue qu'une instance par rôle : ne pas l'utiliser pour des doublons de rôle. */
+GTS3.eventIdentity = (() => {
+  const valid = x => typeof x === 'string' && x.trim().length > 0;
+  const roleOf = e => {
+    const role = valid(e.roleId) ? e.roleId : e.id;
+    if (!valid(role)) throw new TypeError('event roleId/id must be a non-empty string');
+    if (valid(e.roleId) && valid(e.id) && e.roleId !== e.id) {
+      throw new TypeError('event id alias conflicts with roleId');
+    }
+    return role;
+  };
+  const legacy = roleId => ({
+    trackId: 'legacy-track:' + roleId,
+    instrumentId: 'legacy-instrument:' + roleId
+  });
+  const legacyResolver = (event, index, roleId) => legacy(roleId || roleOf(event));
+
+  function normalize(events, resolver) {
+    if (!Array.isArray(events)) throw new TypeError('events must be an array');
+    if (resolver != null && typeof resolver !== 'function' &&
+        !(resolver && typeof resolver.resolve === 'function')) {
+      throw new TypeError('identity resolver must be a function or expose resolve()');
+    }
+    let changed = false;
+    const out = events.map((event, index) => {
+      if (!event || typeof event !== 'object' || Array.isArray(event)) {
+        throw new TypeError('event at index ' + index + ' must be an object');
+      }
+      const roleId = roleOf(event);
+      let identity;
+      if (typeof resolver === 'function') identity = resolver(event, index, roleId);
+      else if (resolver && typeof resolver.resolve === 'function') identity = resolver.resolve(event, index, roleId);
+      else if (valid(event.trackId) && valid(event.instrumentId)) {
+        identity = { trackId: event.trackId, instrumentId: event.instrumentId };
+      } else if (event.trackId == null && event.instrumentId == null) {
+        identity = legacy(roleId);
+      } else {
+        throw new TypeError('event must provide both trackId and instrumentId');
+      }
+      if (!identity || !valid(identity.trackId) || !valid(identity.instrumentId)) {
+        throw new TypeError('identity resolver must return non-empty trackId and instrumentId');
+      }
+      const trackId = identity.trackId.trim(), instrumentId = identity.instrumentId.trim();
+      const eventChanged = event.id !== roleId || event.roleId !== roleId ||
+        event.trackId !== trackId || event.instrumentId !== instrumentId;
+      if (eventChanged) changed = true;
+      return eventChanged ? Object.assign({}, event, { id: roleId, roleId, trackId, instrumentId }) : event;
+    });
+    return changed ? out : events;
+  }
+
+  function assert(events) {
+    if (!Array.isArray(events)) throw new TypeError('events must be an array');
+    events.forEach((event, index) => {
+      if (!event || typeof event !== 'object' || !valid(event.roleId) ||
+          event.id !== event.roleId || !valid(event.trackId) || !valid(event.instrumentId)) {
+        throw new TypeError('event identity invalid at index ' + index);
+      }
+    });
+    return true;
+  }
+
+  return Object.freeze({ legacyResolver, normalize, assert });
+})();
+/* GTS V3 — registre d'instances d'instruments audio/MIDI.
+   Ce registre route par instrumentId + trackId + roleId ; il ne déduit jamais une instance du seul rôle.
+   Les moteurs et adaptateurs restent possédés par l'appelant, sauf owned:true explicite. */
+GTS3.createInstrumentRegistry = function (options) {
+  options = options || {};
+  const entries = new Map();
+  const onError = typeof options.onError === 'function' ? options.onError : () => {};
+  let disposed = false;
+  const valid = x => typeof x === 'string' && x.trim().length > 0;
+  const assertActive = () => { if (disposed) throw new Error('instrument registry disposed'); };
+
+  function rolesOf(value) {
+    const roles = (Array.isArray(value) ? value.slice() : [value]).map(x => valid(x) ? x.trim() : x);
+    if (!roles.length || roles.some(x => !valid(x))) throw new TypeError('instrument roles must be non-empty strings');
+    if (new Set(roles).size !== roles.length) throw new TypeError('instrument roles must be unique');
+    return roles;
+  }
+
+  function register(spec) {
+    assertActive();
+    if (!spec || typeof spec !== 'object') throw new TypeError('instrument registration must be an object');
+    const instrumentId = spec.instrumentId, trackId = spec.trackId;
+    if (!valid(instrumentId) || !valid(trackId)) throw new TypeError('instrumentId and trackId are required');
+    const instrumentKey = instrumentId.trim(), trackKey = trackId.trim();
+    if (entries.has(instrumentKey)) throw new Error('instrument already registered: ' + instrumentKey);
+    const roles = rolesOf(spec.roles);
+    const audio = spec.audio || null, midi = spec.midi || null;
+    if (audio && (typeof audio !== 'object' || typeof audio.trigger !== 'function')) {
+      throw new TypeError('audio instance must expose trigger(event, when, stepDuration)');
+    }
+    if (midi && (typeof midi !== 'object' || typeof midi.send !== 'function')) {
+      throw new TypeError('MIDI route must expose send(event, when, stepDuration)');
+    }
+    if (!audio && !midi) throw new TypeError('instrument requires an audio engine or MIDI route');
+    entries.set(instrumentKey, {
+      instrumentId: instrumentKey, trackId: trackKey, roles: new Set(roles),
+      audio, midi, enabled: spec.enabled !== false, owned: spec.owned === true, dispatches: 0
+    });
+    return instrumentKey;
+  }
+
+  function match(event) {
+    if (!event || typeof event !== 'object' || Array.isArray(event)) return { entry: null, reason: 'invalid-event' };
+    const roleId = event.roleId || event.id;
+    if (!valid(roleId) || (valid(event.roleId) && valid(event.id) && event.roleId !== event.id)) {
+      return { entry: null, reason: 'invalid-role' };
+    }
+    if (!valid(event.instrumentId) || !valid(event.trackId)) return { entry: null, reason: 'missing-identity' };
+    const entry = entries.get(event.instrumentId);
+    if (!entry) return { entry: null, reason: 'unknown-instrument' };
+    if (!entry.enabled) return { entry: null, reason: 'disabled' };
+    if (entry.trackId !== event.trackId) return { entry: null, reason: 'track-mismatch' };
+    if (!entry.roles.has(roleId)) return { entry: null, reason: 'role-mismatch' };
+    return { entry, reason: null };
+  }
+
+  function dispatchAudio(event, when, stepDuration) {
+    assertActive();
+    const m = match(event); if (!m.entry || !m.entry.audio) return { routed: false, reason: m.reason || 'no-audio-engine' };
+    m.entry.audio.trigger(event, when, stepDuration); m.entry.dispatches++;
+    return { routed: true, instrumentId: m.entry.instrumentId, target: 'audio' };
+  }
+
+  function dispatchMidi(event, when, stepDuration) {
+    assertActive();
+    const m = match(event); if (!m.entry || !m.entry.midi) return { routed: false, reason: m.reason || 'no-midi-route' };
+    m.entry.midi.send(event, when, stepDuration); m.entry.dispatches++;
+    return { routed: true, instrumentId: m.entry.instrumentId, target: 'midi' };
+  }
+
+  function dispatch(event, when, stepDuration) {
+    const audio = dispatchAudio(event, when, stepDuration);
+    const midi = dispatchMidi(event, when, stepDuration);
+    return { audio, midi, instrumentId: audio.routed || midi.routed ? event.instrumentId : null };
+  }
+
+  function panic(entry, at) {
+    const errors = [];
+    if (entry.audio && typeof entry.audio.allNotesOff === 'function') {
+      try { entry.audio.allNotesOff(at); } catch (e) { errors.push(e); }
+    }
+    if (entry.midi && typeof entry.midi.allNotesOff === 'function') {
+      try { entry.midi.allNotesOff(at); } catch (e) { errors.push(e); }
+    }
+    errors.forEach(error => { try { onError({ instrumentId: entry.instrumentId, error }); } catch (ignored) {} });
+    return errors.length === 0;
+  }
+
+  function allNotesOff(instrumentId, at) {
+    assertActive();
+    if (instrumentId != null) {
+      const entry = entries.get(instrumentId); return entry ? panic(entry, at) : false;
+    }
+    let clean = true; entries.forEach(entry => { if (!panic(entry, at)) clean = false; });
+    return clean;
+  }
+
+  function unregister(instrumentId, at) {
+    assertActive();
+    const entry = entries.get(instrumentId); if (!entry) return false;
+    panic(entry, at);
+    if (entry.owned) {
+      [entry.audio, entry.midi].forEach(target => {
+        if (target && typeof target.dispose === 'function') {
+          try { target.dispose(); } catch (error) { try { onError({ instrumentId, error }); } catch (ignored) {} }
+        }
+      });
+    }
+    entries.delete(instrumentId);
+    return true;
+  }
+
+  function setEnabled(instrumentId, enabled) {
+    assertActive(); const entry = entries.get(instrumentId); if (!entry) return false;
+    entry.enabled = !!enabled; if (!entry.enabled) panic(entry);
+    return true;
+  }
+
+  function list() {
+    assertActive();
+    return Array.from(entries.values()).map(e => ({
+      instrumentId: e.instrumentId, trackId: e.trackId, roles: Array.from(e.roles),
+      enabled: e.enabled, hasAudio: !!e.audio, hasMidi: !!e.midi, owned: e.owned, dispatches: e.dispatches
+    }));
+  }
+
+  function clear(at) {
+    assertActive();
+    Array.from(entries.keys()).forEach(id => unregister(id, at));
+  }
+
+  function dispose(at) {
+    if (disposed) return;
+    Array.from(entries.keys()).forEach(id => unregister(id, at));
+    disposed = true;
+  }
+
+  return {
+    register, unregister, setEnabled, list, dispatch, dispatchAudio, dispatchMidi,
+    allNotesOff, clear, dispose,
+    get size() { return entries.size; },
+    get disposed() { return disposed; }
+  };
+};
+/* GTS V3 — pipeline événementiel portable, sans branchement global.
+   Chaque pipeline possède ses registrations et son cycle de vie. Aucun patch de tickEvents,
+   aucun accès DOM/audio/MIDI, aucune destruction implicite des filtres enregistrés. */
+GTS3.createEventPipeline = function (options) {
+  options = options || {};
+  const entries = new Map();
+  const onError = typeof options.onError === 'function' ? options.onError : () => {};
+  let sequence = 0, disposed = false, processing = false;
+  const assertActive = () => { if (disposed) throw new Error('GHI event pipeline disposed'); };
+  const ordered = () => Array.from(entries.values()).sort((a, b) => a.priority - b.priority || a.sequence - b.sequence);
+  function add(id, filter, opts) {
+    assertActive(); opts = opts || {};
+    if (typeof id !== 'string' || !id.trim()) throw new TypeError('pipeline filter id must be a non-empty string');
+    if (entries.has(id)) throw new Error('pipeline filter already registered: ' + id);
+    if (!(typeof filter === 'function' || (filter && typeof filter.filter === 'function'))) throw new TypeError('pipeline filter must be a function or expose filter()');
+    for (const existing of entries.values()) if (existing.filter === filter) throw new Error('pipeline filter instance already registered: ' + existing.id);
+    const priority = opts.priority == null ? 0 : Number(opts.priority);
+    if (!Number.isFinite(priority)) throw new TypeError('pipeline priority must be finite');
+    entries.set(id, { id, filter, priority, sequence: sequence++, enabled: opts.enabled !== false, failures: 0 });
+    return id;
+  }
+  function remove(id) { assertActive(); return entries.delete(id); }
+  function setEnabled(id, enabled) {
+    assertActive(); const e = entries.get(id); if (!e) return false;
+    e.enabled = !!enabled; return true;
+  }
+  function clear() { assertActive(); entries.clear(); }
+  function list() {
+    assertActive();
+    return ordered().map(e => ({ id: e.id, priority: e.priority, enabled: e.enabled, failures: e.failures }));
+  }
+  function process(S, events, tick) {
+    assertActive();
+    if (processing) throw new Error('GHI event pipeline is not reentrant');
+    if (!Array.isArray(events)) throw new TypeError('pipeline events must be an array');
+    const active = ordered().filter(e => e.enabled);
+    if (!active.length) return events;
+    let current = events;
+    processing = true;
+    try {
+      for (const entry of active) {
+        if (disposed) break;
+        try {
+          const next = typeof entry.filter === 'function'
+            ? entry.filter(S, current, tick)
+            : entry.filter.filter(S, current, tick);
+          if (!Array.isArray(next)) throw new TypeError('filter "' + entry.id + '" did not return an event array');
+          current = next;
+        } catch (error) {
+          entry.failures++;
+          entry.enabled = false; // un filtre défaillant est isolé ; réactivation explicite via setEnabled()
+          try { onError({ id: entry.id, error, tick }); } catch (ignored) { /* observateur non fiable : ne casse pas le pipeline */ }
+        }
+      }
+      return current;
+    } finally { processing = false; }
+  }
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    entries.clear(); // les filtres enregistrés restent possédés par leur appelant
+  }
+  return {
+    add, remove, setEnabled, clear, list, process, dispose,
+    get size() { return entries.size; },
+    get disposed() { return disposed; }
+  };
+};
+
+/* Explicit, opt-in generation path. It reads raw V2 events through the single adapter seam,
+   then applies only the caller-supplied pipeline. It never changes global tickEvents. */
+GTS3.tickEventsWithPipeline = function (S, P, B, tick, pipeline, identityResolver) {
+  if (!pipeline || typeof pipeline.process !== 'function') throw new TypeError('an EventPipeline instance is required');
+  const raw = GTS3.v2.rawTickEvents(S, P, B, tick);
+  /* Identity enrichment is explicit and opt-in so an empty pipeline without a resolver
+     remains deeply identical to the legacy generator output. */
+  const events = identityResolver == null ? raw : GTS3.eventIdentity.normalize(raw, identityResolver);
+  return pipeline.process(S, events, tick);
+};
+/* GTS V3 — runtime explicite génération → filtres → identité → dispatch audio/MIDI.
+   Ce module ne modifie aucun scheduler global. L'hôte l'appelle depuis son ordonnanceur,
+   ou utilise processEvents() pour une source d'événements externe/multi-piste. */
+GTS3.createInstrumentRuntime = function (options) {
+  options = options || {};
+  const registry = options.registry;
+  if (!registry || typeof registry.dispatch !== 'function') {
+    throw new TypeError('an instrument registry is required');
+  }
+  const pipeline = options.pipeline || GTS3.createEventPipeline(options.pipelineOptions);
+  if (!pipeline || typeof pipeline.process !== 'function') {
+    throw new TypeError('an EventPipeline instance is required');
+  }
+  const resolver = options.identityResolver || null;
+  const ownsPipeline = options.ownPipeline === true || (!options.pipeline && options.ownPipeline !== false);
+  const ownsRegistry = options.ownRegistry === true;
+  const onUnrouted = typeof options.onUnrouted === 'function' ? options.onUnrouted : () => {};
+  let disposed = false;
+  const assertActive = () => { if (disposed) throw new Error('instrument runtime disposed'); };
+
+  function processEvents(S, events, tick, when, stepDuration) {
+    assertActive();
+    if (!Array.isArray(events)) throw new TypeError('runtime events must be an array');
+    const identified = GTS3.eventIdentity.normalize(events, resolver);
+    const filtered = pipeline.process(S, identified, tick);
+    GTS3.eventIdentity.assert(filtered);
+    const dispatches = filtered.map(event => {
+      const eventOffset = Number.isFinite(+event.offset) ? +event.offset : 0;
+      const eventWhen = when + eventOffset * stepDuration;
+      const result = registry.dispatch(event, eventWhen, stepDuration);
+      if (!result.audio.routed && !result.midi.routed) {
+        try { onUnrouted({ event, result, tick }); } catch (ignored) { /* observateur non fiable */ }
+      }
+      return { event, result };
+    });
+    return { tick, events: filtered, dispatches };
+  }
+
+  function processTick(S, P, B, tick, when, stepDuration) {
+    assertActive();
+    if (!GTS3.v2 || typeof GTS3.v2.rawTickEvents !== 'function') {
+      throw new Error('V2 raw event source is unavailable');
+    }
+    const raw = GTS3.v2.rawTickEvents(S, P, B, tick);
+    return processEvents(S, raw, tick, when, stepDuration);
+  }
+
+  function processTrackTick(S, tracks, tick, when, stepDuration, seed) {
+    assertActive();
+    if (!GTS3.TrackModel || typeof GTS3.TrackModel.eventsAtTick !== 'function') {
+      throw new Error('V3 TrackModel event source is unavailable');
+    }
+    const raw = tracks && typeof tracks.eventsAtTick === 'function'
+      ? tracks.eventsAtTick(tick, seed)
+      : GTS3.TrackModel.eventsAtTick(tracks, tick, seed);
+    return processEvents(S, raw, tick, when, stepDuration);
+  }
+
+  function dispose() {
+    if (disposed) return;
+    if (ownsPipeline && typeof pipeline.dispose === 'function') pipeline.dispose();
+    if (ownsRegistry && typeof registry.dispose === 'function') registry.dispose();
+    disposed = true;
+  }
+
+  return {
+    processEvents, processTick, processTrackTick, dispose,
+    pipeline, registry,
+    get disposed() { return disposed; }
+  };
+};
+/* GTS V3 — modèle de pistes/instances indépendant du moteur sonore et du générateur.
+   Une piste possède son rôle, sa programmation, son générateur, son instrument, son mixer et sa route MIDI.
+   Changer instrument.engineId ou instrument.params ne réécrit jamais pattern.steps. */
+GTS3.TrackModel = (() => {
+  const ROLES = Object.freeze([
+    'kick', 'clap', 'hat', 'perc', 'acid', 'lead', 'bass', 'bassline', 'poly-synth'
+  ]);
+  const GENERATORS = Object.freeze(['manual', 'style', 'algorithm', 'ai', 'external-midi', 'imported']);
+  const FAMILIES = Object.freeze(['drum', 'synth', 'sample', 'external-midi']);
+  const DRUM_ROLES = new Set(['kick', 'clap', 'hat', 'perc']);
+  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const validId = x => typeof x === 'string' && x.trim().length > 0 && x.trim().length <= 120;
+  const obj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+  const clone = x => JSON.parse(JSON.stringify(x));
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const number = (x, d, a, b, notes, label) => {
+    const n = Number(x);
+    if (!Number.isFinite(n)) { if (x !== undefined) notes.push(label + ' invalide : valeur par défaut.'); return d; }
+    const v = clamp(n, a, b);
+    if (v !== n) notes.push(label + ' hors plage : valeur limitée.');
+    return v;
+  };
+  const boolean = (x, d) => x === undefined ? d : !!x;
+  const plain = (x, d) => obj(x) ? clone(x) : clone(d);
+  const familyFor = role => DRUM_ROLES.has(role) ? 'drum' : 'synth';
+
+  function create(spec) {
+    const r = sanitize([spec]);
+    if (!r.ok) throw new TypeError(r.error);
+    return r.tracks[0];
+  }
+
+  function sanitize(input) {
+    if (!Array.isArray(input)) return { ok: false, error: 'v3tracks doit être un tableau', tracks: [], notes: [] };
+    const notes = [], tracks = [], trackIds = new Set(), instrumentIds = new Set();
+    for (let i = 0; i < input.length; i++) {
+      const x = input[i], at = 'v3tracks[' + i + ']';
+      if (!obj(x)) return { ok: false, error: at + ' doit être un objet', tracks: [], notes };
+      if (!validId(x.trackId)) return { ok: false, error: at + '.trackId absent ou invalide', tracks: [], notes };
+      if (!validId(x.instrumentId)) return { ok: false, error: at + '.instrumentId absent ou invalide', tracks: [], notes };
+      const trackId = x.trackId.trim(), instrumentId = x.instrumentId.trim();
+      if (trackIds.has(trackId)) return { ok: false, error: 'trackId dupliqué : ' + trackId, tracks: [], notes };
+      if (instrumentIds.has(instrumentId)) return { ok: false, error: 'instrumentId dupliqué : ' + instrumentId, tracks: [], notes };
+      trackIds.add(trackId); instrumentIds.add(instrumentId);
+      if (!ROLES.includes(x.roleId)) return { ok: false, error: at + '.roleId inconnu', tracks: [], notes };
+
+      const name = typeof x.name === 'string' && x.name.trim() ? x.name.trim().slice(0, 64) : x.roleId.toUpperCase();
+      const gen = obj(x.generator) ? x.generator : {};
+      let generatorType = GENERATORS.includes(gen.type) ? gen.type : 'manual';
+      if (gen.type !== undefined && generatorType !== gen.type) notes.push(at + '.generator.type inconnu : manual appliqué.');
+      const pattern = obj(x.pattern) ? x.pattern : {};
+      const rawLength = Number(pattern.length);
+      const length = Number.isInteger(rawLength) && rawLength >= 1 && rawLength <= 4096 ? rawLength : 16;
+      if (pattern.length !== undefined && length !== rawLength) notes.push(at + '.pattern.length invalide : 16 appliqué.');
+      const sourceSteps = Array.isArray(pattern.steps) ? pattern.steps : [];
+      if (sourceSteps.length > 4096) return { ok: false, error: at + '.pattern.steps dépasse 4096 pas', tracks: [], notes };
+      const steps = Array.from({ length }, (_, step) => {
+        const s = obj(sourceSteps[step]) ? sourceSteps[step] : {};
+        return {
+          on: boolean(s.on, false),
+          velocity: Math.round(number(s.velocity, 100, 1, 127, notes, at + '.pattern.steps[' + step + '].velocity')),
+          note: Math.round(number(s.note, 60, 0, 127, notes, at + '.pattern.steps[' + step + '].note')),
+          duration: number(s.duration, 1, .01, 4096, notes, at + '.pattern.steps[' + step + '].duration'),
+          accent: boolean(s.accent, false),
+          slide: boolean(s.slide, false),
+          probability: number(s.probability, 100, 0, 100, notes, at + '.pattern.steps[' + step + '].probability'),
+          offset: number(s.offset, 0, -0.5, 0.5, notes, at + '.pattern.steps[' + step + '].offset'),
+          ratchet: Math.round(number(s.ratchet, 1, 1, 16, notes, at + '.pattern.steps[' + step + '].ratchet')),
+          n: Math.round(number(s.n, 0, 0, 127, notes, at + '.pattern.steps[' + step + '].n'))
+        };
+      });
+      if (sourceSteps.length > length) notes.push(at + '.pattern.steps tronqués à la longueur du pattern.');
+      const inst = obj(x.instrument) ? x.instrument : {};
+      const family = FAMILIES.includes(inst.family) ? inst.family : familyFor(x.roleId);
+      if (inst.family !== undefined && family !== inst.family) notes.push(at + '.instrument.family inconnu : famille par rôle appliquée.');
+      const mixer = obj(x.mixer) ? x.mixer : {};
+      const midi = obj(x.midi) ? x.midi : {};
+      tracks.push({
+        trackId, instrumentId, roleId: x.roleId, name,
+        enabled: boolean(x.enabled, true),
+        generator: {
+          type: generatorType,
+          id: validId(gen.id) ? gen.id.trim() : generatorType,
+          params: plain(gen.params, {})
+        },
+        pattern: {
+          patternId: validId(pattern.patternId) ? pattern.patternId.trim() : trackId + ':pattern',
+          length, steps
+        },
+        instrument: {
+          family,
+          engineId: validId(inst.engineId) ? inst.engineId.trim() : null,
+          presetId: validId(inst.presetId) ? inst.presetId.trim() : null,
+          params: plain(inst.params, {})
+        },
+        mixer: {
+          gain: number(mixer.gain, 1, 0, 4, notes, at + '.mixer.gain'),
+          pan: number(mixer.pan, 0, -1, 1, notes, at + '.mixer.pan'),
+          mute: boolean(mixer.mute, false),
+          solo: boolean(mixer.solo, false),
+          groupId: validId(mixer.groupId) ? mixer.groupId.trim() : null,
+          sends: plain(mixer.sends, {})
+        },
+        midi: {
+          enabled: boolean(midi.enabled, false),
+          port: typeof midi.port === 'string' ? midi.port.slice(0, 120) : '',
+          channel: Math.round(number(midi.channel, 1, 1, 16, notes, at + '.midi.channel'))
+        }
+      });
+    }
+    return { ok: true, tracks, notes };
+  }
+
+  function eventsForTracks(tracks, tick, seed) {
+    if (!Number.isInteger(tick) || tick < 0) throw new TypeError('track tick must be a non-negative integer');
+    const out = [], projectSeed = Number.isFinite(+seed) ? (+seed >>> 0) : 0;
+    tracks.forEach(track => {
+      if (!track.enabled || track.mixer.mute) return;
+      const pattern = track.pattern, stepIndex = tick % pattern.length, step = pattern.steps[stepIndex];
+      if (!step || !step.on) return;
+      const chance = GTS3.v2.hash01('v3track:' + track.trackId, tick, projectSeed) * 100;
+      if (chance >= step.probability) return;
+      const count = step.ratchet, duration = step.duration / count;
+      for (let i = 0; i < count; i++) {
+        const offset = step.offset + i / count;
+        out.push({
+          id: track.roleId, roleId: track.roleId,
+          trackId: track.trackId, instrumentId: track.instrumentId,
+          eventId: track.trackId + '@' + tick + ':' + i,
+          note: step.note, vel: step.velocity, dur: duration,
+          acc: step.accent, slideIn: step.slide, n: step.n,
+          ch: track.midi.channel, offset,
+          ratchetIndex: i, ratchetCount: count, patternId: pattern.patternId
+        });
+      }
+    });
+    return out;
+  }
+
+  function compile(input) {
+    const clean = sanitize(input);
+    if (!clean.ok) throw new TypeError(clean.error);
+    const snapshot = clean.tracks;
+    let disposed = false;
+    return Object.freeze({
+      eventsAtTick(tick, seed) {
+        if (disposed) throw new Error('compiled track sequence disposed');
+        return eventsForTracks(snapshot, tick, seed);
+      },
+      get trackCount() { return disposed ? 0 : snapshot.length; },
+      dispose() { if (disposed) return; snapshot.length = 0; disposed = true; },
+      get disposed() { return disposed; }
+    });
+  }
+
+  function eventsAtTick(input, tick, seed) {
+    const sequence = compile(input);
+    try { return sequence.eventsAtTick(tick, seed); }
+    finally { sequence.dispose(); }
+  }
+
+  function assert(input) {
+    const r = sanitize(input);
+    if (!r.ok) throw new TypeError(r.error);
+    return true;
+  }
+
+  return Object.freeze({ ROLES, GENERATORS, FAMILIES, create, sanitize, assert, compile, eventsAtTick });
+})();
+/* GTS V3 - contrat de donnees P0/P1 des instances d'instruments (Dual Acid).
+   Ce module est PUR : aucun acces DOM / Web Audio / stockage. Il valide et normalise :
+     - les definitions de moteurs (code, non serialisees) : engineId -> fabrique + schema ;
+     - les descripteurs d'instances persists dans S.v3instances : {instanceId, engineId, params} ;
+     - la liaison Track <-> Instance (1:1 pour ce jalon) : v3tracks[].instrumentId === instanceId.
+   Une instance VIVANTE (moteur Web Audio, noeuds, voix) n'est jamais serialisee : voir instrument-factory.js. */
+GTS3.InstanceModel = (() => {
+  const ENGINE_ID = 'gts-synth';
+  const MAX_INSTANCES = 64;
+  /* Definitions de moteurs : identifiant de DEFINITION (engineId), jamais un identifiant d'instance. */
+  const ENGINES = Object.freeze({
+    'gts-synth': Object.freeze({ engineId: 'gts-synth', family: 'synth', label: 'GTS Synth', schema: 'GTS3.synth', role: 'acid' })
+  });
+  const DESCRIPTOR_KEYS = Object.freeze(['instanceId', 'engineId', 'params']);
+  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const obj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+  const clone = x => JSON.parse(JSON.stringify(x));
+  const validId = x => typeof x === 'string' && x.trim().length > 0 && x.trim().length <= 120;
+
+  function sanitizeParams(raw, paramSchema, at, notes) {
+    if (raw === undefined) return { ok: true, params: {} };
+    if (!obj(raw)) return { ok: false, error: at + '.params doit etre un objet' };
+    const out = {};
+    const keys = Object.keys(raw);
+    if (!paramSchema) {
+      if (keys.length) notes.push(at + '.params : validation moteur differee (schema ' + ENGINE_ID + ' indisponible).');
+      for (const k of keys) {
+        const v = raw[k];
+        if (typeof v !== 'number' || !Number.isFinite(v)) return { ok: false, error: at + '.params.' + k + ' doit etre un nombre fini' };
+        out[k] = v;
+      }
+      return { ok: true, params: out };
+    }
+    for (const k of keys) {
+      const v = raw[k];
+      if (typeof v !== 'number' || !Number.isFinite(v)) return { ok: false, error: at + '.params.' + k + ' doit etre un nombre fini' };
+      if (!own(paramSchema, k)) return { ok: false, error: at + '.params : parametre inconnu "' + k + '" (aucune suppression silencieuse)' };
+      const s = paramSchema[k];
+      const c = Math.max(s.min, Math.min(s.max, v));
+      if (c !== v) notes.push(at + '.params.' + k + ' ' + v + ' -> ' + c + ' (borne).');
+      out[k] = c;
+    }
+    return { ok: true, params: out };
+  }
+
+  function sanitizeOne(x, paramSchema, at, notes) {
+    if (!obj(x)) return { ok: false, error: at + ' doit etre un objet' };
+    for (const k of Object.keys(x)) {
+      if (!DESCRIPTOR_KEYS.includes(k)) return { ok: false, error: at + ' : cle inconnue "' + k + '" (aucune suppression silencieuse)' };
+    }
+    if (!validId(x.instanceId)) return { ok: false, error: at + '.instanceId absent ou invalide' };
+    if (typeof x.engineId !== 'string' || !own(ENGINES, x.engineId)) {
+      return { ok: false, error: at + '.engineId inconnu : ' + JSON.stringify(x.engineId) + ' (moteurs connus : ' + Object.keys(ENGINES).join(', ') + ')' };
+    }
+    const instanceId = x.instanceId.trim();
+    const engineId = x.engineId.trim();
+    if (engineId !== x.engineId) return { ok: false, error: at + '.engineId invalide' };
+    const pr = sanitizeParams(x.params, paramSchema, at, notes);
+    if (!pr.ok) return pr;
+    return { ok: true, instance: { instanceId, engineId, params: pr.params } };
+  }
+
+  function sanitize(input, opts) {
+    opts = opts || {};
+    const paramSchema = opts.paramSchema || null;
+    const notes = [];
+    if (!Array.isArray(input)) return { ok: false, error: 'v3instances doit etre un tableau', instances: [], notes };
+    if (input.length > MAX_INSTANCES) return { ok: false, error: 'v3instances : ' + MAX_INSTANCES + ' instances au maximum', instances: [], notes };
+    const instances = [], seen = new Set();
+    for (let i = 0; i < input.length; i++) {
+      const r = sanitizeOne(input[i], paramSchema, 'v3instances[' + i + ']', notes);
+      if (!r.ok) return { ok: false, error: r.error, instances: [], notes };
+      if (seen.has(r.instance.instanceId)) return { ok: false, error: 'instanceId duplique : ' + r.instance.instanceId, instances: [], notes };
+      seen.add(r.instance.instanceId);
+      instances.push(r.instance);
+    }
+    return { ok: true, error: null, instances, notes };
+  }
+
+  function create(spec, opts) {
+    const r = sanitize([spec], opts);
+    if (!r.ok) throw new TypeError(r.error);
+    return r.instances[0];
+  }
+
+  /* Lie les pistes aux instances. Retourne les liaisons effectives (trackId <-> instanceId).
+     Les pistes non liees restent legacy ; les instances non liees sont conservees mais non instanciees. */
+  function bind(instances, tracks) {
+    const notes = [];
+    if (!Array.isArray(instances)) return { ok: false, error: 'instances doit etre un tableau', bindings: [], unbound: [], notes };
+    if (!Array.isArray(tracks)) return { ok: false, error: 'tracks doit etre un tableau', bindings: [], unbound: [], notes };
+    const byId = new Map();
+    for (const inst of instances) {
+      if (!obj(inst) || !validId(inst.instanceId)) return { ok: false, error: 'instance sans instanceId valide', bindings: [], unbound: [], notes };
+      const id = inst.instanceId.trim();
+      if (byId.has(id)) return { ok: false, error: 'instanceId duplique : ' + id, bindings: [], unbound: [], notes };
+      if (!own(ENGINES, inst.engineId)) return { ok: false, error: 'instance ' + id + ' : engineId inconnu', bindings: [], unbound: [], notes };
+      byId.set(id, inst);
+    }
+    const bindings = [], boundInstances = new Set(), boundTracks = new Set();
+    for (const track of tracks) {
+      if (!obj(track)) return { ok: false, error: 'piste invalide', bindings: [], unbound: [], notes };
+      const trackId = typeof track.trackId === 'string' ? track.trackId.trim() : '';
+      const instrumentId = typeof track.instrumentId === 'string' ? track.instrumentId.trim() : '';
+      if (!trackId || !instrumentId) return { ok: false, error: 'piste sans trackId ou instrumentId', bindings: [], unbound: [], notes };
+      const inst = byId.get(instrumentId);
+      if (!inst) {
+        if (track.instrument && track.instrument.engineId === ENGINE_ID) {
+          notes.push('piste ' + trackId + ' declare ' + ENGINE_ID + ' sans instance : conservee, non jouee par V3.');
+        }
+        continue;
+      }
+      const at = 'piste ' + trackId;
+      if (track.roleId !== 'acid') return { ok: false, error: at + ' : role ' + JSON.stringify(track.roleId) + ' non pris en charge par une instance P0/P1 (acid uniquement)', bindings: [], unbound: [], notes };
+      if (boundTracks.has(trackId)) return { ok: false, error: 'piste liee deux fois : ' + trackId, bindings: [], unbound: [], notes };
+      if (boundInstances.has(inst.instanceId)) return { ok: false, error: 'instance liee a plusieurs pistes (1:1 attendu) : ' + inst.instanceId, bindings: [], unbound: [], notes };
+      const tEngine = track.instrument && track.instrument.engineId;
+      if (tEngine !== undefined && tEngine !== null && tEngine !== '') {
+        if (tEngine !== inst.engineId) return { ok: false, error: at + ' : instrument.engineId (' + tEngine + ') differe de l\'instance ' + inst.instanceId + ' (' + inst.engineId + ')', bindings: [], unbound: [], notes };
+      } else {
+        notes.push(at + ' : instrument.engineId absent, l\'instance ' + inst.instanceId + ' fait foi.');
+      }
+      if (track.instrument && obj(track.instrument.params) && Object.keys(track.instrument.params).length) {
+        notes.push(at + ' : instrument.params ignores (l\'instance ' + inst.instanceId + ' est la source unique des parametres).');
+      }
+      const mixer = obj(track.mixer) ? track.mixer : {};
+      let gain = mixer.gain === undefined ? 1 : Number(mixer.gain);
+      if (!Number.isFinite(gain)) { notes.push(at + '.mixer.gain invalide : 1 applique.'); gain = 1; }
+      if (gain < 0 || gain > 4) { const g2 = Math.max(0, Math.min(4, gain)); notes.push(at + '.mixer.gain ' + gain + ' -> ' + g2 + ' (borne).'); gain = g2; }
+      bindings.push({ trackId, instanceId: inst.instanceId, roleId: track.roleId, engineId: inst.engineId, gain, mute: !!mixer.mute });
+      boundInstances.add(inst.instanceId); boundTracks.add(trackId);
+    }
+    const unbound = [];
+    for (const inst of instances) {
+      if (!boundInstances.has(inst.instanceId)) {
+        unbound.push(inst.instanceId);
+        notes.push('instance ' + inst.instanceId + ' non liee a une piste : conservee, non instanciee.');
+      }
+    }
+    return { ok: true, error: null, bindings, unbound, notes };
+  }
+
+  return Object.freeze({ ENGINE_ID, ENGINES, MAX_INSTANCES, sanitize, create, bind });
+})();
+/* GTS V3 - Factory d'instances d'instruments + gestionnaire d'hydratation atomique (P0/P1 Dual Acid).
+   Aucun acces aux globaux du navigateur : l'AudioContext (`ac`), la fabrique de moteur (`createEngine`) et le schema
+   de parametres (`paramSchema`) sont INJECTES. Testable avec des doubles en Node et avec un vrai contexte Web Audio.
+   Graphe par instance : engine.out -> GainNode(instance) -> Common Sum -> destination (hors de ce module pour la somme).
+   Une instance vivante n'est jamais serialisee : le descripteur {instanceId, engineId, params} est la seule source. */
+GTS3.createInstrumentFactory = function (options) {
+  options = options || {};
+  const ac = options.ac;
+  if (!ac || typeof ac.createGain !== 'function') throw new TypeError('createInstrumentFactory : ac (AudioContext) requis');
+  const createEngine = options.createEngine;
+  if (typeof createEngine !== 'function') throw new TypeError('createInstrumentFactory : createEngine requis');
+  const paramSchema = options.paramSchema || null;
+  const ENGINE_ID = 'gts-synth';
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const validId = x => typeof x === 'string' && x.trim().length > 0 && x.trim().length <= 120;
+  const registry = options.registry || GTS3.createInstrumentRegistry({
+    onError: info => { if (typeof options.onError === 'function') options.onError(info); }
+  });
+  const runtime = GTS3.createInstrumentRuntime({ registry });
+  const ownsOutput = !options.output;
+  const output = options.output || ac.createGain();
+  if (!output || typeof output.connect !== 'function') throw new TypeError('createInstrumentFactory : sortie commune invalide');
+  const hosts = new Map();
+  const disposedHosts = [];
+  let attached = false, disposed = false, compiled = null, boundTrackIds = [];
+  const now = () => Number.isFinite(ac.currentTime) ? ac.currentTime : 0;
+  const assertActive = () => { if (disposed) throw new Error('instrument factory disposed'); };
+
+  function ramp(param, value, when) {
+    if (!param) return;
+    const t = when === undefined || when === null ? now() : Math.max(now(), Number(when) || 0);
+    if (typeof param.cancelScheduledValues === 'function') { try { param.cancelScheduledValues(t); } catch (e) { /* ignore */ } }
+    if (typeof param.setTargetAtTime === 'function') param.setTargetAtTime(value, t, 0.012);
+    else if (typeof param.setValueAtTime === 'function') param.setValueAtTime(value, t);
+    else param.value = value;
+  }
+
+  function cleanup(engine, gainNode, registered, instanceId, when) {
+    if (registered) { try { registry.unregister(instanceId, when); return; } catch (e) { /* fall through */ } }
+    if (engine) {
+      if (typeof engine.allNotesOff === 'function') { try { engine.allNotesOff(when); } catch (e) { /* ignore */ } }
+      if (typeof engine.dispose === 'function') { try { engine.dispose(when); } catch (e) { /* ignore */ } }
+    }
+    if (gainNode && typeof gainNode.disconnect === 'function') { try { gainNode.disconnect(); } catch (e) { /* ignore */ } }
+  }
+
+  function create(spec, binding, opts) {
+    assertActive();
+    opts = opts || {};
+    if (!spec || typeof spec !== 'object') throw new TypeError('instance : descripteur objet attendu');
+    if (!validId(spec.instanceId)) throw new TypeError('instance : instanceId invalide');
+    const instanceId = spec.instanceId.trim();
+    if (spec.engineId !== ENGINE_ID) throw new TypeError('instance ' + instanceId + ' : engineId non pris en charge (' + JSON.stringify(spec.engineId) + ')');
+    if (hosts.has(instanceId)) throw new Error('instance deja active : ' + instanceId);
+    const params = spec.params === undefined ? {} : spec.params;
+    if (!params || typeof params !== 'object' || Array.isArray(params)) throw new TypeError('instance ' + instanceId + ' : params objet attendu');
+    const b = binding || {};
+    if (!validId(b.trackId)) throw new TypeError('instance ' + instanceId + ' : trackId requis');
+    const trackId = b.trackId.trim();
+    const roleId = b.roleId === undefined ? 'acid' : b.roleId;
+    if (roleId !== 'acid') throw new TypeError('instance ' + instanceId + ' : role acid uniquement en P0/P1');
+    let gain = b.gain === undefined ? 1 : Number(b.gain);
+    if (!Number.isFinite(gain)) throw new TypeError('instance ' + instanceId + ' : gain invalide');
+    gain = clamp(gain, 0, 4);
+    const mute = !!b.mute;
+    const when = opts.when === undefined ? now() : Math.max(now(), Number(opts.when) || 0);
+    let engine = null, gainNode = null, registered = false;
+    const steps = [];
+    try {
+      engine = createEngine(ac, {});
+      steps.push('engine-created');
+      if (!engine || typeof engine.trigger !== 'function' || typeof engine.setParam !== 'function' || typeof engine.dispose !== 'function' || !engine.out) {
+        throw new TypeError('moteur invalide (trigger, setParam, dispose, out attendus)');
+      }
+      const keys = Object.keys(params);
+      for (const k of keys) {
+        const v = params[k];
+        if (typeof v !== 'number' || !Number.isFinite(v)) throw new TypeError('parametre invalide : ' + k);
+        if (paramSchema && !own(paramSchema, k)) throw new TypeError('parametre inconnu : ' + k);
+        const ok = engine.setParam(k, v);
+        if (ok === false) throw new Error('parametre refuse par le moteur : ' + k);
+      }
+      steps.push('params-applied');
+      if (typeof engine.getParams === 'function') {
+        const got = engine.getParams() || {};
+        for (const k of keys) {
+          const exp = paramSchema && paramSchema[k] ? clamp(params[k], paramSchema[k].min, paramSchema[k].max) : params[k];
+          if (Math.abs(Number(got[k]) - exp) > 1e-9) throw new Error('parametre non applique : ' + k + ' (attendu ' + exp + ', lu ' + got[k] + ')');
+        }
+      }
+      gainNode = ac.createGain();
+      if (!gainNode || !gainNode.gain || typeof gainNode.connect !== 'function') throw new TypeError('noeud de gain indisponible');
+      gainNode.gain.value = mute ? 0 : gain;
+      engine.out.connect(gainNode);
+      gainNode.connect(output);
+      steps.push('outputs-connected');
+      registry.register({ instrumentId: instanceId, trackId, roles: [roleId], audio: engine, owned: true });
+      registered = true;
+      steps.push('registered');
+      const host = {
+        instanceId, engineId: ENGINE_ID, trackId, roleId, engine, gainNode, gain, mute,
+        ready: true, failed: false, disposed: false, error: null,
+        steps, params: Object.assign({}, params), createdAt: when
+      };
+      hosts.set(instanceId, host);
+      steps.push('ready');
+      return host;
+    } catch (e) {
+      cleanup(engine, gainNode, registered, instanceId, when);
+      const msg = e && e.message ? e.message : String(e);
+      throw new Error('instance ' + instanceId + ' : ' + msg);
+    }
+  }
+
+  function get(instanceId) {
+    if (disposed) return null;
+    return hosts.get(instanceId) || null;
+  }
+
+  function setParam(instanceId, key, value, when) {
+    assertActive();
+    const h = hosts.get(instanceId);
+    if (!h || typeof key !== 'string' || !own(paramSchema || {}, key)) return false;
+    const n = Number(value);
+    if (!Number.isFinite(n)) return false;
+    const spec = paramSchema[key];
+    const v = clamp(n, spec.min, spec.max);
+    const ok = h.engine.setParam(key, v, when);
+    if (ok === false) return false;
+    if (typeof h.engine.getParam === 'function') {
+      const actual = Number(h.engine.getParam(key));
+      if (!Number.isFinite(actual) || Math.abs(actual - v) > 1e-8) return false;
+    } else if (typeof h.engine.getParams === 'function') {
+      const actual = Number(h.engine.getParams()[key]);
+      if (!Number.isFinite(actual) || Math.abs(actual - v) > 1e-8) return false;
+    }
+    h.params[key] = v;
+    return true;
+  }
+
+  function setGain(instanceId, value, when) {
+    assertActive();
+    const h = hosts.get(instanceId);
+    if (!h) return false;
+    const g = Number(value);
+    if (!Number.isFinite(g)) return false;
+    h.gain = clamp(g, 0, 4);
+    ramp(h.gainNode.gain, h.mute ? 0 : h.gain, when);
+    return true;
+  }
+
+  function setMute(instanceId, muted, when) {
+    assertActive();
+    const h = hosts.get(instanceId);
+    if (!h) return false;
+    h.mute = !!muted;
+    const t = when === undefined || when === null ? now() : Math.max(now(), Number(when) || 0);
+    registry.setEnabled(instanceId, !h.mute);
+    ramp(h.gainNode.gain, h.mute ? 0 : h.gain, t);
+    return true;
+  }
+
+  function disposeInstance(instanceId, when) {
+    if (disposed) return false;
+    const h = hosts.get(instanceId);
+    if (!h) return false;
+    const t = when === undefined || when === null ? now() : Math.max(now(), Number(when) || 0);
+    let error = null;
+    try { registry.unregister(instanceId, t); } catch (e) { error = e; }
+    try {
+      ramp(h.gainNode.gain, 0, t);
+      if (h.gainNode && typeof h.gainNode.disconnect === 'function') h.gainNode.disconnect();
+    } catch (e) { if (!error) error = e; }
+    h.ready = false; h.disposed = true;
+    hosts.delete(instanceId);
+    disposedHosts.push({ instanceId, at: t });
+    if (error) throw error;
+    return true;
+  }
+
+  function list() {
+    if (disposed) return [];
+    return Array.from(hosts.values()).map(h => ({
+      instanceId: h.instanceId, engineId: h.engineId, trackId: h.trackId, roleId: h.roleId,
+      ready: h.ready, disposed: h.disposed, failed: h.failed, error: h.error,
+      gain: h.gain, mute: h.mute, hasEngine: !!h.engine, steps: h.steps.slice()
+    }));
+  }
+
+  function verify() {
+    assertActive();
+    const errors = [];
+    const entries = registry.list();
+    if (entries.length !== hosts.size) errors.push('registre : ' + entries.length + ' entree(s) pour ' + hosts.size + ' instance(s)');
+    const engines = new Set(), gains = new Set();
+    for (const h of hosts.values()) {
+      if (!h.ready || h.disposed) errors.push(h.instanceId + ' : instance non prete');
+      if (!h.engine || !h.gainNode) errors.push(h.instanceId + ' : ressources manquantes');
+      if (engines.has(h.engine)) errors.push(h.instanceId + ' : moteur partage');
+      engines.add(h.engine);
+      if (gains.has(h.gainNode)) errors.push(h.instanceId + ' : noeud de gain partage');
+      gains.add(h.gainNode);
+      const e = entries.find(x => x.instrumentId === h.instanceId);
+      if (!e) errors.push(h.instanceId + ' : absent du registre');
+      else if (!e.hasAudio || e.trackId !== h.trackId || !e.roles.includes(h.roleId) || e.owned !== true) errors.push(h.instanceId + ' : enregistrement incorrect');
+    }
+    if (errors.length) throw new Error('verification runtime : ' + errors.join(' ; '));
+    return true;
+  }
+
+  function attach(destination) {
+    assertActive();
+    if (!destination || typeof destination.connect !== 'function') throw new TypeError('destination invalide');
+    if (attached) return true;
+    output.connect(destination);
+    attached = true;
+    return true;
+  }
+
+  function detach() {
+    if (!attached) return false;
+    try { if (typeof output.disconnect === 'function') output.disconnect(); } catch (e) { /* ignore */ }
+    attached = false;
+    return true;
+  }
+
+  function compileTracks(tracks, bindings) {
+    assertActive();
+    const ids = new Set((bindings || []).map(b => b.trackId));
+    if (!GTS3.TrackModel || typeof GTS3.TrackModel.compile !== 'function') throw new Error('TrackModel indisponible');
+    const picked = (tracks || []).filter(t => ids.has(t.trackId)).map(t => Object.assign({}, t, {
+      mixer: Object.assign({}, t.mixer || {}, { mute: false })
+    }));
+    if (compiled && typeof compiled.dispose === 'function') compiled.dispose();
+    compiled = GTS3.TrackModel.compile(picked);
+    boundTrackIds = Array.from(ids);
+    return compiled;
+  }
+
+  function processTick(S, tick, when, stepDuration, seed) {
+    assertActive();
+    if (!compiled) throw new Error('aucune piste compilee');
+    return runtime.processTrackTick(S || {}, compiled, tick, when, stepDuration, seed);
+  }
+
+  function dispose(when) {
+    if (disposed) return;
+    const t = when === undefined || when === null ? now() : Math.max(now(), Number(when) || 0);
+    Array.from(hosts.keys()).forEach(id => { try { disposeInstance(id, t); } catch (e) { /* ignore */ } });
+    try { registry.dispose(t); } catch (e) { /* ignore */ }
+    try { runtime.dispose(); } catch (e) { /* ignore */ }
+    try { detach(); } catch (e) { /* ignore */ }
+    if (compiled && typeof compiled.dispose === 'function') { try { compiled.dispose(); } catch (e) { /* ignore */ } compiled = null; }
+    if (ownsOutput && typeof output.disconnect === 'function') { try { output.disconnect(); } catch (e) { /* ignore */ } }
+    disposed = true;
+  }
+
+  return {
+    create, get, list, setParam, setGain, setMute, disposeInstance, dispose, verify, attach, detach, compileTracks, processTick,
+    registry, runtime, output,
+    get compiled() { return compiled; },
+    get boundTrackIds() { return boundTrackIds.slice(); },
+    get attached() { return attached; },
+    get disposed() { return disposed; },
+    get hostCount() { return hosts.size; },
+    get disposedCount() { return disposedHosts.length; },
+    get ownsOutput() { return ownsOutput; }
+  };
+};
+
+/* Gestionnaire d'hydratation ATOMIQUE avec staging.
+   Ordre impose : valider -> construire un runtime temporaire -> creer toutes les instances -> appliquer les parametres
+   -> connecter les sorties -> verifier que toutes sont operationnelles -> basculer -> detruire l'ancien runtime.
+   En cas d'echec : le runtime temporaire est detruit, l'ancien reste intact (jamais de projet partiellement charge). */
+GTS3.createAcidRuntimeManager = function (options) {
+  options = options || {};
+  const ac = options.ac;
+  if (!ac) throw new TypeError('createAcidRuntimeManager : ac requis');
+  if (typeof options.createEngine !== 'function') throw new TypeError('createAcidRuntimeManager : createEngine requis');
+  if (!GTS3.InstanceModel || !GTS3.TrackModel) throw new Error('createAcidRuntimeManager : InstanceModel/TrackModel requis');
+  const createEngine = options.createEngine;
+  const paramSchema = options.paramSchema || null;
+  const destination = options.destination || null;
+  let current = null, bindings = [], notes = [], lastError = null, generation = 0, disposed = false;
+  const now = () => Number.isFinite(ac.currentTime) ? ac.currentTime : 0;
+
+  function emptySwap(when) {
+    const old = current;
+    current = null; bindings = []; notes = []; generation++; lastError = null;
+    if (old) {
+      try { old.detach(); } catch (e) { /* ignore */ }
+      try { old.dispose(when); } catch (e) { /* ignore */ }
+    }
+  }
+
+  function hydrate(instances, tracks, opts) {
+    if (disposed) return { ok: false, error: 'gestionnaire runtime dispose', notes: [] };
+    opts = opts || {};
+    const dest = opts.destination !== undefined ? opts.destination : destination;
+    const when = opts.when === undefined ? now() : Math.max(now(), Number(opts.when) || 0);
+    const im = GTS3.InstanceModel.sanitize(instances, { paramSchema });
+    if (!im.ok) { lastError = im.error; return { ok: false, error: im.error, notes: im.notes || [] }; }
+    const tm = GTS3.TrackModel.sanitize(tracks || []);
+    if (!tm.ok) { lastError = tm.error; return { ok: false, error: tm.error, notes: im.notes || [] }; }
+    const bd = GTS3.InstanceModel.bind(im.instances, tm.tracks);
+    const allNotes = (im.notes || []).concat(tm.notes || [], bd.notes || []);
+    if (!bd.ok) { lastError = bd.error; return { ok: false, error: bd.error, notes: allNotes }; }
+    if (!bd.bindings.length) {
+      emptySwap(when);
+      notes = allNotes;
+      return { ok: true, runtime: null, hosts: [], bindings: [], unbound: bd.unbound, notes: allNotes };
+    }
+    let temp = null;
+    try {
+      temp = GTS3.createInstrumentFactory({ ac, createEngine, paramSchema });
+      const instById = new Map(im.instances.map(i => [i.instanceId, i]));
+      for (const b of bd.bindings) {
+        const spec = instById.get(b.instanceId);
+        temp.create(spec, { trackId: b.trackId, roleId: b.roleId, gain: b.gain, mute: b.mute }, { when });
+      }
+      temp.verify();
+      temp.compileTracks(tm.tracks, bd.bindings);
+      const list = temp.list();
+      if (list.length !== bd.bindings.length || !list.every(h => h.ready)) throw new Error('toutes les instances ne sont pas operationnelles');
+      if (dest) temp.attach(dest);
+      const old = current;
+      current = temp;
+      bindings = bd.bindings.slice();
+      notes = allNotes;
+      generation++;
+      lastError = null;
+      if (old) {
+        try { old.detach(); } catch (e) { /* ignore */ }
+        try { old.dispose(when); } catch (e) { /* ignore */ }
+      }
+      return { ok: true, runtime: temp, hosts: temp.list(), bindings: bindings.slice(), unbound: bd.unbound, notes: allNotes };
+    } catch (e) {
+      const msg = e && e.message ? e.message : String(e);
+      if (temp) {
+        try { temp.detach(); } catch (x) { /* ignore */ }
+        try { temp.dispose(when); } catch (x) { /* ignore */ }
+      }
+      lastError = msg;
+      return { ok: false, error: msg, notes: allNotes };
+    }
+  }
+
+  function setParam(instanceId, key, value, when) { return current ? current.setParam(instanceId, key, value, when) : false; }
+  function setGain(instanceId, value, when) { return current ? current.setGain(instanceId, value, when) : false; }
+  function setMute(instanceId, muted, when) { return current ? current.setMute(instanceId, muted, when) : false; }
+  function disposeInstance(instanceId, when) { return current ? current.disposeInstance(instanceId, when) : false; }
+  function get(instanceId) { return current ? current.get(instanceId) : null; }
+  function list() { return current ? current.list() : []; }
+  function claimRoles() {
+    if (!current) return [];
+    const roles = new Set();
+    for (const h of current.list()) if (h.ready) roles.add(h.roleId);
+    return Array.from(roles);
+  }
+  function dispose(when) {
+    if (disposed) return;
+    if (current) { try { current.detach(); } catch (e) { /* ignore */ } try { current.dispose(when); } catch (e) { /* ignore */ } }
+    current = null; bindings = []; generation++; disposed = true;
+  }
+
+  return {
+    hydrate, setParam, setGain, setMute, disposeInstance, get, list, claimRoles, dispose,
+    get current() { return current; },
+    get hosts() { return current ? current.list() : []; },
+    get bindings() { return bindings.slice(); },
+    get notes() { return notes.slice(); },
+    get lastError() { return lastError; },
+    get generation() { return generation; },
+    get disposed() { return disposed; }
+  };
+};
+const GTS3_DRUM_NOISE_CACHE = new WeakMap();
+/* HI-GTS — voix de batterie 808-style (VoiceHandle spécialisés) et définition de kit « drum-808 ».
+   Une voix = UN rôle sonore (kick, snare, hat ou tom) avec son état propre : oscillateurs actifs, enveloppes,
+   filtre automatisé, état de choke du charleston et sortie. Aucune voix ne crée de chaîne master/FX.
+   Ressource partagée : uniquement le buffer de bruit, IMMUABLE après création, mis en cache par AudioContext (WeakMap).
+   Tout le reste est alloué par voix : deux pistes du même rôle ne partagent jamais d'état audio.
+   Ce module est la source unique du DSP 808 : `GTS3.createDrumEngine808` (drum-engine-808.js) le compose. */
+GTS3.drumVoices808 = (() => {
+  const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+  const finite = (x, fallback) => Number.isFinite(Number(x)) ? Number(x) : fallback;
+  const VOICE_IDS = Object.freeze(['kick', 'snare', 'hat', 'tom']);
+  /* [min, max, défaut] — clés préfixées par la voix, comme le schéma historique du moteur. */
+  const SPECS = Object.freeze({
+    'kick.tune': [30, 90, 48], 'kick.decay': [.08, 2.2, .72], 'kick.punch': [0, 1, .32], 'kick.level': [0, 1.5, .9], 'kick.cut': [120, 18000, 18000],
+    'snare.tune': [100, 500, 210], 'snare.tone': [500, 12000, 4200], 'snare.decay': [.04, 1.2, .24], 'snare.noise': [0, 1, .72], 'snare.level': [0, 1.5, .78], 'snare.cut': [120, 18000, 18000],
+    'hat.tone': [.5, 2, 1], 'hat.decay': [.025, .8, .12], 'hat.openDecay': [.08, 2.5, .62], 'hat.noise': [0, 1, .3], 'hat.level': [0, 1.5, .48], 'hat.cut': [120, 18000, 16000],
+    'tom.tune': [55, 420, 160], 'tom.decay': [.08, 1.5, .38], 'tom.level': [0, 1.5, .7], 'tom.cut': [120, 18000, 18000]
+  });
+  const HAT_FREQS = Object.freeze([205.3, 304.4, 369.6, 522.7, 540, 800]);
+  const keysOf = voiceId => Object.keys(SPECS).filter(k => k.slice(0, k.indexOf('.')) === voiceId);
+
+  function sharedNoise(ac) {
+    let b = GTS3_DRUM_NOISE_CACHE.get(ac) || null;
+    if (b) return b;
+    const rate = ac.sampleRate || 44100, length = Math.max(256, Math.floor(rate * 1.3));
+    b = ac.createBuffer(1, length, rate);
+    const d = b.getChannelData(0);
+    let x = 0x6d2b79f5;
+    for (let i = 0; i < length; i++) { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; d[i] = ((x >>> 0) / 2147483648) - 1; }
+    GTS3_DRUM_NOISE_CACHE.set(ac, b);
+    return b;
+  }
+
+  /* createVoice(ac, voiceId, options) -> VoiceHandle
+       trigger(event, when) · setParam(key, value, when) · getParam(key) · getParams() · allNotesOff(when) · dispose(when)
+       output (nœud de sortie, APRÈS le filtre de voix) · bus (entrée interne, conservée pour la compatibilité du moteur)
+     L'événement n'est jamais muté. Lit `velocity` ou `vel`, `accent` ou `acc`, et `open` pour le charleston. */
+  function createVoice(ac, voiceId, options) {
+    options = options || {};
+    if (!ac || typeof ac.createGain !== 'function' || typeof ac.createOscillator !== 'function') throw new TypeError('DrumVoice808 : AudioContext invalide');
+    if (!VOICE_IDS.includes(voiceId)) throw new TypeError('DrumVoice808 : voix inconnue : ' + voiceId);
+    const own = keysOf(voiceId), params = Object.create(null);
+    own.forEach(k => params[k] = SPECS[k][2]);
+    const bus = ac.createGain(), filter = ac.createBiquadFilter();
+    bus.gain.value = 1; filter.type = 'lowpass'; filter.frequency.value = voiceId === 'hat' ? 16000 : 18000; filter.Q.value = .0001;
+    bus.connect(filter);
+    const now = () => Number.isFinite(ac.currentTime) ? ac.currentTime : 0;
+    const at = t => Math.max(now(), finite(t, now()));
+    let disposed = false, openHat = null;
+    const active = new Set();
+    let noiseBuffer = options.noiseBuffer || null;
+    const noise = () => noiseBuffer || (noiseBuffer = sharedNoise(ac));
+    const assertActive = () => { if (disposed) throw new Error('DrumVoice808 disposed'); };
+    function track(node) { active.add(node); node.onended = () => { active.delete(node); try { node.disconnect(); } catch (e) { /* ignore */ } }; return node; }
+    function env(g, t, peak, decay, floor) {
+      g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(.0001, t);
+      g.gain.linearRampToValueAtTime(Math.max(.0001, peak), t + .002);
+      g.gain.exponentialRampToValueAtTime(Math.max(.0001, floor || .0001), t + Math.max(.008, decay));
+    }
+    function kick(e, t) {
+      const vel = e.vel, acc = e.accent ? 1.18 : 1;
+      const osc = ac.createOscillator(), amp = ac.createGain();
+      osc.type = 'sine'; const base = params['kick.tune'], punch = params['kick.punch'], decay = params['kick.decay'];
+      osc.frequency.setValueAtTime(base * (1 + 3.1 * punch), t);
+      osc.frequency.exponentialRampToValueAtTime(base, t + .012 + .075 * punch);
+      env(amp, t, vel * acc * params['kick.level'], decay, .0001);
+      osc.connect(amp); amp.connect(bus); track(osc);
+      osc.start(t); osc.stop(t + decay + .025);
+    }
+    function snare(e, t) {
+      const vel = e.vel, acc = e.accent ? 1.15 : 1, d = params['snare.decay'];
+      const osc1 = ac.createOscillator(), osc2 = ac.createOscillator(), tone = ac.createGain();
+      osc1.type = 'triangle'; osc2.type = 'sine';
+      osc1.frequency.setValueAtTime(params['snare.tune'], t); osc2.frequency.setValueAtTime(params['snare.tune'] * 1.48, t);
+      env(tone, t, vel * acc * params['snare.level'] * .45, d * .72, .0001);
+      osc1.connect(tone); osc2.connect(tone); tone.connect(bus); track(osc1); track(osc2);
+      osc1.start(t); osc2.start(t); osc1.stop(t + d + .03); osc2.stop(t + d + .03);
+      const src = ac.createBufferSource(), bp = ac.createBiquadFilter(), ng = ac.createGain();
+      src.buffer = noise(); bp.type = 'bandpass'; bp.frequency.value = params['snare.tone']; bp.Q.value = .72;
+      env(ng, t, vel * acc * params['snare.noise'] * params['snare.level'], d, .0001);
+      src.connect(bp); bp.connect(ng); ng.connect(bus); track(src);
+      src.start(t); src.stop(t + d + .03);
+    }
+    let hatOscs = null, hatNoise = null, hatMix = null, hatGate = null, hatNoiseGain = null;
+    function ensureHat() {
+      if (hatMix) return;
+      hatMix = ac.createGain(); hatMix.gain.value = 1;
+      const metal = ac.createGain(); metal.gain.value = .12;
+      hatOscs = HAT_FREQS.map(f => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'square'; o.frequency.value = f * params['hat.tone']; g.gain.value = 1 / 6; o.connect(g); g.connect(metal); o.start(); return o; });
+      hatNoise = ac.createBufferSource(); hatNoise.buffer = noise(); hatNoise.loop = true;
+      hatNoiseGain = ac.createGain(); hatNoiseGain.gain.value = params['hat.noise']; hatNoise.connect(hatNoiseGain); hatNoiseGain.connect(hatMix);
+      metal.connect(hatMix); hatGate = ac.createGain(); hatGate.gain.value = .0001; hatMix.connect(hatGate); hatGate.connect(bus); hatNoise.start();
+    }
+    function hat(e, t, open) {
+      ensureHat();
+      if (openHat && openHat.end > t) { hatGate.gain.cancelScheduledValues(t); hatGate.gain.setTargetAtTime(.0001, t, .003); }
+      openHat = null;
+      const d = open ? params['hat.openDecay'] : params['hat.decay'];
+      hatGate.gain.cancelScheduledValues(t); hatGate.gain.setValueAtTime(.0001, t);
+      hatGate.gain.linearRampToValueAtTime(e.vel * params['hat.level'], t + .001);
+      hatGate.gain.setTargetAtTime(.0001, t + .001, d / 4.6);
+      if (open) openHat = { end: t + d * 1.6 + .02 };
+    }
+    function tom(e, t) {
+      const vel = e.vel, d = params['tom.decay'], f = params['tom.tune'];
+      const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine';
+      o.frequency.setValueAtTime(f * 1.65, t); o.frequency.exponentialRampToValueAtTime(f, t + .045);
+      env(g, t, vel * params['tom.level'], d, .0001); o.connect(g); g.connect(bus); track(o);
+      o.start(t); o.stop(t + d + .03);
+    }
+    function trigger(event, when) {
+      assertActive();
+      if (!event || typeof event !== 'object') return false;
+      const raw = finite(event.velocity, event.vel === undefined ? 100 : event.vel);
+      const e = { vel: clamp(raw, 1, 127) / 127, accent: event.accent !== undefined ? !!event.accent : !!event.acc };
+      const t = at(when);
+      if (voiceId === 'kick') kick(e, t);
+      else if (voiceId === 'snare') snare(e, t);
+      else if (voiceId === 'hat') hat(e, t, !!event.open || event.voiceId === 'openHat' || event.id === 'openHat');
+      else tom(e, t);
+      return true;
+    }
+    function setParam(key, value, when) {
+      assertActive();
+      const s = Object.prototype.hasOwnProperty.call(SPECS, key) && own.includes(key) ? SPECS[key] : null;
+      if (!s || value === null || value === '' || typeof value === 'boolean' || !Number.isFinite(Number(value))) return false;
+      params[key] = clamp(Number(value), s[0], s[1]);
+      const t = at(when), name = key.slice(key.indexOf('.') + 1);
+      if (name === 'cut') filter.frequency.setTargetAtTime(params[key], t, .02);
+      if (key === 'hat.tone' && hatOscs) hatOscs.forEach((o, i) => o.frequency.setTargetAtTime(HAT_FREQS[i] * params[key], t, .02));
+      if (key === 'hat.noise' && hatNoiseGain) hatNoiseGain.gain.setTargetAtTime(params[key], t, .02);
+      return true;
+    }
+    function getParam(key) { return Object.prototype.hasOwnProperty.call(params, key) ? params[key] : undefined; }
+    function getParams() { return Object.assign({}, params); }
+    function allNotesOff(when) {
+      assertActive(); const t = at(when);
+      if (hatGate) { hatGate.gain.cancelScheduledValues(t); hatGate.gain.setTargetAtTime(.0001, t, .002); }
+      openHat = null;
+      active.forEach(n => { try { if (typeof n.stop === 'function') n.stop(t); else if (n.gain) n.gain.setTargetAtTime(.0001, t, .002); } catch (e) { /* ignore */ } });
+    }
+    function dispose(when) {
+      if (disposed) return;
+      const t = at(when); allNotesOff(t);
+      if (hatOscs) hatOscs.forEach(o => { try { o.stop(t); o.disconnect(); } catch (e) { /* ignore */ } });
+      if (hatNoise) { try { hatNoise.stop(t); hatNoise.disconnect(); } catch (e) { /* ignore */ } }
+      [hatMix, hatGate, hatNoiseGain].forEach(n => { if (n) try { n.disconnect(); } catch (e) { /* ignore */ } });
+      try { bus.disconnect(); } catch (e) { /* ignore */ }
+      try { filter.disconnect(); } catch (e) { /* ignore */ }
+      disposed = true;
+    }
+    const schema = Object.create(null);
+    own.forEach(k => schema[k] = { min: SPECS[k][0], max: SPECS[k][1], default: SPECS[k][2] });
+    const handle = {
+      voiceId, bus, output: filter, SCHEMA: schema, trigger, setParam, getParam, getParams, allNotesOff, dispose,
+      get disposed() { return disposed; }, get activeNodeCount() { return active.size; }
+    };
+    if (options.params) {
+      Object.keys(options.params).forEach(k => {
+        if (!setParam(k, options.params[k], 0)) { dispose(0); throw new TypeError('DrumVoice808 : paramètre invalide pour ' + voiceId + ' : ' + k); }
+      });
+    }
+    return handle;
+  }
+
+  const schema = Object.create(null);
+  Object.keys(SPECS).forEach(k => schema[k] = { min: SPECS[k][0], max: SPECS[k][1], default: SPECS[k][2] });
+  return Object.freeze({ VOICE_IDS, SPECS, SCHEMA: Object.freeze(schema), keysOf, createVoice, sharedNoise });
+})();
+
+/* Définition immuable de kit : famille, rôles de piste → voix, schéma, fabrique de voix.
+   Une future famille (909, 707…) ajoutera sa propre définition sans toucher au propriétaire de kit. */
+GTS3.drumKitDefinitions = GTS3.drumKitDefinitions || {};
+GTS3.drumKitDefinitions['drum-808'] = Object.freeze({
+  definitionId: 'drum-808', family: '808-style',
+  roles: Object.freeze({ kick: 'kick', clap: 'snare', hat: 'hat', perc: 'tom' }),
+  voiceIds: GTS3.drumVoices808.VOICE_IDS, schema: GTS3.drumVoices808.SCHEMA,
+  createVoice: (ac, voiceId, options) => GTS3.drumVoices808.createVoice(ac, voiceId, options)
+});
+/* HI-GTS — moteur de batterie 808-style V1 (composition de voix).
+   Moteur autonome, sans dépendance UI, séquenceur ou mixer global ; aucune chaîne master/FX.
+   Les quatre voix sont des VoiceHandle de `GTS3.drumVoices808` (source unique du DSP) sommés dans `out`.
+   Ce moteur « kit complet » reste disponible pour un usage mono-piste ou hors mixer. Pour plusieurs pistes
+   indépendantes, utiliser `GTS3.createDrumKitFactory` : une voix par piste, sans bus de voix partagé. */
+GTS3.createDrumEngine808 = function (ac, options) {
+  options = options || {};
+  if (!ac || typeof ac.createGain !== 'function' || typeof ac.createOscillator !== 'function')
+    throw new TypeError('DrumEngine808 : AudioContext invalide');
+  const V = GTS3.drumVoices808, ids = V.VOICE_IDS;
+  const out = ac.createGain(); out.gain.value = 1;
+  const voices = Object.create(null), voiceOut = Object.create(null);
+  ids.forEach(id => {
+    const v = V.createVoice(ac, id, { noiseBuffer: options.noiseBuffer });
+    v.output.connect(out); voices[id] = v; voiceOut[id] = v.bus;
+  });
+  let disposed = false;
+  const assertActive = () => { if (disposed) throw new Error('DrumEngine808 disposed'); };
+  const voiceOf = key => { const i = key.indexOf('.'); return i > 0 ? voices[key.slice(0, i)] : undefined; };
+  function trigger(event, when) {
+    assertActive(); if (!event || typeof event !== 'object') return false;
+    const id = event.voiceId || event.id;
+    if (id === 'kick') return voices.kick.trigger(event, when);
+    if (id === 'snare' || id === 'clap') return voices.snare.trigger(event, when);
+    if (id === 'hat' || id === 'closedHat' || id === 'openHat') return voices.hat.trigger(Object.assign({}, event, { open: id === 'openHat' || !!event.open }), when);
+    if (id === 'tom' || id === 'perc') return voices.tom.trigger(event, when);
+    return false;
+  }
+  function setParam(id, value, when) { assertActive(); const v = voiceOf(String(id)); return v ? v.setParam(id, value, when) : false; }
+  function getParam(id) { const v = voiceOf(String(id)); return v ? v.getParam(id) : undefined; }
+  function getParams() { return ids.reduce((a, id) => Object.assign(a, voices[id].getParams()), {}); }
+  function allNotesOff(when) { assertActive(); ids.forEach(id => voices[id].allNotesOff(when)); }
+  function dispose(when) {
+    if (disposed) return;
+    ids.forEach(id => voices[id].dispose(when));
+    try { out.disconnect(); } catch (e) { /* ignore */ }
+    disposed = true;
+  }
+  return { out, voiceOut, SCHEMA: V.SCHEMA, VOICE_IDS: ids, trigger, setParam, getParam, getParams, allNotesOff, dispose,
+    get disposed() { return disposed; }, get activeNodeCount() { return ids.reduce((n, id) => n + voices[id].activeNodeCount, 0); },
+    get engineId() { return 'drum-808-v1'; } };
+};
+/* HI-GTS V3 — canal de mixage d'UNE piste de batterie : gain → pan → destination.
+   Le canal est propriétaire de ses deux nœuds ; il n'est jamais partagé entre pistes.
+   Contrat « fail-closed » : sans GainNode ET StereoPannerNode, la création échoue (pas de repli silencieux vers
+   un contrôle commun à tout le kit). La sourdine/solo sont des états du canal ; la logique de solo entre pistes
+   (qui supprime quoi) appartient au propriétaire du kit, qui appelle setSuppressed(). */
+GTS3.createDrumTrackChannel = function (ac, options) {
+  options = options || {};
+  if (!ac || typeof ac.createGain !== 'function') throw new TypeError('DrumTrackChannel : AudioContext invalide');
+  if (typeof ac.createStereoPanner !== 'function') throw new TypeError('DrumTrackChannel : StereoPannerNode requis (pan indépendant par piste)');
+  const dest = options.destination;
+  if (!dest || typeof dest.connect !== 'function') throw new TypeError('DrumTrackChannel : destination invalide');
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const now = () => Number.isFinite(ac.currentTime) ? ac.currentTime : 0;
+  const when = w => w === undefined || w === null ? now() : Math.max(now(), Number(w) || 0);
+  const num = (x, d) => (x === undefined || x === null || x === '' || typeof x === 'boolean' || !Number.isFinite(Number(x))) ? d : Number(x);
+  let gain = clamp(num(options.gain, 1), 0, 4), pan = clamp(num(options.pan, 0), -1, 1);
+  let mute = !!options.mute, solo = !!options.solo, suppressed = false, disposed = false;
+  const gainNode = ac.createGain(), panNode = ac.createStereoPanner();
+  const effective = () => (mute || suppressed) ? 0 : gain;
+  gainNode.gain.value = effective(); panNode.pan.value = pan;
+  gainNode.connect(panNode); panNode.connect(dest);
+  function ramp(param, value, w) {
+    const t = when(w);
+    if (typeof param.cancelScheduledValues === 'function') { try { param.cancelScheduledValues(t); } catch (e) { /* ignore */ } }
+    if (typeof param.setTargetAtTime === 'function') param.setTargetAtTime(value, t, .012); else param.value = value;
+  }
+  const assertActive = () => { if (disposed) throw new Error('DrumTrackChannel disposed'); };
+  function setGain(v, w) { assertActive(); const n = num(v, NaN); if (!Number.isFinite(n)) return false; gain = clamp(n, 0, 4); ramp(gainNode.gain, effective(), w); return true; }
+  function setPan(v, w) { assertActive(); const n = num(v, NaN); if (!Number.isFinite(n)) return false; pan = clamp(n, -1, 1); ramp(panNode.pan, pan, w); return true; }
+  function setMute(v, w) { assertActive(); mute = !!v; ramp(gainNode.gain, effective(), w); return true; }
+  function setSolo(v) { assertActive(); solo = !!v; return true; }
+  function setSuppressed(v, w) { assertActive(); const s = !!v; if (s === suppressed) return true; suppressed = s; ramp(gainNode.gain, effective(), w); return true; }
+  function dispose(w) {
+    if (disposed) return;
+    const t = when(w);
+    try { ramp(gainNode.gain, 0, t); } catch (e) { /* ignore */ }
+    try { gainNode.disconnect(); } catch (e) { /* ignore */ }
+    try { panNode.disconnect(); } catch (e) { /* ignore */ }
+    disposed = true;
+  }
+  return {
+    input: gainNode, output: panNode, gainNode, panNode, setGain, setPan, setMute, setSolo, setSuppressed, dispose,
+    get state() { return { gain, pan, mute, solo }; },
+    get silent() { return mute || suppressed; },
+    get solo() { return solo; },
+    get disposed() { return disposed; }
+  };
+};
+/* HI-GTS V3 — DrumKitFactory V2 : propriétaire logique d'un kit, chemin audio indépendant par piste.
+   Topologie (une fois par piste liée) :
+     VoiceHandle(rôle de la piste) → DrumTrackChannel (gain → pan) → kit.out (somme) → output du kit
+   - Le kit est le SEUL propriétaire du cycle de vie (voix, canaux, somme) ; le registre n'alloue rien.
+   - Chaque piste reçoit sa propre voix, spécialisée par rôle : deux pistes « hat » ont deux banques de charleston,
+     deux enveloppes, deux filtres automatisés ; aucun bus de voix n'est partagé en amont du mixage.
+   - Seule ressource partagée : le buffer de bruit immuable, mis en cache par AudioContext.
+   - Une piste ne crée que la voix dont elle a besoin (pas de moteur 4 voix par piste).
+   - Les événements source ne sont jamais copiés ni mutés ; l'identité (trackId, instrumentId, roleId) reste celle du scheduler.
+   - Mute/solo : l'adaptateur ignore les déclenchements d'une piste silencieuse et le gain du canal descend à 0 (queues lissées). */
+GTS3.createDrumKitFactory = function (options) {
+  options = options || {};
+  const ac = options.ac, registry = options.registry;
+  if (!registry || typeof registry.register !== 'function' || typeof registry.unregister !== 'function') {
+    throw new TypeError('DrumKitFactory : instrument registry requis');
+  }
+  if (!ac || typeof ac.createGain !== 'function') throw new TypeError('DrumKitFactory : AudioContext (ac) requis');
+  const definition = typeof options.definition === 'string'
+    ? (GTS3.drumKitDefinitions || {})[options.definition] : (options.definition || (GTS3.drumKitDefinitions || {})['drum-808']);
+  if (!definition || typeof definition.createVoice !== 'function' || !definition.roles || !Array.isArray(definition.voiceIds)) {
+    throw new TypeError('DrumKitFactory : définition de kit invalide');
+  }
+  const valid = x => typeof x === 'string' && x.trim().length > 0 && x.trim().length <= 120;
+  const kitId = valid(options.kitId) ? options.kitId.trim() : 'drum-kit';
+  const roles = Object.assign({}, definition.roles, options.roleMap || {});
+  Object.keys(roles).forEach(r => { if (!definition.voiceIds.includes(roles[r])) throw new TypeError('DrumKitFactory : rôle ' + r + ' → voix inconnue ' + roles[r]); });
+  const out = ac.createGain(); out.gain.value = 1;
+  if (options.output) {
+    if (typeof options.output.connect !== 'function') throw new TypeError('DrumKitFactory : output invalide');
+    out.connect(options.output);
+  }
+  const tracks = new Map(), instrumentIds = new Set();
+  let disposed = false, closing = null;
+  const assertActive = () => { if (disposed) throw new Error('DrumKitFactory disposed'); };
+  const mixerNum = (m, k, d, lo, hi) => {
+    if (m[k] === undefined) return d;
+    const n = typeof m[k] === 'boolean' || m[k] === null || m[k] === '' ? NaN : Number(m[k]);
+    if (!Number.isFinite(n) || n < lo || n > hi) throw new TypeError('mixer.' + k + ' invalide (' + lo + '..' + hi + ') : ' + m[k]);
+    return n;
+  };
+
+  /* Quand une piste devient silencieuse (mute ou solo d'une autre), son gain descend à 0 puis ses voix en cours sont
+     arrêtées après le fondu : sinon les queues (charleston ouvert, kick long) réapparaîtraient au dé-mute. */
+  const FADE_S = .1;
+  function settleSilence(b, wasSilent, when) {
+    if (wasSilent || !b.channel.silent || b.voice.disposed) return;
+    const now = Number.isFinite(ac.currentTime) ? ac.currentTime : 0;
+    try { b.voice.allNotesOff(Math.max(now, Number(when) || 0) + FADE_S); } catch (e) { /* ignore */ }
+  }
+  function recomputeSolo(when) {
+    let anySolo = false;
+    tracks.forEach(b => { if (b.channel.solo) anySolo = true; });
+    tracks.forEach(b => { const was = b.channel.silent; b.channel.setSuppressed(anySolo && !b.channel.solo, when); settleSilence(b, was, when); });
+  }
+
+  function teardown(when) {
+    if (disposed) return;
+    disposed = true;
+    try { out.disconnect(); } catch (e) { /* ignore */ }
+  }
+
+  /* Unique chemin de libération d'une piste (idempotent) : voix, canal, indices ; le dernier retrait détruit le kit. */
+  function releaseTrack(trackId, when) {
+    const b = tracks.get(trackId);
+    if (!b) return false;
+    tracks.delete(trackId); instrumentIds.delete(b.instrumentId);
+    try { b.voice.dispose(when); } catch (e) { /* ignore */ }
+    try { b.channel.dispose(when); } catch (e) { /* ignore */ }
+    if (tracks.size === 0) teardown(when); else recomputeSolo(when);
+    return true;
+  }
+
+  function bindTrack(binding) {
+    assertActive();
+    if (!binding || typeof binding !== 'object') throw new TypeError('DrumKitFactory.bindTrack : binding requis');
+    const trackId = valid(binding.trackId) ? binding.trackId.trim() : '';
+    const instrumentId = valid(binding.instrumentId) ? binding.instrumentId.trim() : '';
+    const roleId = valid(binding.roleId) ? binding.roleId.trim() : '';
+    if (!trackId || !instrumentId || !roleId) throw new TypeError('trackId, instrumentId et roleId requis');
+    if (tracks.has(trackId)) throw new Error('drum track already bound: ' + trackId);
+    if (instrumentIds.has(instrumentId)) throw new Error('drum instrumentId already bound: ' + instrumentId);
+    const voiceId = Object.prototype.hasOwnProperty.call(roles, roleId) ? roles[roleId] : undefined;
+    if (!valid(voiceId)) throw new TypeError('unsupported drum role/voice mapping: ' + roleId);
+    const m = binding.mixer === undefined ? {} : binding.mixer;
+    if (!m || typeof m !== 'object' || Array.isArray(m)) throw new TypeError('mixer : objet attendu');
+    const gain = mixerNum(m, 'gain', 1, 0, 4), pan = mixerNum(m, 'pan', 0, -1, 1);
+    let voice = null, channel = null, registered = false;
+    try {
+      voice = definition.createVoice(ac, voiceId, { params: binding.params });
+      channel = GTS3.createDrumTrackChannel(ac, { destination: out, gain, pan, mute: !!m.mute, solo: !!m.solo });
+      voice.output.connect(channel.input);
+      const adapter = Object.freeze({
+        trigger(event, when) {
+          const b = tracks.get(trackId);
+          if (!b || b.channel.silent) return false;
+          return b.voice.trigger(event, when);
+        },
+        allNotesOff(when) { const b = tracks.get(trackId); if (b && !b.voice.disposed) b.voice.allNotesOff(when); },
+        dispose() { releaseTrack(trackId, closing); }
+      });
+      registry.register({ instrumentId, trackId, roles: [roleId], audio: adapter, owned: true });
+      registered = true;
+      tracks.set(trackId, { trackId, instrumentId, roleId, voiceId, voice, channel });
+      instrumentIds.add(instrumentId);
+      recomputeSolo();
+    } catch (e) {
+      if (registered) { try { registry.unregister(instrumentId); } catch (ignored) { /* ignore */ } }
+      tracks.delete(trackId); instrumentIds.delete(instrumentId);
+      if (voice) { try { voice.dispose(); } catch (ignored) { /* ignore */ } }
+      if (channel) { try { channel.dispose(); } catch (ignored) { /* ignore */ } }
+      throw e;
+    }
+    return Object.freeze({ kitId, trackId, instrumentId, roleId, voiceId });
+  }
+
+  function unbindTrack(trackId, when) {
+    assertActive();
+    const b = tracks.get(trackId);
+    if (!b) return false;
+    closing = when;
+    try {
+      // Chemin nominal : le registre panique puis dispose l'adaptateur (propriétaire déclaré) → releaseTrack.
+      if (!registry.disposed && registry.list().some(x => x.instrumentId === b.instrumentId)) registry.unregister(b.instrumentId, when);
+      releaseTrack(trackId, when); // repli idempotent (entrée de registre déjà retirée ailleurs)
+    } finally { closing = undefined; }
+    return true;
+  }
+
+  const trackOrNull = trackId => tracks.get(trackId) || null;
+  function setTrackGain(trackId, v, when) { assertActive(); const b = trackOrNull(trackId); return b ? b.channel.setGain(v, when) : false; }
+  function setTrackPan(trackId, v, when) { assertActive(); const b = trackOrNull(trackId); return b ? b.channel.setPan(v, when) : false; }
+  function setTrackMute(trackId, v, when) { assertActive(); const b = trackOrNull(trackId); if (!b) return false; const was = b.channel.silent; b.channel.setMute(v, when); settleSilence(b, was, when); return true; }
+  function setTrackSolo(trackId, v, when) {
+    assertActive(); const b = trackOrNull(trackId); if (!b) return false;
+    b.channel.setSolo(v); recomputeSolo(when); return true;
+  }
+  function setTrackParam(trackId, key, v, when) { assertActive(); const b = trackOrNull(trackId); return b ? b.voice.setParam(key, v, when) : false; }
+
+  function trackState(b) {
+    return { kitId, trackId: b.trackId, instrumentId: b.instrumentId, roleId: b.roleId, voiceId: b.voiceId,
+      mixer: b.channel.state, silent: b.channel.silent, params: b.voice.getParams() };
+  }
+  function getTrackState(trackId) { assertActive(); const b = trackOrNull(trackId); return b ? trackState(b) : null; }
+  /* Taps audio d'UNE piste, en lecture seule : sortie de voix, entrée/gain/pan du canal. Pour mesure et diagnostic
+     (analyseurs, tests) ; ne jamais rerouter ces nœuds : le kit en reste propriétaire. */
+  function getTrackTaps(trackId) {
+    assertActive(); const b = trackOrNull(trackId); if (!b) return null;
+    return Object.freeze({ voiceOutput: b.voice.output, voiceBus: b.voice.bus, channelInput: b.channel.input, gainNode: b.channel.gainNode, panNode: b.channel.panNode });
+  }
+  function listBindings() {
+    assertActive();
+    return Array.from(tracks.values(), b => ({ kitId, trackId: b.trackId, instrumentId: b.instrumentId, roleId: b.roleId, voiceId: b.voiceId }));
+  }
+  /* Descripteur sérialisable (JSON pur) : définition, pistes, mixer, paramètres. Jamais de nœud audio. */
+  function describe() {
+    assertActive();
+    return JSON.parse(JSON.stringify({ kitId, definitionId: definition.definitionId,
+      tracks: Array.from(tracks.values(), b => ({ trackId: b.trackId, instrumentId: b.instrumentId, roleId: b.roleId, mixer: b.channel.state, params: b.voice.getParams() })) }));
+  }
+  /* Panic/stop : coupe les voix en cours de toutes les pistes du kit ; idempotent, sans détruire le kit. */
+  function panic(when) {
+    if (disposed) return false;
+    tracks.forEach(b => { try { if (!b.voice.disposed) b.voice.allNotesOff(when); } catch (e) { /* ignore */ } });
+    return true;
+  }
+  function dispose(when) {
+    if (disposed) return;
+    closing = when;
+    try {
+      Array.from(tracks.keys()).forEach(trackId => {
+        const b = tracks.get(trackId); if (!b) return;
+        try { if (!registry.disposed) registry.unregister(b.instrumentId, when); } catch (e) { /* ignore */ }
+        releaseTrack(trackId, when);
+      });
+      teardown(when);
+    } finally { closing = undefined; }
+  }
+
+  return {
+    kitId, definitionId: definition.definitionId, out, output: out,
+    bindTrack, unbindTrack, listBindings, getTrackState, getTrackTaps, describe,
+    setTrackGain, setTrackPan, setTrackMute, setTrackSolo, setTrackParam, panic, dispose,
+    get trackCount() { return tracks.size; },
+    get disposed() { return disposed; }
+  };
+};
+
+/* Hydratation atomique depuis un descripteur : tout ou rien (rollback du registre et des nœuds en cas d'échec). */
+GTS3.createDrumKitFromDescriptor = function (descriptor, options) {
+  if (!descriptor || typeof descriptor !== 'object' || !Array.isArray(descriptor.tracks)) throw new TypeError('descripteur de kit invalide');
+  const defs = GTS3.drumKitDefinitions || {};
+  if (!Object.prototype.hasOwnProperty.call(defs, descriptor.definitionId)) throw new TypeError('définition de kit inconnue : ' + descriptor.definitionId);
+  const kit = GTS3.createDrumKitFactory(Object.assign({}, options, { kitId: descriptor.kitId, definition: descriptor.definitionId }));
+  try {
+    descriptor.tracks.forEach(t => kit.bindTrack({ trackId: t.trackId, instrumentId: t.instrumentId, roleId: t.roleId, mixer: t.mixer, params: t.params }));
+  } catch (e) { kit.dispose(); throw e; }
+  return kit;
+};
 /* GTS V3 — ADN musical (DNA) : schéma, assainissement, préréglages.
    Un DNA décrit l'INTENTION d'un projet : grammaire de style, énergie, syncope, remplissage, relations entre rôles.
    Il ne remplace rien de V2 : sans S.dna / avec S.genVersion≠3, le projet reste un projet V2. */
@@ -1339,55 +2876,238 @@ GTS3.transport = (function (V, U) {
   };
   return { Master, Slave, Controller, CLOCK, START, CONTINUE, STOP, SPP, PPQN, PPS };
 })(GTS3.v2, GTS3.util);
-/* GTS V3 — fichiers projet : lecture / écriture / export compatible V2.
-   - Format V3 : S avec v:3, genVersion:3, dna:{…}, v3:{app,generator,format}. Un V2.2 REFUSE explicitement ce fichier (v ∉ {1,2}) :
+/* ---------- GTS V3 : GHI — noyau d'intelligence harmonique géométrique (PUR) ----------
+   Fichier NOUVEAU. Aucune dépendance : ni S, ni DOM, ni audio, ni MIDI, ni transport. Reçoit des paramètres et des questions, rend des hauteurs.
+   ORIGINES : AUTEUR (Áureo Puerta Carreño, livre 1) : numérotation en horloge, cycles d'intervalle k (gammes mères), miroir quartes/quintes, majeur/mineur en miroir ;
+   STANDARD : Tonnetz, transformations P/L/R (Riemann), plus court chemin entre triades, cycle des quintes ;
+   GTS EXPÉRIMENTAL : comportements STABLE/TENSION/TRANSFORM/EXPLORE, fonction de coût de resolve(), poids, coordonnées 3D du tore (visualisation du Tonnetz standard,
+   NON présentée comme formalisation démontrée du modèle original). */
+GTS3.GHI = (() => {const mod=(x,n=12)=>((x%n)+n)%n,NAMES=['do','do♯','ré','ré♯','mi','fa','fa♯','sol','sol♯','la','la♯','si'],clock=p=>p===0?12:p,gcd=(a,b)=>b?gcd(b,a%b):a;
+const SCALES={majeure:[0,2,4,5,7,9,11],mineure:[0,2,3,5,7,8,10],dorien:[0,2,3,5,7,9,10],phrygien:[0,1,3,5,7,8,10],lydien:[0,2,4,6,7,9,11],mixolydien:[0,2,4,5,7,9,10],locrien:[0,1,3,5,6,8,10],'mineure harm.':[0,2,3,5,7,8,11],'phrygien dom.':[0,1,4,5,7,8,10],'tons entiers':[0,2,4,6,8,10],diminuée:[0,2,3,5,6,8,9,11],'pentat. mineure':[0,3,5,7,10],chromatique:[0,1,2,3,4,5,6,7,8,9,10,11],acidcore:[0,1,3,5,6,7,8,10]};
+const cycle=k=>{const n=12/gcd(12,mod(k)||12),o=[];for(let i=0;i<n;i++)o.push(mod(i*k));return o};
+const triad=(r,q)=>q==='M'?[mod(r),mod(r+4),mod(r+7)]:[mod(r),mod(r+3),mod(r+7)];
+const PLR={P:(r,q)=>[r,q==='M'?'m':'M'],L:(r,q)=>q==='M'?[mod(r+4),'m']:[mod(r+8),'M'],R:(r,q)=>q==='M'?[mod(r+9),'m']:[mod(r+3),'M']};
+const mirrorSet=(s,n)=>s.map(p=>mod(n-p)),own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k),scaleSet=(r,name)=>SCALES[own(SCALES,name)?name:'majeure'].map(i=>mod(r+i));
+const relative=(r,name)=>name==='majeure'?[mod(r+9),'mineure']:name==='mineure'?[mod(r+3),'majeure']:[r,name];
+const f5=p=>mod(7*p),fdist=(a,b)=>{const d=mod(f5(b)-f5(a));return Math.min(d,12-d)};
+const tkey=(r,q)=>q+r;function tdist(a,b){const A=tkey(...a),B=tkey(...b);if(A===B)return 0;const seen={[A]:0};let fr=[a];while(fr.length){const nx=[];for(const t of fr)for(const m of 'PLR'){const u=PLR[m](...t),k=tkey(...u);if(!(k in seen)){seen[k]=seen[tkey(...t)]+1;if(k===B)return seen[k];nx.push(u)}}fr=nx}return -1}
+const torus=p=>{const a=f5(p);return{u:(a/4)%1,v:a/12}};
+const rng=s=>()=>{s=(s+0x6D2B79F5)|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const pick=(r,items)=>{let tot=0;for(const i of items)tot+=i[1];let x=r()*tot;for(const i of items){x-=i[1];if(x<=0)return i[0]}return items[0][0]};
+/* état harmonique : {root,scale,chord:[r,q]} ; une mesure = 16 pas */
+/* Pondération par distance : plus un candidat est proche de la distance visée (croissante avec l'énergie), plus il a de poids. Tonnetz (triades) et quintes (régions) mesurés depuis l'accord/la tonique de DÉPART (home). */
+const near=(cs,f,tgt)=>cs.map(c=>[c,1/(1+Math.pow(f(c)-tgt,2))]);
+function nextRegion(st,beh,r,en){let{root,scale,chord}=st,ev='';const home=st.home||st.chord;
+ if(beh==='STABLE'){const deg=pick(r,[[0,4],[5,2],[7,2],[9,1]]);chord=[mod(root+deg),(MINQ.test(scale)||(scale==='majeure'&&deg===9))?'m':'M'];ev='degré '+deg}
+ else if(beh==='TENSION'){const cs=[[root,MINQ.test(scale)?'m':'M'],[mod(root+7),'M'],[mod(root+6),'m'],[mod(root+1),'M']];chord=pick(r,near(cs,c=>tdist(home,c),.5+3*en));ev='tension d='+tdist(home,chord)}
+ else if(beh==='TRANSFORM'){const m=pick(r,near(['P','L','R'],m=>tdist(home,PLR[m](...chord)),1+3*en));chord=PLR[m](...chord);ev=m+' d='+tdist(home,chord);root=chord[0];scale=chord[1]==='M'?'majeure':'mineure'}
+ else{const mv=pick(r,near([['f+',mod(root+7)],['f-',mod(root+5)],['f2',mod(root+2)],['mir',root],['exo',root]],c=>fdist(home[0],c[1]),1+4*en).map(([c,w])=>[c[0],w*(c[0]==='mir'?1+en:c[0]==='exo'?.05+.8*en:1)]));ev=mv;
+  if(mv==='f+')root=mod(root+7);else if(mv==='f-')root=mod(root+5);else if(mv==='f2')root=mod(root+2);
+  else if(mv==='mir'){[root,scale]=relative(root,scale==='majeure'||scale==='mineure'?scale:'majeure')}
+  else scale=pick(r,[['phrygien dom.',1],['tons entiers',1],['diminuée',1],['lydien',1],['dorien',1]]);
+  chord=[root,MINQ.test(scale)?'m':'M'];ev+=' qd='+fdist(home[0],root)}
+ return{root,scale,chord,ev,home}}
+function bar(st,beh,r,en,steps=16){const nx=nextRegion(st,beh,r,en),sc=scaleSet(nx.root,nx.scale),ch=triad(...nx.chord),out=[];
+ const tens=[mod(nx.root+6),mod(nx.root+1),mod(nx.root+11)];let last=40+nx.root%12;if(last>52)last-=12;
+ for(let i=0;i<steps;i++){const strong=i%4===0,on=strong||r()<.35+.55*en;if(!on){out.push({on:false});continue}
+  const items=[];for(let m=34;m<=55;m++){const p=mod(m);let w=0;if(ch.includes(p))w=3;else if(sc.includes(p))w=1.5;else if(beh==='TENSION'||beh==='EXPLORE')w=(tens.includes(p)?.9:.3)*(.3+en);if(!w)continue;w*=1/(1+Math.abs(m-last)/4);items.push([m,w])}
+  const m=pick(r,items);out.push({on:true,note:m,pc:mod(m),acc:strong?r()<.55:r()<.15,slide:Math.abs(m-last)<=2&&r()<.35,out:!sc.includes(mod(m))&&!ch.includes(mod(m))});last=m}
+ return{...nx,steps:out,scaleSet:sc,chordSet:ch}}
+function selfTest(){const T=[],t=(n,c)=>T.push([n,!!c]);
+ t('12 classes → 12 positions de tore distinctes',new Set([...Array(12).keys()].map(p=>{const q=torus(p);return q.u.toFixed(3)+','+q.v.toFixed(3)})).size===12);
+ t('cycle 5 (quartes) = cycle 7 (quintes) parcouru à l\'envers',JSON.stringify(cycle(5))===JSON.stringify([0,...cycle(7).slice(1).reverse()]));
+ t('cycles : 1→12 notes, 2→6, 3→4, 4→3, 6→2',[1,2,3,4,6].map(k=>cycle(k).length).join()==='12,6,4,3,2');
+ t('mi majeur (4,8,11) et do♯ mineur (1,4,8) liés par R',(()=>{const r=PLR.R(4,'M');return r[0]===1&&r[1]==='m'})());
+ t('mi majeur et do♯ mineur : mêmes 7 notes (relative)',(()=>{const a=scaleSet(4,'majeure').sort((x,y)=>x-y),[r,n]=relative(4,'majeure'),b=scaleSet(r,n).sort((x,y)=>x-y);return a.join()===b.join()})());
+ t('P, L, R sont des involutions (24 triades)',[...Array(12).keys()].every(r=>['M','m'].every(q=>'PLR'.split('').every(m=>{const u=PLR[m](r,q),v=PLR[m](...u);return v[0]===r&&v[1]===q}))));
+ t('miroir d\'ensemble : involution et do majeur → do mineur (axe 7)',mirrorSet(mirrorSet([0,4,7],7),7).join()==='0,4,7'&&mirrorSet([0,4,7],7).sort((a,b)=>a-b).join()==='0,3,7');
+ t('Tonnetz : diamètre du graphe des 24 triades = 5, do M→do m = 1',(()=>{let mx=0;for(let r=0;r<12;r++)for(const q of 'Mm')for(let r2=0;r2<12;r2++)for(const q2 of 'Mm')mx=Math.max(mx,tdist([r,q],[r2,q2]));return mx===5&&tdist([0,'M'],[0,'m'])===1})());
+ t('distance de quintes do→sol = 1, do→fa♯ = 6',fdist(0,7)===1&&fdist(0,6)===6);
+ t('tierce majeure = déplacement pur le long du tube (u constant)',[...Array(12).keys()].every(p=>Math.abs(torus(p).u-torus(mod(p+4)).u)<1e-9));
+ const r=rng(1);let okS=true,okT=true;for(let k=0;k<200;k++){const b=bar({root:mod(k),scale:'mineure',chord:[0,'m']},'STABLE',r,.6);for(const s of b.steps)if(s.on&&s.out)okS=false}
+ t('STABLE : 100 % des notes dans la gamme ou l\'accord (200 mesures)',okS);
+ let outT=0,tot=0;const r2=rng(2);for(let k=0;k<200;k++){const b=bar({root:0,scale:'mineure',chord:[0,'m']},'TENSION',r2,.9);for(const s of b.steps)if(s.on){tot++;if(s.out)outT++}}
+ t('TENSION : des notes hors gamme apparaissent ('+(100*outT/tot).toFixed(1)+' %)',outT/tot>.02&&outT/tot<.5);
+ const a1=bar({root:0,scale:'majeure',chord:[0,'M']},'EXPLORE',rng(9),.7),a2=bar({root:0,scale:'majeure',chord:[0,'M']},'EXPLORE',rng(9),.7);
+ t('déterminisme : même graine → même mesure',JSON.stringify(a1)===JSON.stringify(a2));
+ t('EXPLORE s\'éloigne de la tonique initiale en 64 mesures',(()=>{let st={root:0,scale:'majeure',chord:[0,'M']},r=rng(5),mx=0;for(let i=0;i<64;i++){const b=bar(st,'EXPLORE',r,.8);st={root:b.root,scale:b.scale,chord:b.chord};mx=Math.max(mx,fdist(0,b.root))}return mx>=2})());
+ return T}
+
+/* ---- Intégration GTS : progression harmonique (pure, mémoïsée) et re-harmonisation d'une note ---- */
+const MEMO=new Map(),MINQ=/mineure|phrygien|dorien|locrien|harm|acidcore/;
+function prog(P,seed,bar,memo){const key=JSON.stringify([P,seed]);let a=memo.get(key);const an=P.anchor;if(!a){if(memo.size>24)memo.clear();const c0=an?an.chord:[P.root,MINQ.test(P.scale)?'m':'M'];a=[{root:an?an.root:P.root,scale:an?an.scale:P.scale,chord:c0,home:an?an.home:c0,ev:an?'ancré':'init'}];memo.set(key,a)}
+ const bpc=P.bpc||1,b0=an?an.bar:0;while(a.length<=bar){const i=a.length,prev=a[i-1];if(i<=b0||(i-b0)%bpc){a.push(prev);continue}const n=nextRegion(prev,P.beh,rng(seed*7919+i*104729),P.en);n.home=prev.home;a.push(n)}return a}
+function makeContext(memo){return function(P,seed,bar){const a=prog(P,seed,bar+1,memo),c=a[bar],n=a[bar+1];return{root:c.root,scale:c.scale,chord:c.chord.slice(),ev:c.ev,home:c.home.slice(),scaleSet:scaleSet(c.root,c.scale),chordSet:triad(...c.chord),next:triad(...n.chord),nextChord:n.chord.slice(),beh:P.beh,en:P.en,dist:tdist(c.home,c.chord),fifths:fdist(c.home[0],c.root)}}}
+const context=makeContext(MEMO);
+function createContext(){const memo=new Map(),reader=makeContext(memo);let disposed=false;const read=(P,seed,bar)=>{if(disposed)throw new Error('GHI context disposed');return reader(P,seed,bar)};return Object.freeze({context:read,clear:()=>{if(!disposed)memo.clear()},dispose:()=>{if(!disposed){memo.clear();disposed=true}},get size(){return memo.size},get disposed(){return disposed}})}
+/* Immutable host snapshot: no V2 state, UI, transport or event-array reference crosses this boundary. */
+function hash01(label,index,seed){
+ let h=((seed>>>0)^2166136261)>>>0,s=String(label)+'|'+String(index);
+ for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619)>>>0;
+ h^=h>>>16;h=Math.imul(h,0x7feb352d)>>>0;h^=h>>>15;h=Math.imul(h,0x846ca68b)>>>0;h^=h>>>16;
+ return(h>>>0)/4294967296;
+}
+function createFilterContext(snapshot={}){
+ const x=snapshot&&typeof snapshot==='object'?snapshot:{};
+ const seed=Number.isFinite(+x.seed)?(+x.seed>>>0):0;
+ const root=Number.isFinite(+x.root)?mod(Math.trunc(+x.root)):0;
+ const scale=own(SCALES,x.scale)?x.scale:'majeure';
+ const locks=x.locks&&typeof x.locks==='object'?x.locks:{};
+ const instrumentId=typeof x.instrumentId==='string'&&x.instrumentId?x.instrumentId:null;
+ const trackId=typeof x.trackId==='string'&&x.trackId?x.trackId:null;
+ const hash=typeof x.hash01==='function'?x.hash01:hash01;
+ return Object.freeze({seed,root,scale,locks:Object.freeze({acid:!!locks.acid,lead:!!locks.lead}),instrumentId,trackId,hash01:hash});
+}
+function resolve(ctx,q){let best=q.pitch,bc=1e9;const pos=q.tick%16,strong=q.strong||q.accent,beh=ctx.beh,en=ctx.en,col=beh==='TENSION'||beh==='EXPLORE';
+ for(let m=q.pitch-6;m<=q.pitch+6;m++){if(m<0||m>127)continue;const pc=mod(m),inC=ctx.chordSet.includes(pc),inS=ctx.scaleSet.includes(pc);let c=Math.abs(m-q.pitch)*.9;
+  if(strong)c+=inC?-.8:2.2;if(!inS)c+=col?3.4-2.6*en*q.rnd('t',m):6;
+  if(pos>=13){if(ctx.next.includes(pc))c-=1.1;if(beh==='TENSION'&&pc===mod(ctx.nextChord[0]-1))c-=.9}
+  if(pos<=1&&inC)c-=.5;c+=.35*q.rnd('j',m);if(c<bc){bc=c;best=m}}return best}
+return{own,NAMES,SCALES,clock,mod,cycle,triad,PLR,mirrorSet,scaleSet,relative,fdist,tdist,torus,rng,bar,selfTest,context,createContext,createFilterContext,resolve,nextRegion}})();
+/* ---------- GTS V3 : GHI — schéma de configuration pur ---------- 
+   Aucun état d'instance, aucun DOM, aucun patch de tickEvents, aucun accès au cache harmonique.
+   Partagé par la factory, la sérialisation et l'interface ; les filtres/runtime restent des objets séparés. */
+GTS3.GHIConfig = (() => {
+  const own = GTS3.GHI.own, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const DEF = Object.freeze({ on: false, beh: 'STABLE', amount: 60, root: null, structure: null, bpc: 1, lockToo: false, acid: true, lead: true });
+  const copyAnchor = a => a && typeof a === 'object'
+    ? { bar: a.bar, root: a.root, scale: a.scale, chord: Array.isArray(a.chord) ? a.chord.slice() : [], home: Array.isArray(a.home) ? a.home.slice() : [] }
+    : null;
+  const copy = c => Object.assign({}, c, { anchor: copyAnchor(c.anchor) });
+  const sane = c => {
+    const o = Object.assign({}, DEF, c || {});
+    o.on = !!o.on;
+    if (!['STABLE', 'TENSION', 'TRANSFORM', 'EXPLORE'].includes(o.beh)) o.beh = 'STABLE';
+    o.amount = clamp(+o.amount || 0, 0, 100);
+    o.bpc = [1, 2, 4].includes(+o.bpc) ? +o.bpc : 1;
+    o.root = (o.root == null || o.root === '') ? null : (((+o.root | 0) % 12) + 12) % 12;
+    o.structure = typeof o.structure === 'string' && own(GTS3.GHI.SCALES, o.structure) ? o.structure : null;
+    const a = o.anchor; o.anchor = null;
+    if (a && typeof a === 'object' && Number.isInteger(a.bar) && a.bar >= 0 && own(GTS3.GHI.SCALES, a.scale) &&
+        Number.isInteger(a.root) && Array.isArray(a.chord) && Array.isArray(a.home) &&
+        ['M', 'm'].includes(a.chord[1]) && ['M', 'm'].includes(a.home[1])) {
+      o.anchor = {
+        bar: a.bar, root: ((a.root % 12) + 12) % 12, scale: a.scale,
+        chord: [((a.chord[0] | 0) % 12 + 12) % 12, a.chord[1]],
+        home: [((a.home[0] | 0) % 12 + 12) % 12, a.home[1]]
+      };
+    }
+    o.lockToo = !!o.lockToo; o.acid = o.acid !== false; o.lead = o.lead !== false;
+    return o;
+  };
+  return Object.freeze({ DEF, copy, copyAnchor, sane });
+})();
+/* GTS V3 - fichiers projet : lecture / ecriture / export compatible V2.
+   - Format V3 : S avec v:3, genVersion:3, dna:{.}, v3:{app,generator,format}. Un V2.2 REFUSE explicitement ce fichier (v ? {1,2}) :
      il ne le charge pas en perdant le DNA sans le dire.
-   - Sauvegarde automatique interne : S.v reste 2 en mémoire ; genVersion:3 + dna indiquent un projet V3 (sanitizeProject accepte les deux formes).
-   - Export compatible V2 : copie sans dna / genVersion / v3, v:2 — lisible par V2.2 sans aucune note ; seuls les pas sont conservés. */
+   - Sauvegarde automatique interne : passe par le MEME canon que l'export (toProject -> sanitizeProject).
+   - Export compatible V2 : copie sans dna / genVersion / v3 / v3midi / v3ghi / v3tracks / v3instances, v:2 - lisible par V2.2 sans note.
+   - P0/P1 : S.v3instances (descripteurs d'instances d'instruments) est valide par GTS3.InstanceModel et lie a S.v3tracks
+     (v3tracks[].instrumentId === instanceId). Les noeuds audio et voix ne sont JAMAIS serialises. */
+function gtsInstanceSchema() { return GTS3.synth && GTS3.synth.BYID ? GTS3.synth.BYID : null; }
 GTS3.toProject = function (S) {
   const o = GTS3.util.deep(S);
   if (S.v3midi) o.v3midi = GTS3.midi.sanitizeConf(S.v3midi, []);
+  if (S.v3ghi) o.v3ghi = GTS3.GHIConfig.sane(S.v3ghi);
+  let tracksForBind = null;
+  if (S.v3tracks !== undefined) {
+    const tracks = GTS3.TrackModel.sanitize(S.v3tracks);
+    if (!tracks.ok) throw new TypeError(tracks.error);
+    o.v3tracks = tracks.tracks; tracksForBind = tracks.tracks;
+  }
+  if (S.v3instances !== undefined) {
+    if (!GTS3.InstanceModel) throw new TypeError('GTS3.InstanceModel indisponible');
+    const ir = GTS3.InstanceModel.sanitize(S.v3instances, { paramSchema: gtsInstanceSchema() });
+    if (!ir.ok) throw new TypeError(ir.error);
+    if (tracksForBind !== null) {
+      const bd = GTS3.InstanceModel.bind(ir.instances, tracksForBind);
+      if (!bd.ok) throw new TypeError(bd.error);
+    }
+    o.v3instances = ir.instances;
+  }
   if (S.genVersion === 3) {
     o.v = 3; o.genVersion = 3;
     o.dna = GTS3.dna.sanitize(S.dna, []);
     o.v3 = { app: GTS3.APP_VERSION, generator: GTS3.GENERATOR_VERSION, format: GTS3.PROJECT_FORMAT };
-  } else if (S.dna || S.v3midi) {           // mode V2 avec DNA / réglages MIDI « dormants » : le retour V2 → V3 reste sans perte (v:2, genVersion:2)
+  } else if (S.dna || S.v3midi || S.v3ghi || S.v3tracks !== undefined || S.v3instances !== undefined) { // mode V2 avec DNA / reglages V3 dormants : le retour V2 -> V3 reste sans perte
     o.genVersion = 2; if (S.dna) o.dna = GTS3.dna.sanitize(S.dna, []);
   }
   return o;
 };
+/* Canon unique de persistance : Project State -> toProject() -> Storage/Export -> sanitizeProject() -> Hydration -> Runtime.
+   Serialisation stable (cles triees) : le meme projet produit exactement les memes octets, quel que soit l'ordre d'insertion. */
+GTS3.canonicalProjectJSON = function (S) {
+  const stable = x => {
+    if (Array.isArray(x)) return '[' + x.map(stable).join(',') + ']';
+    if (x && typeof x === 'object') return '{' + Object.keys(x).sort().map(k => JSON.stringify(k) + ':' + stable(x[k])).join(',') + '}';
+    return JSON.stringify(x);
+  };
+  return stable(GTS3.toProject(S));
+};
 GTS3.exportV2 = function (S) {
   const o = GTS3.util.deep(S);
-  delete o.genVersion; delete o.dna; delete o.v3; delete o.v3midi; o.v = 2;
+  delete o.genVersion; delete o.dna; delete o.v3; delete o.v3midi; delete o.v3ghi; delete o.v3tracks; delete o.v3instances; o.v = 2;
   return o;
 };
-/* sanitizeProject(o) -> {ok, error, state, notes, isV3}  — enveloppe de sanitizeState V2 (qui reste inchangé). */
+/* sanitizeProject(o) -> {ok, error, state, notes, isV3}  - enveloppe de sanitizeState V2 (qui reste inchangee). */
 GTS3.sanitizeProject = function (o) {
   const V = GTS3.v2;
   if (!o || typeof o !== 'object' || Array.isArray(o)) return { ok: false, error: 'le fichier n\'est pas un projet', notes: [] };
   const wantsV3 = o.v === 3 || o.genVersion === 3;
-  if (typeof o.v === 'number' && o.v > GTS3.PROJECT_FORMAT) return { ok: false, error: 'format de projet v' + o.v + ' inconnu (cette version lit jusqu\'à v' + GTS3.PROJECT_FORMAT + ')', notes: [] };
+  if (typeof o.v === 'number' && o.v > GTS3.PROJECT_FORMAT) return { ok: false, error: 'format de projet v' + o.v + ' inconnu (cette version lit jusqu\'a v' + GTS3.PROJECT_FORMAT + ')', notes: [] };
   if (o.genVersion !== undefined && o.genVersion !== 2 && o.genVersion !== 3) return { ok: false, error: 'genVersion ' + JSON.stringify(o.genVersion) + ' inconnue', notes: [] };
+  const readInstances = (raw, state, notes) => {
+    if (!GTS3.InstanceModel) return { ok: false, error: 'GTS3.InstanceModel indisponible' };
+    const ir = GTS3.InstanceModel.sanitize(raw, { paramSchema: gtsInstanceSchema() });
+    if (!ir.ok) return { ok: false, error: ir.error };
+    const bd = GTS3.InstanceModel.bind(ir.instances, Array.isArray(state.v3tracks) ? state.v3tracks : []);
+    if (!bd.ok) return { ok: false, error: bd.error };
+    state.v3instances = ir.instances;
+    notes.push(...(ir.notes || []), ...(bd.notes || []));
+    return { ok: true };
+  };
   if (!wantsV3) {
-    if ((o.genVersion === undefined || o.genVersion === 2) && (o.dna !== undefined || o.v3midi !== undefined)) {   // V2 avec DNA / réglages MIDI dormants
-      const c = GTS3.util.deep(o), dna = c.dna, mc = c.v3midi; delete c.dna; delete c.genVersion; delete c.v3midi;
+    if ((o.genVersion === undefined || o.genVersion === 2) &&
+        (o.dna !== undefined || o.v3midi !== undefined || o.v3ghi !== undefined || o.v3tracks !== undefined || o.v3instances !== undefined)) {
+      const c = GTS3.util.deep(o), dna = c.dna, mc = c.v3midi, gc = c.v3ghi, tm = c.v3tracks, ins = c.v3instances;
+      delete c.dna; delete c.genVersion; delete c.v3midi; delete c.v3ghi; delete c.v3tracks; delete c.v3instances;
       const r = V.sanitizeState(c); if (!r.ok) return r;
       if (o.genVersion === 2) r.state.genVersion = 2;
       if (dna !== undefined) r.state.dna = GTS3.dna.sanitize(dna, r.notes);
       if (mc !== undefined) r.state.v3midi = GTS3.midi.sanitizeConf(mc, r.notes);
+      if (gc !== undefined) r.state.v3ghi = GTS3.GHIConfig.sane(gc);
+      if (tm !== undefined) {
+        const tr = GTS3.TrackModel.sanitize(tm);
+        if (!tr.ok) return { ok: false, error: tr.error, notes: r.notes };
+        r.state.v3tracks = tr.tracks; r.notes.push(...tr.notes);
+      }
+      if (ins !== undefined) {
+        const ir = readInstances(ins, r.state, r.notes);
+        if (!ir.ok) return { ok: false, error: ir.error, notes: r.notes };
+      }
       r.isV3 = false; return r;
     }
     const r = V.sanitizeState(o); r.isV3 = false; return r;
   }
-  const copy = GTS3.util.deep(o), dna = copy.dna, mconf = copy.v3midi;
-  delete copy.dna; delete copy.genVersion; delete copy.v3; delete copy.v3midi;
+  const copy = GTS3.util.deep(o), dna = copy.dna, mconf = copy.v3midi, ghc = copy.v3ghi, tm = copy.v3tracks, ins = copy.v3instances;
+  delete copy.dna; delete copy.genVersion; delete copy.v3; delete copy.v3midi; delete copy.v3ghi; delete copy.v3tracks; delete copy.v3instances;
   copy.v = 2;
   const r = V.sanitizeState(copy);
   if (!r.ok) return r;
   const notes = r.notes.slice();
-  if (dna === undefined) notes.push('DNA absent : préréglage de la grammaire appliqué.');
+  if (dna === undefined) notes.push('DNA absent : prereglage de la grammaire applique.');
   r.state.dna = GTS3.dna.sanitize(dna, notes);
   if (mconf !== undefined) r.state.v3midi = GTS3.midi.sanitizeConf(mconf, notes);
+  if (ghc !== undefined) r.state.v3ghi = GTS3.GHIConfig.sane(ghc);
+  if (tm !== undefined) {
+    const tr = GTS3.TrackModel.sanitize(tm);
+    if (!tr.ok) return { ok: false, error: tr.error, notes };
+    r.state.v3tracks = tr.tracks; notes.push(...tr.notes);
+  }
+  if (ins !== undefined) {
+    const ir = readInstances(ins, r.state, notes);
+    if (!ir.ok) return { ok: false, error: ir.error, notes };
+  }
   r.state.genVersion = 3;
   r.notes = notes; r.isV3 = true;
   return r;
@@ -1428,5 +3148,134 @@ GTS3.ports = (function () {
   }
   return { KINDS, CAPS, validate, mockOut };
 })();
+/* ---------- GTS V3 : GHI — fabrique de filtres d'événements ---------- 
+   Chaque filtre possède configuration, cache harmonique et cycle de vie privés.
+   API portable : filterWithContext(FilterContext, evs, tk), ctxAtContext(FilterContext, tk), rebaseContext(FilterContext, tk).
+   API legacy : filter(S, evs, tk), ctxAt(S, tk), rebase(S, tk) traduisent l'état V2 via contextFromState().
+   Le chemin portable ne lit ni S, ni GTS3.v2, ni DOM, ni transport. */
+
+GTS3.createGhiFilter = (initial) => {
+  const C = GTS3.GHIConfig, DEF = C.DEF;
+  const runtime = GTS3.GHI.createContext();
+  let cfg = C.copy(DEF), disposed = false;
+  const sane = C.sane;
+  const assertActive = () => { if (disposed) throw new Error('GHI filter disposed'); };
+
+  const nameOf = intervals => {
+    const s = Array.isArray(intervals) ? intervals.join() : '';
+    for (const k in GTS3.GHI.SCALES) if (GTS3.GHI.SCALES[k].join() === s) return k;
+    return Array.isArray(intervals) && intervals[2] === 3 ? 'mineure' : 'majeure';
+  };
+
+  const paramsFromContext = (fc, c) => ({
+    beh: c.beh, en: c.amount / 100,
+    root: c.root == null ? fc.root : c.root,
+    scale: c.structure || fc.scale,
+    bpc: c.bpc,
+    anchor: c.anchor ? C.copyAnchor(c.anchor) : undefined
+  });
+
+  /* The only V2 bridge: convert project state into a detached, immutable FilterContext. */
+  const contextFromState = S => {
+    const tracks = Array.isArray(S.tracks) ? S.tracks : [];
+    return GTS3.GHI.createFilterContext({
+      seed: S.seed,
+      root: S.root,
+      scale: nameOf(GTS3.v2.scales()[S.scale] || [0, 2, 4, 5, 7, 9, 11]),
+      locks: {
+        acid: !!(tracks.find(t => t.id === 'acid') || {}).lock,
+        lead: !!(tracks.find(t => t.id === 'lead') || {}).lock
+      },
+      hash01: GTS3.v2.hash01
+    });
+  };
+
+  const params = (S, c) => paramsFromContext(contextFromState(S), c);
+  const ctxAtContext = (fc, tk, c = cfg) => {
+    assertActive();
+    return runtime.context(paramsFromContext(fc, c), fc.seed, Math.floor(tk / 16));
+  };
+  const ctxAt = (S, tk, c = cfg) => ctxAtContext(contextFromState(S), tk, c);
+
+  function filterWithContext(fc, evs, tk, c = cfg) {
+    assertActive();
+    if (!c.on || c.amount <= 0 || !evs.length) return evs;
+    if (!fc || !Number.isInteger(fc.seed) || typeof fc.hash01 !== 'function' ||
+        !GTS3.GHI.own(GTS3.GHI.SCALES, fc.scale) || !fc.locks) {
+      throw new TypeError('Invalid GHI FilterContext');
+    }
+    const P = paramsFromContext(fc, c), h = fc.hash01, ctx = runtime.context(P, fc.seed, Math.floor(tk / 16));
+    let changed = false;
+    const out = evs.map(e => {
+      if (!((e.id === 'acid' && c.acid) || (e.id === 'lead' && c.lead))) return e;
+      if (fc.instrumentId && e.instrumentId !== fc.instrumentId) return e;
+      if (fc.trackId && e.trackId !== fc.trackId) return e;
+      if (fc.locks[e.id] && !c.lockToo) return e;
+      if (h('ghisel' + e.id, tk, fc.seed) * 100 >= c.amount) return e;
+      const mk = (pitch, tick) => GTS3.GHI.resolve(
+        tick === tk ? ctx : runtime.context(P, fc.seed, Math.floor(tick / 16)),
+        {
+          pitch, tick, strong: tick % 4 === 0, accent: !!e.acc,
+          rnd: (group, midi) => h('ghi' + group + e.id + midi, tick, fc.seed)
+        }
+      );
+      const result = Object.assign({}, e, { note: mk(e.note, tk) });
+      if (e.prev != null && tk > 0) result.prev = mk(e.prev, tk - 1);
+      if (result.note !== e.note || result.prev !== e.prev) changed = true;
+      return result;
+    });
+    return changed ? out : evs;
+  }
+
+  function filter(S, evs, tk, c = cfg) {
+    assertActive();
+    if (!c.on || c.amount <= 0 || !evs.length) return evs;
+    return filterWithContext(contextFromState(S), evs, tk, c);
+  }
+
+  const rawTick = (...a) => (GTS3._rawTick || tickEvents)(...a);
+  function compare(S, bars = 8, c = cfg) {
+    assertActive();
+    const on = Object.assign({}, c, { on: true });
+    let melodic = 0, changed = 0, rhythmSame = true, samples = [];
+    for (let tk = 0; tk < bars * 16; tk++) {
+      const raw = rawTick(S, null, null, tk), filtered = filter(S, raw, tk, on);
+      raw.forEach((e, i) => {
+        const g = filtered[i];
+        if (e.id !== 'acid' && e.id !== 'lead') return;
+        melodic++;
+        if (g.note !== e.note) {
+          changed++;
+          if (samples.length < 6) samples.push({ tick: tk, id: e.id, off: e.note, on: g.note });
+        }
+        for (const k of ['id', 'ch', 'vel', 'dur', 'acc', 'slideIn', 't']) if (e[k] !== g[k]) rhythmSame = false;
+      });
+    }
+    return { bars, melodic, changed, pct: melodic ? Math.round(1000 * changed / melodic) / 10 : 0, rhythmSame, samples };
+  }
+
+  const rebaseContext = (fc, tk) => {
+    assertActive();
+    if (!cfg.on) { cfg.anchor = null; return; }
+    const x = ctxAtContext(fc, tk, cfg);
+    cfg.anchor = { bar: Math.floor(tk / 16), root: x.root, scale: x.scale, chord: x.chord.slice(), home: x.home.slice() };
+  };
+  const rebase = (S, tk) => rebaseContext(contextFromState(S), tk);
+
+  if (initial) cfg = sane(Object.assign({}, cfg, initial));
+  const dispose = () => { if (!disposed) { runtime.dispose(); disposed = true; } };
+  return {
+    DEF,
+    get: () => C.copy(cfg),
+    set: c => { assertActive(); cfg = sane(Object.assign({}, cfg, c)); return C.copy(cfg); },
+    replace: c => { assertActive(); cfg = sane(c); return C.copy(cfg); },
+    rebase, rebaseContext,
+    clearAnchor: () => { assertActive(); cfg.anchor = null; },
+    disable: () => { assertActive(); cfg.on = false; },
+    sane, filter, filterWithContext, compare, ctxAt, ctxAtContext, params,
+    clearCache: () => { assertActive(); runtime.clear(); },
+    dispose, get cacheSize() { return runtime.size; }, get disposed() { return disposed; }
+  };
+};
 
 ;if(typeof globalThis!=="undefined"){globalThis.GTS3=GTS3;}

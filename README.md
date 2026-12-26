@@ -21,6 +21,12 @@ This repository gathers the GTS / HI-GTS project: sequencer engine, harmonic int
 - [Architecture decision log](DECISIONS.md)
 - [Pull request template](.github/PULL_REQUEST_TEMPLATE.md)
 
+## Current development reference (2026-12-26)
+
+The most advanced web integration candidate is currently `workbench/higts-dev4/`, not a promoted release. Its PLC-1A staging/disposal stack is under Draft PRs #55/#59/#60; the CI-only PR #61 passed the configured web regression workflow. None of this is a native VST3 build.
+
+The current native plugin feasibility review is [04-PLUGIN/PLUGIN-FEASIBILITY-AUDIT-2026-12-26.md](04-PLUGIN/PLUGIN-FEASIBILITY-AUDIT-2026-12-26.md). The immediate plugin gate is a minimal VST3 host probe in Windows 11 / Ableton Live 12, before a full engine port.
+
 ## Important project status
 
 The folders above establish a shared navigation and collaboration structure. They do **not** imply that every component is production-ready or that a canonical source tree has already been selected.

@@ -24,6 +24,34 @@ console.log('== C2 aller-retour V3');
   const r2 = GTS3.sanitizeProject(JSON.parse(J(r.state))); ok(r2.ok && r2.isV3 && J(r2.state.tracks) === J(S.tracks), 'C2 forme « sauvegarde auto » (v:2 + genVersion:3 + dna) acceptée');
   const down = E.sanitizeState(JSON.parse(J(p))); ok(!down.ok, 'C2 V2.2 REFUSE explicitement un fichier v:3 (' + down.error + ') au lieu de perdre le DNA en silence'); }
 
+
+console.log('== C3b export V2 refuse les instruments V3 non representables');
+{
+  const S = v3of('hardtek', 303);
+  S.v3tracks = [{
+    trackId: 'v3-drum-kick', instrumentId: 'v3-drum-kick-inst', roleId: 'kick',
+    name: 'Kick V3', enabled: true,
+    generator: { type: 'manual', id: 'manual', params: {} },
+    pattern: { patternId: 'kick-pattern', length: 1, steps: [{ on: true, velocity: 110, note: 36, duration: 1, accent: false, slide: false, probability: 100, offset: 0, ratchet: 1, n: 0 }] },
+    instrument: { family: 'drum', engineId: 'drum-808-v1', presetId: null, params: {} },
+    mixer: { gain: 1, pan: 0, mute: false, solo: false, groupId: null, sends: {} },
+    midi: { enabled: false, port: '', channel: 10 }
+  }];
+  let rejected = false, message = '';
+  try { GTS3.exportV2(S); } catch (e) { rejected = true; message = e.message; }
+  ok(rejected && message.includes('piste(s) V3') && message.includes('perte de donnees'),
+    'C3b exportV2 refuse une piste V3 non representable au lieu de la supprimer silencieusement');
+  ok(S.v3tracks.length === 1 && S.v3tracks[0].trackId === 'v3-drum-kick',
+    'C3b un refus exportV2 ne modifie pas le projet source');
+}
+{
+  const S = v3of('hardtek', 304);
+  S.v3instances = [{ instanceId: 'acid-instance', engineId: 'gts-synth', params: { 'acid.cut': 0.7 } }];
+  let rejected = false;
+  try { GTS3.exportV2(S); } catch (e) { rejected = true; }
+  ok(rejected, 'C3b exportV2 refuse aussi de perdre une instance V3 meme sans piste liee');
+}
+
 console.log('== C3 export compatible V2');
 { const S = v3of('hardtek', 303), x = GTS3.exportV2(S);
   ok(x.v === 2 && !('dna' in x) && !('genVersion' in x) && !('v3' in x), 'C3 export V2 : v:2, sans dna/genVersion/v3');

@@ -32,11 +32,15 @@ run ghi-integration node tests/ghi/test-ghi.js
 run v3-event-pipeline node tests/v3/test-event-pipeline.js
 run v3-event-identity node tests/v3/test-event-identity.js
 run v3-instrument-registry node tests/v3/test-instrument-registry.js
+run v3-instrument-disposal node tests/v3/test-instrument-disposal.js
 run v3-instrument-runtime node tests/v3/test-instrument-runtime.js
 run v3-track-model node tests/v3/test-track-model.js
 run v3-instance-model node tests/v3/test-instance-model.js
 run v3-dual-acid-runtime node tests/v3/test-dual-acid-runtime.js
+run v3-acid-disposal node tests/v3/test-acid-disposal.js
+run v3-acid-staging node tests/v3/test-acid-staging.js
 run v3-drum-engine-808 node tests/v3/test-drum-engine-808.js
+run v3-drum-kit-factory node tests/v3/test-drum-kit-factory.js
 run ghi-contract node tests/ghi/test-ghi-contract.js
 run ghi-portable-context node tests/ghi/test-ghi-portable-context.js
 echo "== Tests historiques (88 assertions = 41 + 30 + 17)"
@@ -72,6 +76,7 @@ if node -e "require('playwright')" 2>/dev/null; then
   run v3-browser-synth node tests/v3/test-browser-synth.js
   run v3-browser-dual-acid node tests/v3/test-browser-dual-acid.js
   run v3-browser-dev3  node tests/v3/test-browser-dev3.js
+  run v3-browser-drum-routing node tests/v3/test-browser-drum-routing.js
   run v3-c-harness     node tests/v3/test-c-harness.js
   run higts-browser node tests/ghi/test-browser-higts.js
 else
