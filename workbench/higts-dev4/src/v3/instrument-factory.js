@@ -590,12 +590,19 @@ GTS3.createAcidRuntimeManager = function (options) {
       return { ok: true, staged: handle, hosts: temp ? temp.list() : [], bindings: bd.bindings.slice(), unbound: bd.unbound, notes: allNotes };
     } catch (e) {
       const msg = e && e.message ? e.message : String(e);
+      let cleanup = { ok: true };
       if (temp) {
-        try { temp.detach(); } catch (x) { /* best effort; cleanup observability is a later PLC milestone */ }
-        try { temp.dispose(when); } catch (x) { /* best effort; cleanup observability is a later PLC milestone */ }
+        try {
+          cleanup = typeof temp.disposeDetailed === 'function'
+            ? temp.disposeDetailed(when)
+            : (temp.detach(), temp.dispose(when), { ok: true });
+        } catch (x) {
+          cleanup = { ok: false, pending: true, errors: [{ message: x && x.message ? x.message : String(x) }] };
+        }
+        if (!cleanup.ok) retiredRuntimes.add(temp);
       }
       lastError = msg;
-      return { ok: false, error: msg, notes: allNotes };
+      return { ok: false, error: msg, notes: allNotes, cleanup };
     }
   }
 
