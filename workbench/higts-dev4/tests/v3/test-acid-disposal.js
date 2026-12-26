@@ -99,5 +99,33 @@ const abortRetry = abortManager.disposeDetailed();
 ok(abortRetry.ok && abortManager.disposed && stagedForAbort.staged.state === 'aborted' && stagedDisposeCalls === 2,
   'manager disposal retries pending staged abort and completes');
 
+
+/* A partially constructed engine that fails cleanup remains in the manager retry ledger. */
+let failedCreateDisposeCalls = 0;
+const failedCreateManager = GTS3.createAcidRuntimeManager({
+  ac,
+  paramSchema: schema,
+  createEngine() {
+    return {
+      out: node(),
+      // Missing trigger forces create() to fail after the engine has been allocated.
+      dispose() {
+        failedCreateDisposeCalls++;
+        if (failedCreateDisposeCalls <= 2) throw new Error('partial create cleanup retry');
+      }
+    };
+  }
+});
+const failedCreate = failedCreateManager.prepare(
+  [{ instanceId: 'failed-create', engineId: 'gts-synth', params: {} }],
+  [makeTrack('failed-create-track', 'failed-create')]
+);
+ok(!failedCreate.ok && failedCreate.cleanup && !failedCreate.cleanup.ok && failedCreateManager.retiredCount === 1,
+  'failed engine construction retains its failed cleanup resource');
+const failedCreateRetry = failedCreateManager.retryCleanup();
+ok(failedCreateRetry.ok && failedCreateManager.retiredCount === 0 && failedCreateDisposeCalls === 3,
+  'failed construction cleanup is retried and eventually released');
+ok(failedCreateManager.disposeDetailed().ok, 'manager disposes after failed-construction cleanup completes');
+
 console.log('Résumé Acid Disposal : ' + pass + ' réussite(s), ' + fail + ' échec(s)');
 if (fail) process.exit(1);
