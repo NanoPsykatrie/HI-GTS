@@ -36,6 +36,14 @@ function v3SetDna(key, val) {
   pushUndo(); S.dna = GTS3.dna.sanitize(S.dna, []); S.dna[key] = val; changed(); v3Sync();
   msg("DNA modifié : rien n'a été régénéré. « Recomposer » applique ce réglage.");
 }
+function v3ExportCompatibleV2() {
+  try {
+    const project = GTS3.exportV2(S);
+    saveFile('projet-psykatrie-compatible-v2.json', JSON.stringify(project), 'projet compatible V2 (sans DNA)');
+  } catch (e) {
+    msg((e && e.message ? e.message : String(e)) + ' Aucune exportation n’a ete effectuee.');
+  }
+}
 function v3SetStrength(i, val) {
   if (structBlocked('Force de relation')) { v3Sync(); return; }
   pushUndo(); S.dna = GTS3.setStrength(S, i, val); changed(); v3Sync();
@@ -69,7 +77,7 @@ function v3Init() {
         h('button', { id: 'v3comp', class: 'btn pri', type: 'button', text: 'Recomposer (V3)', onclick: () => v3Compose('all') }),
         h('button', { id: 'v3reco', class: 'btn', type: 'button', text: 'Recoordonner', onclick: () => v3Compose('recoordinate'), title: 'Corrige les collisions KICK/CLAP/HAT sans régénérer (corrections bornées, tracées)' }),
         h('button', { id: 'v3cmp', class: 'btn', type: 'button', text: 'Comparer V2 / V3', onclick: v3Compare }),
-        h('button', { id: 'v3exp', class: 'btn', type: 'button', text: 'Exporter compatible V2', onclick: () => saveFile('projet-psykatrie-compatible-v2.json', JSON.stringify(GTS3.exportV2(S)), 'projet compatible V2 (sans DNA)') })),
+        h('button', { id: 'v3exp', class: 'btn', type: 'button', text: 'Exporter compatible V2', onclick: v3ExportCompatibleV2 })),
       h('div', { id: 'v3rels', style: 'margin-top:10px' }),
       h('details', {}, h('summary', { text: 'Rapport de la dernière composition' }), h('pre', { id: 'v3rep' })),
       h('p', { class: 'hint', text: "Force d'une relation : 0 % = libre (aucune contrainte), 100 % = aucune collision tolérée. Les pistes Lock ne sont jamais modifiées par la coordination ; une piste Mute reste dans le contexte musical. PERC / ACID / LEAD restent générées par V2." })));
