@@ -74,5 +74,30 @@ ok(retry.ok && manager.retiredCount === 0 && created[0].disposeCalls === 2 && cr
 const managerDispose = manager.disposeDetailed();
 ok(managerDispose.ok && manager.disposed, 'manager detailed disposal completes after retirement retry');
 
+
+/* An abort that fails to dispose staging stays tracked and can be retried by manager disposal. */
+let stagedDisposeCalls = 0;
+const abortManager = GTS3.createAcidRuntimeManager({
+  ac,
+  paramSchema: schema,
+  createEngine() {
+    const out = node();
+    return {
+      out, trigger() {}, setParam() { return true; }, allNotesOff() {},
+      dispose() { stagedDisposeCalls++; if (stagedDisposeCalls === 1) throw new Error('staged abort once'); out.disconnect(); }
+    };
+  }
+});
+const stagedForAbort = abortManager.prepare(
+  [{ instanceId: 'abort-staged', engineId: 'gts-synth', params: {} }],
+  [makeTrack('abort-track', 'abort-staged')]
+);
+const abortFirst = stagedForAbort.staged.abort();
+ok(!abortFirst.ok && stagedForAbort.staged.state === 'cleanup-pending',
+  'failed staging abort remains pending and tracked');
+const abortRetry = abortManager.disposeDetailed();
+ok(abortRetry.ok && abortManager.disposed && stagedForAbort.staged.state === 'aborted' && stagedDisposeCalls === 2,
+  'manager disposal retries pending staged abort and completes');
+
 console.log('Résumé Acid Disposal : ' + pass + ' réussite(s), ' + fail + ' échec(s)');
 if (fail) process.exit(1);
