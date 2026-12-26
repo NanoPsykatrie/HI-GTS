@@ -395,7 +395,7 @@ GTS3.createAcidRuntimeManager = function (options) {
   const createEngine = options.createEngine;
   const paramSchema = options.paramSchema || null;
   const destination = options.destination || null;
-  let current = null, bindings = [], notes = [], lastError = null, generation = 0, disposed = false;
+  let current = null, bindings = [], notes = [], lastError = null, generation = 0, disposed = false, disposing = false;
   const stagedHandles = new Set();
   const now = () => Number.isFinite(ac.currentTime) ? ac.currentTime : 0;
 
@@ -412,7 +412,7 @@ GTS3.createAcidRuntimeManager = function (options) {
      Le handle retourné sépare explicitement publication, abandon et retraite de l'ancien runtime.
      Aucun attachement à la destination live n'est effectué, sauf stagingDestination explicite. */
   function prepare(instances, tracks, opts) {
-    if (disposed) return { ok: false, error: 'gestionnaire runtime dispose', notes: [] };
+    if (disposed || disposing) return { ok: false, error: 'gestionnaire runtime dispose ou en nettoyage', notes: [] };
     opts = opts || {};
     const when = opts.when === undefined ? now() : Math.max(now(), Number(opts.when) || 0);
     const expectedCurrent = current;
@@ -452,7 +452,7 @@ GTS3.createAcidRuntimeManager = function (options) {
         },
         publish() {
           if (state !== 'prepared') throw new Error('staging Acid deja consomme : ' + state);
-          if (disposed) throw new Error('gestionnaire runtime dispose avant publication');
+          if (disposed || disposing) throw new Error('gestionnaire runtime dispose avant publication');
           if (current !== expectedCurrent || generation !== expectedGeneration) {
             throw new Error('conflit de generation : runtime actif modifie pendant le staging');
           }
@@ -483,17 +483,21 @@ GTS3.createAcidRuntimeManager = function (options) {
         abort() {
           if (state === 'aborted') return { ok: true, alreadyAborted: true };
           if (state === 'published') return { ok: false, error: 'staging deja publie : abort interdit' };
-          if (state !== 'prepared') return { ok: false, error: 'etat staging invalide : ' + state };
-          let cleanupError = null;
-          if (temp) {
-            try { temp.detach(); } catch (e) { cleanupError = e; }
-            try { temp.dispose(when); } catch (e) { if (!cleanupError) cleanupError = e; }
+          if (state !== 'prepared' && state !== 'cleanup-pending') return { ok: false, error: 'etat staging invalide : ' + state };
+          let cleanup;
+          if (!temp) cleanup = { ok: true };
+          else if (typeof temp.disposeDetailed === 'function') cleanup = temp.disposeDetailed(when);
+          else {
+            try { temp.detach(); temp.dispose(when); cleanup = { ok: true }; }
+            catch (e) { cleanup = { ok: false, pending: true, errors: [{ message: e && e.message ? e.message : String(e) }] }; }
           }
-          state = 'aborted';
-          stagedHandles.delete(handle);
-          return cleanupError
-            ? { ok: false, error: cleanupError.message || String(cleanupError) }
-            : { ok: true };
+          if (cleanup.ok) {
+            state = 'aborted';
+            stagedHandles.delete(handle);
+            return { ok: true, cleanup };
+          }
+          state = 'cleanup-pending';
+          return { ok: false, pending: true, cleanup };
         },
         get state() { return state; },
         get bindings() { return bd.bindings.slice(); },
@@ -514,7 +518,7 @@ GTS3.createAcidRuntimeManager = function (options) {
   }
 
   function hydrate(instances, tracks, opts) {
-    if (disposed) return { ok: false, error: 'gestionnaire runtime dispose', notes: [] };
+    if (disposed || disposing) return { ok: false, error: 'gestionnaire runtime dispose ou en nettoyage', notes: [] };
     opts = opts || {};
     const dest = opts.destination !== undefined ? opts.destination : destination;
     const when = opts.when === undefined ? now() : Math.max(now(), Number(opts.when) || 0);
@@ -533,9 +537,12 @@ GTS3.createAcidRuntimeManager = function (options) {
       return { ok: false, error: msg, notes: stagedResult.notes || [] };
     }
     const old = published.previousRuntime;
+    let cleanup = { status: 'complete', report: null };
     if (old) {
-      try { old.detach(); } catch (e) { /* legacy hydrate remains best-effort */ }
-      try { old.dispose(when); } catch (e) { /* legacy hydrate remains best-effort */ }
+      const report = typeof old.disposeDetailed === 'function'
+        ? old.disposeDetailed(when)
+        : (old.detach(), old.dispose(when), { ok: true });
+      cleanup = { status: report.ok ? 'complete' : 'pending', report };
     }
     return {
       ok: true,
@@ -543,31 +550,64 @@ GTS3.createAcidRuntimeManager = function (options) {
       hosts: published.hosts,
       bindings: published.bindings,
       unbound: published.unbound,
-      notes: published.notes
+      notes: published.notes,
+      cleanup
     };
   }
 
-  function setParam(instanceId, key, value, when) { return current ? current.setParam(instanceId, key, value, when) : false; }
-  function setGain(instanceId, value, when) { return current ? current.setGain(instanceId, value, when) : false; }
-  function setMute(instanceId, muted, when) { return current ? current.setMute(instanceId, muted, when) : false; }
-  function disposeInstance(instanceId, when) { return current ? current.disposeInstance(instanceId, when) : false; }
-  function get(instanceId) { return current ? current.get(instanceId) : null; }
-  function list() { return current ? current.list() : []; }
+  function setParam(instanceId, key, value, when) { return !disposed && !disposing && current ? current.setParam(instanceId, key, value, when) : false; }
+  function setGain(instanceId, value, when) { return !disposed && !disposing && current ? current.setGain(instanceId, value, when) : false; }
+  function setMute(instanceId, muted, when) { return !disposed && !disposing && current ? current.setMute(instanceId, muted, when) : false; }
+  function disposeInstance(instanceId, when) { return !disposed && !disposing && current ? current.disposeInstance(instanceId, when) : false; }
+  function get(instanceId) { return !disposed && !disposing && current ? current.get(instanceId) : null; }
+  function list() { return !disposed && !disposing && current ? current.list() : []; }
   function claimRoles() {
-    if (!current) return [];
+    if (disposed || disposing || !current) return [];
     const roles = new Set();
     for (const h of current.list()) if (h.ready) roles.add(h.roleId);
     return Array.from(roles);
   }
-  function dispose(when) {
-    if (disposed) return;
-    Array.from(stagedHandles).forEach(handle => { try { handle.abort(); } catch (e) { /* best effort */ } });
-    if (current) { try { current.detach(); } catch (e) { /* ignore */ } try { current.dispose(when); } catch (e) { /* ignore */ } }
-    current = null; bindings = []; generation++; disposed = true;
+  function disposeDetailed(when) {
+    if (disposed) return { ok: true, alreadyDisposed: true, pending: [], errors: [] };
+    disposing = true;
+    const stagedResults = Array.from(stagedHandles).map(handle => {
+      try { return handle.abort(); }
+      catch (e) { return { ok: false, pending: true, cleanup: { errors: [{ message: e && e.message ? e.message : String(e) }] } }; }
+    });
+    const stagedPending = stagedResults.filter(result => !result.ok);
+    let activeResult = { ok: true };
+    if (current) {
+      activeResult = typeof current.disposeDetailed === 'function'
+        ? current.disposeDetailed(when)
+        : (current.detach(), current.dispose(when), { ok: true });
+      if (activeResult.ok) {
+        current = null;
+        bindings = [];
+        notes = [];
+        generation++;
+      }
+    }
+    if (stagedPending.length || stagedHandles.size || !activeResult.ok) {
+      return {
+        ok: false,
+        pending: {
+          staged: Array.from(stagedHandles).length,
+          activeRuntime: current ? current.hostCount : 0
+        },
+        staged: stagedResults,
+        active: activeResult
+      };
+    }
+    current = null; bindings = []; notes = [];
+    generation++;
+    disposed = true;
+    disposing = false;
+    return { ok: true, pending: { staged: 0, activeRuntime: 0 }, staged: stagedResults, active: activeResult };
   }
+  function dispose(when) { return disposeDetailed(when); }
 
   return {
-    prepare, hydrate, setParam, setGain, setMute, disposeInstance, get, list, claimRoles, dispose,
+    prepare, hydrate, setParam, setGain, setMute, disposeInstance, get, list, claimRoles, dispose, disposeDetailed,
     get current() { return current; },
     get hosts() { return current ? current.list() : []; },
     get bindings() { return bindings.slice(); },
