@@ -1,0 +1,43 @@
+#!/usr/bin/env node
+'use strict';
+/* PLC cleanup contract: Acid factory disposal remains tracked and retryable when an engine throws. */
+const { load } = require('./load.js');
+const { GTS3 } = load();
+let pass = 0, fail = 0;
+const ok = (v, label) => { if (v) { pass++; console.log('ok   ', label); } else { fail++; console.error('FAIL ', label); } };
+const param = value => ({ value, setTargetAtTime(v) { this.value = v; }, setValueAtTime(v) { this.value = v; }, cancelScheduledValues() {} });
+const node = () => ({ gain: param(1), connections: [], connect(x) { this.connections.push(x); return x; }, disconnect() { this.connections.length = 0; } });
+const ac = { currentTime: 0, createGain: node };
+const schema = { 'acid.cut': { min: 0, max: 1 } };
+function makeEngine(failFirstDispose) {
+  let calls = 0;
+  const out = node();
+  return {
+    out, trigger() {}, setParam() { return true; }, allNotesOff() {},
+    dispose() { calls++; if (failFirstDispose && calls === 1) throw new Error('injected engine disposal failure'); out.disconnect(); },
+    get disposeCalls() { return calls; }
+  };
+}
+const flaky = makeEngine(true);
+const factory = GTS3.createInstrumentFactory({ ac, createEngine: () => flaky, paramSchema: schema });
+factory.create({ instanceId: 'acid-flaky', engineId: 'gts-synth', params: {} }, { trackId: 'track-flaky', roleId: 'acid' });
+const first = factory.disposeInstanceDetailed('acid-flaky');
+ok(!first.ok && first.pending && factory.hostCount === 1, 'instance disposal failure keeps Acid host tracked');
+ok(factory.registry.list()[0].enabled === false, 'pending Acid host is disabled in registry');
+const second = factory.disposeInstanceDetailed('acid-flaky');
+ok(second.ok && factory.hostCount === 0 && flaky.disposeCalls === 2, 'instance disposal retry removes host after engine succeeds');
+const final = factory.disposeDetailed();
+ok(final.ok && factory.disposed, 'empty factory completes detailed disposal');
+
+// Factory-wide dispose must remain retryable and not mark the factory disposed prematurely.
+const flaky2 = makeEngine(true);
+const factory2 = GTS3.createInstrumentFactory({ ac, createEngine: () => flaky2, paramSchema: schema });
+factory2.create({ instanceId: 'acid-flaky-2', engineId: 'gts-synth', params: {} }, { trackId: 'track-flaky-2', roleId: 'acid' });
+const whole1 = factory2.disposeDetailed();
+ok(!whole1.ok && !factory2.disposed && factory2.hostCount === 1, 'factory-wide disposal reports pending and stays retryable');
+const whole2 = factory2.disposeDetailed();
+ok(whole2.ok && factory2.disposed && factory2.hostCount === 0 && flaky2.disposeCalls === 2,
+  'factory-wide disposal retry reaches complete state');
+
+console.log('Résumé Acid Disposal : ' + pass + ' réussite(s), ' + fail + ' échec(s)');
+if (fail) process.exit(1);
