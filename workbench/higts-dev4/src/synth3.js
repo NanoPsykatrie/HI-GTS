@@ -155,33 +155,43 @@ GTS3.synth = (function () {
     let A = null;
     function ensureAcid() {
       if (A) return A;
-      const o1 = ac.createOscillator(), o2 = ac.createOscillator(), g1 = g(), g2 = g(), sum = g(), f1 = bq('lowpass', 0, 0), f2 = bq('lowpass', 0, 0), cs = ac.createConstantSource(), amp = g(), ws = ac.createWaveShaper(), dc = bq('highpass', 28, .5), cmp = g();
-      o1.type = 'sawtooth'; o2.type = 'square'; f1.frequency.value = 0; f2.frequency.value = 0; cs.offset.value = 200; cs.connect(f1.frequency); cs.connect(f2.frequency);
+      const o1 = ac.createOscillator(), o2 = ac.createOscillator(), g1 = g(), g2 = g(), sum = g(), f1 = bq('lowpass', 0, 0), f2 = bq('lowpass', 0, 0), cutSrc = ac.createConstantSource(), envSrc = ac.createConstantSource(), amp = g(), ws = ac.createWaveShaper(), dc = bq('highpass', 28, .5), cmp = g();
+      o1.type = 'sawtooth'; o2.type = 'square'; f1.frequency.value = 0; f2.frequency.value = 0;
+      cutSrc.offset.value = acidBase(); envSrc.offset.value = 0;
+      cutSrc.connect(f1.frequency); cutSrc.connect(f2.frequency); envSrc.connect(f1.frequency); envSrc.connect(f2.frequency);
+      f1.Q.value = effective('acid.res') * 21; f2.Q.value = effective('acid.res') * 5;
       o1.connect(g1); o2.connect(g2); g1.connect(sum); g2.connect(sum); sum.connect(f1); f1.connect(f2); f2.connect(amp); amp.connect(ws); ws.connect(dc); dc.connect(cmp); cmp.connect(strips.acid.in);
       const pre = g(); amp.disconnect(); amp.connect(pre); pre.connect(ws); ws.curve = DRV;
-      amp.gain.value = 0; o1.frequency.value = 110; o2.frequency.value = 110; o1.start(); o2.start(); cs.start();
-      A = { o1, o2, g1, g2, f1, f2, cs, amp, ws, pre, cmp, cur: null, gateOff: -1, notes: [], lvl: 0 };
+      amp.gain.value = 0; o1.frequency.value = 110; o2.frequency.value = 110; o1.start(); o2.start(); cutSrc.start(); envSrc.start();
+      A = { o1, o2, g1, g2, f1, f2, cutSrc, envSrc, amp, ws, pre, cmp, cur: null, gateOff: -1, notes: [], lvl: 0 };
       return A;
     }
     const acidBase = () => expmap(70, 5000, clamp(effective('acid.cut') + state.mod.acid * p('acid.mod') * .6, 0, 1));
-    function acidLive(t) {                                             // cutoff / résonance modifiés PENDANT une note : appliqués tout de suite (avant : à la note suivante seulement)
-      if (!A || (A.gateOff !== Infinity && t >= A.gateOff)) return;           // porte ouverte MAINTENANT (gateOff est posé à la PLANIFICATION : une note du séquenceur a déjà un gateOff futur)
-      A.cs.offset.cancelScheduledValues(t); A.cs.offset.setTargetAtTime(acidBase(), t, .03);
-      A.f1.Q.setTargetAtTime(effective('acid.res') * 21, t, .01); A.f2.Q.setTargetAtTime(effective('acid.res') * 5, t, .01);
+    function acidLive(t, changes) {
+      if (!A) return;
+      changes = changes || { cut: true, res: true };
+      if (changes.cut) { A.cutSrc.offset.cancelScheduledValues(t); A.cutSrc.offset.setTargetAtTime(acidBase(), t, .03); }
+      if (changes.res) { A.f1.Q.setTargetAtTime(effective('acid.res') * 21, t, .01); A.f2.Q.setTargetAtTime(effective('acid.res') * 5, t, .01); }
     }
     function acidOn(t, midi, vel, acc, slide) {
       const a = ensureAcid(), k = id => p('acid.' + id), f = hz(midi), mod = state.mod.acid, wave = k('wave');
       const base = acidBase(), boost = acc ? 1 + k('accent') * .9 : 1;
       const peak = Math.min(base * Math.pow(2, k('envmod') * 4 * boost * (.55 + .45 * vel / 127)), 15000);   // dev.3 : l'enveloppe monte de N OCTAVES au-dessus du cutoff (avant : + N × 7000 Hz absolus, qui écrasaient le réglage du cutoff)
       const dec = acc ? Math.min(k('decay'), .22) : k('decay'), tau = dec / 3;
-      a.f1.Q.setTargetAtTime(effective('acid.res') * 21, t, .004); a.f2.Q.setTargetAtTime(effective('acid.res') * 5, t, .004);   // lissé : un saut de Q sur un filtre très résonant clique
+      // Q est initialisé à la création et ne change qu'à la demande réelle de Résonance.
       a.g1.gain.setValueAtTime(.5 * (1 - wave * .6), t); a.g2.gain.setValueAtTime(.32 * wave, t);
       const legato = slide && a.cur !== null && t < a.gateOff + .002;
       [a.o1, a.o2].forEach(o => { o.frequency.cancelScheduledValues(t); if (legato) { o.frequency.setTargetAtTime(f, t, k('slide') / 3000); } else o.frequency.setValueAtTime(f, t); });
       const lv = (acc ? .5 : .34) * (.45 + .55 * vel / 127) * (acc ? 1 + k('accent') * .45 : 1);
       a.amp.gain.cancelScheduledValues(t);
       if (legato) { a.amp.gain.setValueAtTime(a.lvl, t); a.amp.gain.setTargetAtTime(lv, t, .01); }
-      else { a.amp.gain.setTargetAtTime(lv, t, .0018); a.cs.offset.cancelScheduledValues(t); a.cs.offset.setValueAtTime(peak, t); a.cs.offset.setTargetAtTime(base, t, tau); }
+      else {
+        a.amp.gain.setTargetAtTime(lv, t, .0018);
+        // La base (cutSrc) et l'enveloppe (envSrc) sont indépendantes : changer le cutoff ne détruit pas la décroissance.
+        a.envSrc.offset.cancelScheduledValues(t);
+        a.envSrc.offset.setValueAtTime(Math.max(0, peak - base), t);
+        a.envSrc.offset.setTargetAtTime(0, t, tau);
+      }
       a.lvl = lv; a.cur = midi; a.gateOff = Infinity;
       a.pre.gain.setValueAtTime(.8 + k('drive') * 3.2, t); a.cmp.gain.setValueAtTime(1 / (1 + k('drive') * .6), t);
     }
@@ -267,8 +277,8 @@ GTS3.synth = (function () {
       const stop = node => { if (node && typeof node.stop === 'function') { try { node.stop(t); } catch (e) { /* déjà arrêté ou jamais démarré */ } } };
       const disconnect = node => { if (node && typeof node.disconnect === 'function') { try { node.disconnect(); } catch (e) { /* déjà déconnecté */ } } };
       if (A) {
-        [A.o1, A.o2, A.cs].forEach(stop);
-        [A.o1, A.o2, A.g1, A.g2, A.f1, A.f2, A.cs, A.amp, A.ws, A.pre, A.dc, A.cmp].forEach(disconnect);
+        [A.o1, A.o2, A.cutSrc, A.envSrc].forEach(stop);
+        [A.o1, A.o2, A.g1, A.g2, A.f1, A.f2, A.cutSrc, A.envSrc, A.amp, A.ws, A.pre, A.dc, A.cmp].forEach(disconnect);
         A = null;
       }
       if (HB) {
@@ -302,12 +312,17 @@ GTS3.synth = (function () {
     }
     function modWheel(target, x01) {
       assertActive();
-      if (target === 'acid' || target === 'lead') { state.mod[target] = clamp(x01, 0, 1); if (target === 'acid') acidLive(ac.currentTime); }
+      if (target === 'acid' || target === 'lead') {
+        const before = target === 'acid' ? acidBase() : null;
+        state.mod[target] = clamp(x01, 0, 1);
+        if (target === 'acid' && acidBase() !== before) acidLive(ac.currentTime, { cut: true });
+      }
     }
     function setParam(id, v, when) {
       assertActive();
       const spec = BYID[id];
       if (!spec || !Number.isFinite(+v)) return false;
+      const cutBefore = acidBase(), resBefore = effective('acid.res');
       P[id] = clamp(+v, spec.min, spec.max);
       const t = when === undefined || when === null ? ac.currentTime : Math.max(ac.currentTime, Number(when) || 0);
       const dot = id.indexOf('.'), group = id.slice(0, dot), key = id.slice(dot + 1);
@@ -336,7 +351,8 @@ GTS3.synth = (function () {
         else if (key === 'glue') { comp.ratio.setTargetAtTime(1.5 + p(id) * 4, t, .02); comp.threshold.setTargetAtTime(-8 - p(id) * 16, t, .02); }
         else if (key === 'sat') satPre.gain.setTargetAtTime(.5 + p(id) * 1.5, t, .02);
       }
-      if (id === 'acid.cut' || id === 'acid.res') acidLive(t);
+      if (id === 'acid.cut' || id === 'acid.mod') { if (acidBase() !== cutBefore) acidLive(t, { cut: true }); }
+      else if (id === 'acid.res' && effective('acid.res') !== resBefore) acidLive(t, { res: true });
       if (id === 'hat.tone') hatTune(t);
       if (id === 'lead.cut' || id === 'lead.res') leadVoices.forEach(x => {
         if (!x.released && x.lp) {
@@ -354,32 +370,43 @@ GTS3.synth = (function () {
       if (!key) return false; let id = target + '.' + key; if (!BYID[id]) return false;
       return setParam(id, fromNorm(BYID[id], val / 127));
     }
-    function setPreviewParam(id, v, when) {
+    const PREVIEW_IDS = ['acid.cut', 'acid.res', 'lead.dly'];
+    function setPreviewParams(patch, when) {
       assertActive();
-      if (id !== 'acid.cut' && id !== 'acid.res' && id !== 'lead.dly') return false;
-      const spec = BYID[id];
-      if (!Number.isFinite(+v)) return false;
-      PREVIEW[id] = clamp(+v, spec.min, spec.max);
+      if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return false;
+      const ids = Object.keys(patch), resolved = {};
+      // Première passe : valider intégralement le lot avant toute mutation.
+      for (const id of ids) {
+        if (PREVIEW_IDS.indexOf(id) < 0) return false;
+        const value = patch[id];
+        if (value === null) { resolved[id] = null; continue; }
+        if (!Number.isFinite(+value)) return false;
+        const spec = BYID[id];
+        resolved[id] = clamp(+value, spec.min, spec.max);
+      }
       const t = when === undefined || when === null ? ac.currentTime : Math.max(ac.currentTime, Number(when) || 0);
-      if (id === 'acid.cut' || id === 'acid.res') acidLive(t);
-      else strips.lead.sd.gain.setTargetAtTime(PREVIEW[id], t, .02);
+      const cutBefore = acidBase(), resBefore = effective('acid.res'), dlyBefore = effective('lead.dly');
+      let touched = false;
+      for (const id of ids) {
+        const value = resolved[id], has = Object.prototype.hasOwnProperty.call(PREVIEW, id);
+        if (value === null) { if (has) { delete PREVIEW[id]; touched = true; } }
+        else if (!has || PREVIEW[id] !== value) { PREVIEW[id] = value; touched = true; }
+      }
+      if (!touched) return true;
+      const cutChanged = acidBase() !== cutBefore, resChanged = effective('acid.res') !== resBefore;
+      if (cutChanged || resChanged) acidLive(t, { cut: cutChanged, res: resChanged });
+      if (effective('lead.dly') !== dlyBefore) strips.lead.sd.gain.setTargetAtTime(effective('lead.dly'), t, .02);
       return true;
     }
-    function clearPreviewParam(id, when) {
-      assertActive();
-      if (!Object.prototype.hasOwnProperty.call(PREVIEW, id)) return true;
-      delete PREVIEW[id];
-      const t = when === undefined || when === null ? ac.currentTime : Math.max(ac.currentTime, Number(when) || 0);
-      if (id === 'acid.cut' || id === 'acid.res') acidLive(t);
-      else if (id === 'lead.dly') strips.lead.sd.gain.setTargetAtTime(P[id], t, .02);
-      return true;
-    }
+    function setPreviewParam(id, v, when) { return setPreviewParams({ [id]: v }, when); }
+    function clearPreviewParam(id, when) { return setPreviewParams({ [id]: null }, when); }
     function getPreviewParam(id) { return Object.prototype.hasOwnProperty.call(PREVIEW, id) ? PREVIEW[id] : undefined; }
     function getParam(id) { return Object.prototype.hasOwnProperty.call(BYID, id) ? P[id] : undefined; }
     function getParams() { return Object.assign({}, P); }
     applyAll(ac.currentTime, true);
-    return { out, analyser, SCHEMA, P, ccMap, trigger, noteOn, noteOff, allNotesOff, pitchBend, modWheel, setParam, setPreviewParam, clearPreviewParam, getPreviewParam, getParam, getParams, cc, setStep, dispose, state,
+    return { out, analyser, SCHEMA, P, ccMap, trigger, noteOn, noteOff, allNotesOff, pitchBend, modWheel, setParam, setPreviewParam, setPreviewParams, clearPreviewParam, getPreviewParam, getParam, getParams, cc, setStep, dispose, state,
       get disposed() { return disposed; },
+      _acidNodes: () => A ? { cutSrc: A.cutSrc, envSrc: A.envSrc, f1: A.f1, f2: A.f2 } : null,
       _voices: { kick, clap, hat, perc }, _nodes: { mixBus, satPre, sat, dcOut, comp, outG, lim, clip, fin, strips, dRet, rRet } };
   }
   return { create, SCHEMA, BYID, toNorm, fromNorm, DEFAULT_CCMAP, hz };
