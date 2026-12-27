@@ -41,11 +41,11 @@ Ne pas sélectionner directement une sortie matérielle qui pilote déjà un syn
 
 ## 4. Préparer HI-GTS
 
-1. Dans HI-GTS, cliquer sur **Sortie MIDI live**.
+1. Dans HI-GTS, cliquer sur le bouton **Sortie MIDI live** (panneau MIDI live de l'interface).
 2. Autoriser l'accès MIDI si le navigateur le demande.
 3. Dans la liste **Port**, choisir **HI-GTS Ableton**.
 4. Décocher **Son interne** pour isoler le chemin MIDI → Ableton.
-5. Laisser le routage des pistes sur des canaux distincts : batterie canal 10, Acid canal 1, Lead canal 2 par défaut. Les canaux sont modifiables dans **Routage MIDI**.
+5. Les canaux initiaux du projet sont : KICK/CLAP/HAT/PERC = canal 10, ACID = canal 1, LEAD = canal 2. Vérifie les valeurs réelles dans **Routage MIDI** avant le test ; elles sont modifiables.
 6. Cliquer sur Lecture.
 
 Si Live ne reçoit rien : vérifier que le port est présent dans les deux applications, que Track est activé dans Live, que le port choisi dans HI-GTS est celui de loopMIDI, et que la piste Live est sur Monitor In.
@@ -69,6 +69,7 @@ Dans HI-GTS, cliquer **Exporter les MIDI (.zip)**, décompresser l'archive, puis
 
 - C'est une preview navigateur, pas un VST/AU/CLAP ni un périphérique autonome.
 - Le MIDI live actuel est envoyé sur **un seul port de sortie sélectionné** ; la séparation des pistes se fait par canal MIDI, pas par plusieurs ports indépendants.
+- Point important pour Dual Acid : le MIDI live de `audio.js` est encore produit par `tickEvents(S, PS.P, PS.B, tk)` (chemin legacy). Il ne prouve pas que les deux instances du moteur audio Dual Acid V3 sont exportées comme deux flux MIDI indépendants. Avec Évolution, l'écart de synchronisation V3 identifié par audit statique reste à traiter séparément.
 - La preuve de réception par Ableton doit être faite sur la machine de test. Les tests navigateur automatisés avec faux ports MIDI ne prouvent pas la réception réelle par Live.
 - Cette procédure ne valide pas encore l'horloge MIDI Sync, le jitter matériel, l'audio interne Dual Acid, ni la qualité sonore.
 - Si l'Acid Dual V3 produit deux voix indépendantes dans le moteur audio, cela ne signifie pas automatiquement que deux flux MIDI indépendants A/B sont exportés : le chemin MIDI doit être évalué séparément.
