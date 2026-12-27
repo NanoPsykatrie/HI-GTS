@@ -40,7 +40,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
   ok(Math.abs(gts.leadDelaySend - 0.62) < 1e-8,
     'Delay lead appliqué à l’envoi delay du lead GTS Synth');
   ok(Math.abs(gts.previewVolume - 0.43) < 1e-8 && gts.outputUsesPreviewBus,
-    'Volume global appliqué et sortie GTS Synth routée dans le bus d’écoute');
+    'Volume global appliqué et sortie GTS Synth routée dans le master d’écoute');
 
   const dual = await page.evaluate(() => {
     I5.snd = 'v2';
@@ -57,7 +57,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       ready: hydrated && V3DUAL.ready,
       count: values.length,
       values,
-      busVolume: previewMaster.gain.value,
+      previewVolume: previewMaster.gain.value,
       runtimeOutputUsesPreviewBus: window.__previewBusConnections.length >= 2
     };
   });
