@@ -506,3 +506,90 @@ This is ChatGPT's read-only audit and recommendation, not an independent code ex
 - V3-to-V2 fallback: **USER-OBSERVED NOT WORKING**; elevate reversible mode selection/fallback to a release-blocking usability requirement if the experimental mode is exposed in the test build.
 
 Recommended focused test missions: (1) capture actual MIDI note numbers, timestamps, channels, velocities and clock bytes for a short pattern; compare with expected pitch and target synth ranges; (2) isolate MIDI note output from MIDI clock/transport and test event density/throttling; (3) reproduce V3 composition failure with console/error trace and define a reliable V2 fallback; (4) repeat on a clean reload and record exact build SHA/browser/device setup.
+
+## 14. Dual Acid / Évolution — contre-expertise Grok et CI PR #74 (2026-12-27)
+
+### 14.1 Correction de provenance
+
+La référence dab77a12d832fc0e9d5e43229b4cfa85613d6705, utilisée dans le premier rapport de Claude principal, est un commit docs(plc) sans lien technique direct avec Dual Acid (vérification API signalée par Grok). Ne pas l'utiliser comme base technique du diagnostic Dual Acid.
+
+Références pertinentes :
+- Base / preview : 10465554fe23c3d3f9fb63769dd72c542aaf3961
+- PR #74 head : 04a200f3d8a63231965afa401e48de31aaa210c2
+- PR #74 : fix/dual-acid-raf-invalidation-2026-12-27 → base fix/preview-controls-routing-2026-12-27
+- PR #74 reste Draft / ouverte / non fusionnée.
+
+### 14.2 Contre-expertise indépendante Grok — lecture seule
+
+Méthode : inspection statique + diff. Aucun navigateur, test, audio ou MIDI matériel exécuté par Grok.
+
+**Dual Acid pattern — CONFIRMÉ comme défaut de modèle produit (P1) :**
+- v3DualCreatePair copie le pattern Acid historique vers S.v3tracks[].pattern sous forme de snapshot.
+- Aucun chemin ultérieur identifié ne réécrit ces patterns V3 depuis les éditions de la grille V2 (Note +/−, Mut, Gen, Morph).
+- Le chemin audio Dual Acid consomme les patterns V3 compilés ; le chemin historique/MIDI peut continuer à lire S.tracks.acid.
+- La sérialisation conserve séparément S.tracks et v3tracks : save/reload conserve donc le snapshot V3, pas une synchronisation live implicite.
+- Conséquence : risque de divergence grille affichée / MIDI / audio Dual Acid si l'utilisateur continue à éditer la grille historique après création de la paire.
+- Il s'agit d'une absence de synchronisation observée statiquement, pas d'une mesure audio. La décision produit reste à arbitrer : snapshot explicite (avec UI claire) ou synchronisation live avec contrat de source de vérité et tests.
+
+**Évolution — verrouillage voulu, pas bug Dual Acid :**
+- structLocked() correspond à la lecture avec pattern évolué actif (playing && PS.P), pas au seul flag persistant evoOn.
+- Les éditions structurelles de la base sont bloquées pendant cette lecture afin de ne pas éditer une base alors que la grille représente le pattern évolué.
+- Le verrouillage est réversible à l'arrêt ; la capture de l'évolué est une voie prévue.
+- Ne pas supprimer ce verrouillage sans décision produit. Les deux symptômes Dual Acid et Évolution sont indépendants ; éviter de les fusionner dans un seul diagnostic.
+
+**PR #74 — SA3 :**
+- Grok confirme statiquement que l'invalidation RAF/timeout et le garde de génération ciblent le scénario d'ancienne écriture après hydrate/restore avec ID réutilisé.
+- Le correctif ne synchronise pas les patterns et ne peut pas résoudre le défaut de snapshot pattern.
+- Les paramètres Dual sont d'abord écrits dans le modèle S ; le factory/hydrate les réapplique depuis S. Aucun chemin connu ne met uniquement une valeur dans pending sans l'écrire dans S.
+- Pas de corruption JSON démontrée.
+- Test de régression SA3 présent, mais son exécution effective est maintenant couverte par le run CI #143 ci-dessous.
+
+### 14.3 Résultat réel CI — PR #74 / run #143
+
+Workflow : HI-GTS integration candidate
+Run : 52175980884 — job 161341993557
+Commit : 04a200f3d8a63231965afa401e48de31aaa210c2
+Lien : https://github.com/NanoPsykatrie/HI-GTS/actions/runs/52175980884
+
+**Conclusion : FAILURE**, mais le test navigateur Dual Acid ajouté dans PR #74 a réussi dans cette exécution.
+
+Détails observés dans les logs :
+- Reconstruction déterministe : OK.
+- v2-intact : FAIL, 1 échec sur 11.
+- Cause précise affichée : src/ui2.js : aucune ligne non balisée ajoutée ou modifiée (1).
+- Contrôle src/ui1.js : OK.
+- Contrôles V2 byte-for-byte : OK pour engine.js, styles.js, audio.js, standalone-shim.js et golden V2.1.
+- Suites V3 portabilité, unit, compat, musical, transport, CC, audit et MIDI limites : OK.
+- Intégration GHI : OK.
+- Suites runtime EventPipeline, EventIdentity, InstrumentRegistry, disposal, TrackModel, InstanceModel : OK.
+- Dual Acid Runtime : 13/13 OK.
+- Tests historiques V2 : 30/30 ; V2.1 : 17/17 ; golden/B1/B4/B2-unit : OK.
+- Validation MIDI SMF pour acid/hardtek/core/tribe : OK.
+- Playwright/Chromium installé et réellement exécuté.
+- v3-browser-dual-acid : 13/13 OK — inclut le test navigateur ajouté pour SA3.
+- Autres suites navigateur affichées vertes, dont preview controls, preview acid live, dev3, drum routing et HI-GTS browser.
+- Résumé global : 1 échec, exit code 1. Upload du build standalone sauté.
+
+**Interprétation :**
+- Le scénario navigateur SA3 ajouté à PR #74 est PASSÉ dans le run #143.
+- La PR ne peut pas être déclarée entièrement verte : le workflow global échoue sur le garde-fou V2 de src/ui2.js.
+- Les contrôles V2 byte-for-byte listés sont verts ; l'échec concerne le contrôle de balisage de l'interface ui2.js, pas une différence détectée dans les fichiers moteur V2.
+- V2.2 n'est donc pas intégralement certifié par ce run, même si les suites historiques/golden exécutées sont vertes.
+- Aucun test audio mesuré/écouté ni test MIDI matériel n'a été réalisé par ce run.
+
+### 14.4 Décisions et actions suivantes
+
+1. Ne pas merger PR #74 tant que le contrôle v2-intact n'est pas vert et que la base de la PR n'a pas été vérifiée.
+2. Diagnostiquer précisément la ligne non balisée de src/ui2.js sur le SHA #74 et son historique. Ne pas ajouter un marqueur V3 artificiel si le changement est réellement V2 ou partagé.
+3. Conserver PR #74 limitée à SA3 ; ne pas y mélanger la synchronisation des patterns.
+4. Demander à Claude principal d'arbitrer explicitement le contrat Dual Acid : snapshot figé annoncé comme tel ou sync live depuis une source de vérité unique. Pas de « re-hydrate plus souvent » sans synchronisation des données.
+5. Pour une sync live, ajouter des tests navigateur sur édition grille → lecture Dual, Mut/Gen/Morph, MIDI/audio séparés et save/reload.
+6. Conserver le verrouillage Évolution historique ; améliorer seulement la clarté UX si une confusion est reproduite.
+7. Continuer à distinguer code présent, test exécuté, événement simulé, audio mesuré/écouté et matériel MIDI.
+
+**Étiquettes de preuve :**
+- Pattern snapshot / absence de sync : CONFIRMÉ par inspection statique indépendante Grok.
+- Verrouillage Évolution voulu/réversible : CONFIRMÉ par inspection statique indépendante Grok.
+- SA3 : code et test présents ; test navigateur exécuté et PASSÉ dans run #143.
+- Workflow complet PR #74 : FAIL.
+- Audio réel / écoute / matériel MIDI : NON TESTÉS.
