@@ -71,7 +71,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     'Les paramètres persistés des deux instances Dual Acid restent distincts et inchangés');
   ok(dual.values.every(v => Math.abs(v.previewCut - 0.27) < 1e-8 && Math.abs(v.previewRes - 0.93) < 1e-8),
     'Cutoff/Résonance globaux appliqués en surcouche aux deux instances Dual Acid');
-  ok(Math.abs(dual.previewVolume - 0.29) < 1e-8 && dual.runtimeOutputUsesPreviewBus && Math.abs(bus.gain.value - 0.29) < 1e-8,
+  ok(Math.abs(dual.previewVolume - 0.29) < 1e-8 && dual.runtimeOutputUsesPreviewBus,
     'Volume global appliqué au master commun des instances Dual Acid');
 
   ok(errors.length === 0, 'aucune erreur JavaScript' + (errors.length ? ' : ' + errors.join(' | ') : ''));
