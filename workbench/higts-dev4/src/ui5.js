@@ -2,7 +2,7 @@
    Fichier NOUVEAU. Le moteur V2 (audio.js) n'est pas modifié : `voice` est ENVELOPPÉE (comme ui4.js enveloppe scheduleTick). Les réglages de son, d'instrument et de skin
    sont des préférences d'ordinateur (localStorage, jamais le projet) : le format de projet V3 est inchangé.
    STATUT : synthé mesuré en rendu hors-ligne ; mode instrument testé avec un FAUX Web MIDI. Rien n'a été écouté ni essayé avec un vrai DAW (niveaux S/mesure, pas C/M). */
-const I5 = { snd: 'gts', eng: null, registry: null, runtime: null, params: {}, previewMaster: null, inst: null, learn: null, log: [], tab: 'kick', meterOk: false };
+const I5 = { snd: 'gts', eng: null, registry: null, runtime: null, params: {}, previewMaster: null, previewVol: null, inst: null, learn: null, log: [], tab: 'kick', meterOk: false };
 const I5_SKIN_KEY = 'gts3-skin', I5_SND_KEY = 'gts3-sound', I5_INST_KEY = 'gts3-inst';
 const i5Load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
 const i5Store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
@@ -39,13 +39,14 @@ function i5EnsurePreviewBus() {
   if (!I5.previewMaster) {
     I5.previewMaster = ac.createGain();
     I5.previewMaster.gain.value = fx.vol;
+    I5.previewVol = Number(fx.vol);
     I5.previewMaster.connect(ac.destination);
   }
   return I5.previewMaster;
 }
 function i5Engine() {
   if (!ac) initAudio();
-  if (!I5.eng) { I5.eng = GTS3.synth.create(ac, { params: I5.params, ccMap: I5.inst.ccMap }); I5.eng.out.connect(i5EnsurePreviewBus()); i5ApplyPreviewFx();
+  if (!I5.eng) { I5.eng = GTS3.synth.create(ac, { params: I5.params, ccMap: I5.inst.ccMap }); I5.eng.out.connect(i5EnsurePreviewBus()); i5ApplyPreviewVolume(); i5ApplyPreviewOverlays();
     try { if (ac.renderCapacity) { ac.renderCapacity.addEventListener('update', e => { I5D.cpuAvg = e.averageLoad; I5D.cpuPeak = e.peakLoad; I5D.underrun = e.underrunRatio; }); ac.renderCapacity.start({ updateInterval: 1 }); } } catch (e) { } }
   if (!I5.registry || !I5.runtime) {
     I5.registry = GTS3.createInstrumentRegistry();
@@ -59,27 +60,42 @@ function i5Engine() {
   }
   return I5.eng;
 }
-/* Macros « Son de l'écoute » : valeurs globales d'aperçu, indépendantes des contrôles de façade détaillés. */
-function i5ApplyPreviewFx() {
-  if (!ac) return; // conserver l'initialisation audio paresseuse du moteur historique
-  const master = i5EnsurePreviewBus();
-  master.gain.value = fx.vol;
-  const values = {
-    'acid.cut': { value: fx.cut, neutral: 0.5 },
-    'acid.res': { value: fx.res, neutral: 0.55 },
-    'lead.dly': { value: fx.dly, neutral: 0.25 }
-  };
-  if (I5.eng) Object.keys(values).forEach(id => {
-    const item = values[id], value = Number(item.value);
+/* Macros « Son de l'écoute » : volume global et overlays instrumentaux appliqués séparément. */
+const I5_PREVIEW_IDS = [['acid.cut', 'cut', 0.5], ['acid.res', 'res', 0.55], ['lead.dly', 'dly', 0.25]];
+function i5PreviewPatch() {
+  const patch = {};
+  I5_PREVIEW_IDS.forEach(([id, key, neutral]) => {
+    const value = Number(fx[key]);
     if (!Number.isFinite(value)) return;
-    if (Math.abs(value - item.neutral) < 1e-8) I5.eng.clearPreviewParam(id);
-    else I5.eng.setPreviewParam(id, value);
+    patch[id] = Math.abs(value - neutral) < 1e-8 ? null : value;
+  });
+  return patch;
+}
+function i5ApplyPreviewVolume() {
+  if (!ac) return;
+  const master = i5EnsurePreviewBus(), value = Number(fx.vol);
+  if (!Number.isFinite(value) || I5.previewVol === value) return;
+  master.gain.value = value;
+  I5.previewVol = value;
+}
+function i5ApplyPreviewOverlays() {
+  if (!ac || !I5.eng) return;
+  const patch = i5PreviewPatch();
+  if (typeof I5.eng.setPreviewParams === 'function') { I5.eng.setPreviewParams(patch); return; }
+  I5_PREVIEW_IDS.forEach(([id]) => {
+    if (!(id in patch)) return;
+    const current = I5.eng.getPreviewParam(id), wanted = patch[id];
+    if (wanted === null) { if (current !== undefined) I5.eng.clearPreviewParam(id); }
+    else if (current !== wanted) I5.eng.setPreviewParam(id, wanted);
   });
 }
+// Compatibilité pour les éventuels outils externes qui appelaient l'ancien nom.
+function i5ApplyPreviewFx() { i5ApplyPreviewVolume(); i5ApplyPreviewOverlays(); }
 const i5PreviousSyncFx = syncFx;
 syncFx = function () {
   i5PreviousSyncFx();
-  i5ApplyPreviewFx();
+  i5ApplyPreviewVolume();
+  i5ApplyPreviewOverlays();
   if (typeof v3DualApplyPreviewFx === 'function') v3DualApplyPreviewFx();
 };
 const i5Targets = () => { const t = new Set(); if (I5.inst && I5.inst.enabled && I5.inst.takeover) Object.keys(I5.inst.map).forEach(c => { const v = I5.inst.map[c]; if (v === 'drums') ['kick', 'clap', 'hat', 'perc'].forEach(x => t.add(x)); else if (v) t.add(v); }); return t; };
