@@ -8,6 +8,7 @@ on:
       - architecture/core-ghi-foundation-2026-12-23
       - feat/drum-engines-mobile-efficiency-2026-12-25
       - feat/ableton-midi-preview-2026-12-27
+      - fix/v3-midi-hot-port-lifecycle-2026-12-27
       - feat/drum-engine-808-core-2026-12-25
       - feat/plc1-acid-disposal-report-2026-12-26
       - fix/v2-guard-ui2-v3-marker-2026-12-27
