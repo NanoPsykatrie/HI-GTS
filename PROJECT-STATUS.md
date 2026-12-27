@@ -25,7 +25,7 @@ See [CURRENT-BUILD-CANDIDATE.md](00-START-HERE/CURRENT-BUILD-CANDIDATE.md) for t
 | Component | Current state | Evidence / limits |
 |---|---|---|
 | CORE / V2.2 | Compatibility preservation remains mandatory | PR #74/#75 inherit a red `v2-intact` marker guard for `src/ui2.js`. Do not claim full V2.2 preservation until the correct baseline/marker contract is resolved and required CI is green. |
-| Dual Acid | Pattern-link correction proposed in PR #75; SA3 RAF invalidation in PR #74 | PR #75 reports grid-to-V3 pattern sync for linked pairs and a readable Evolution lock. Local test report: 53 pass / 1 inherited guard failure. GitHub CI for #75 not yet verified here. |
+| Dual Acid | Pattern-link correction proposed in PR #75; SA3 RAF invalidation in PR #74 | Exact-SHA run #144: Dual Acid browser 13/13 and grid-sync browser suite passed; full workflow remains red only on the `ui2.js` marker guard. Save/reload, Evolution behavior and studio/audio/MIDI remain unaccepted. |
 | Preview / Acid controls | Separate V2 audio engine and V3 preview routing proposed in PR #72 | PR #72 head is `10465554fe23c3d3f9fb63769dd72c542aaf3961`; its own validation status must be checked against the exact run before acceptance. |
 | HI-GTS / GHI | Algorithmic core and integration work exist across prior branches | Do not infer the current candidate has full GHI production acceptance from historical tests. |
 | Event Pipeline / instrument runtime | Experimental architecture and runtime branches remain separate | Not evidence of a complete live scheduler path unless the exact branch and integration tests demonstrate it. |
