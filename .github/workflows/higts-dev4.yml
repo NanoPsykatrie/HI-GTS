@@ -20,6 +20,7 @@ on:
       - integration/higts-dev3-ghi
       - feat/dual-acid-p0-p1-2026-12
       - fix/preview-controls-routing-2026-12-27
+      - fix/dual-acid-raf-invalidation-2026-12-27
       - feat/drum-engines-mobile-efficiency-2026-12-25
     paths:
       - 'workbench/higts-dev4/**'
