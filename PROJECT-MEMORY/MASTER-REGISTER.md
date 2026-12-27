@@ -613,7 +613,7 @@ Après le run #143, comparaison directe du fichier `workbench/higts-dev4/src/ui2
 **PR #76 — ancre documentaire proposée :**
 - PR Draft #76 : `docs/current-build-entry-and-convergence-2026-12-27` → `main`.
 - Ajoute `00-START-HERE/CURRENT-BUILD-CANDIDATE.md`, actualise `PROJECT-STATUS.md`, `00-START-HERE/WORK-QUEUE.md` et le README racine.
-- Head actuel après correctifs documentaires : `9c2622d1131c0ee23dd942a9e7ef4eb1ed29393e`.
+- Head actuel après correctifs documentaires et clarification de la chaîne/visibilité : `a9b43e50816dbce9c44540d8121f8be6c46c47d7` (PR #76).
 - **Important :** PR #76 n'étant pas fusionnée, l'ancre n'est pas encore visible depuis un clone de `main`. Aucun merge n'a été fait. Le point d'entrée existe dans la branche/PR de documentation, pas encore dans la branche par défaut.
 - Aucun tag Git immuable n'a été créé : les outils GitHub disponibles dans cette session ne fournissent pas d'action de création de tag/ref. Le SHA complet reste la référence exacte. Ne pas présenter une branche candidate comme un tag immuable.
 - Aucun draft n'a été fermé, aucune licence ajoutée, aucune baseline promue.
