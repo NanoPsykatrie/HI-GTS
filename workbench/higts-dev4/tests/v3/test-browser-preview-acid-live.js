@@ -1,0 +1,130 @@
+#!/usr/bin/env node
+'use strict';
+/* Régression D72-01 : les overlays live ne doivent jamais détruire l'enveloppe Acid. */
+const { chromium } = require('playwright');
+const path = require('path');
+let pass = 0, fail = 0;
+const ok = (value, label) => { if (value) { pass++; console.log('ok     ' + label); } else { fail++; console.error('ÉCHEC  ' + label); } };
+const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
+(async () => {
+  const browser = await chromium.launch();
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(URL);
+  await page.waitForSelector('#i5panel');
+  const result = await page.evaluate(() => {
+    I5.snd = 'gts';
+    if (!ac) initAudio();
+    const engine = i5Engine();
+    const now = ac.currentTime;
+    engine.noteOn('acid', 60, 112, now + 0.12);
+    const nodes = engine._acidNodes();
+    if (!nodes || !nodes.cutSrc || !nodes.envSrc) throw new Error('Acid split sources unavailable');
+    const events = [];
+    const methods = ['cancelScheduledValues', 'setValueAtTime', 'setTargetAtTime', 'linearRampToValueAtTime', 'exponentialRampToValueAtTime'];
+    const watch = (param, name) => methods.forEach(method => {
+      const original = param[method].bind(param);
+      param[method] = (...args) => { events.push({ name, method, args }); return original(...args); };
+    });
+    watch(nodes.cutSrc.offset, 'cut');
+    watch(nodes.envSrc.offset, 'env');
+    watch(nodes.f1.Q, 'q1');
+    watch(nodes.f2.Q, 'q2');
+
+    engine.setPreviewParams({ 'acid.cut': 0.82, 'acid.res': 0.72, 'lead.dly': 0.61 }, now + 0.18);
+    const first = events.slice();
+    const firstCut = first.filter(e => e.name === 'cut');
+    const firstEnv = first.filter(e => e.name === 'env');
+    const firstQ = first.filter(e => e.name === 'q1' || e.name === 'q2');
+    events.length = 0;
+
+    for (let i = 0; i < 10; i++) {
+      engine.setPreviewParams({ 'acid.cut': 0.82, 'acid.res': 0.72, 'lead.dly': 0.61 }, now + 0.2 + i * 0.001);
+    }
+    const idempotentCount = events.length;
+    events.length = 0;
+
+    engine.setPreviewParam('acid.cut', 0.31, now + 0.25);
+    const cutoffOnly = events.slice();
+    events.length = 0;
+    engine.setPreviewParam('acid.res', 0.44, now + 0.26);
+    const resonanceOnly = events.slice();
+    events.length = 0;
+
+    // Volume et BPM appellent syncFx dans l'UI historique : aucun de ces gestes
+    // ne doit écrire sur les paramètres Acid d'un moteur déjà actif.
+    fx.vol = Math.max(0.01, Number(fx.vol) - 0.07);
+    syncFx();
+    S.bpm = Math.min(220, S.bpm + 1);
+    syncFx();
+    const volumeBpmCount = events.length;
+    events.length = 0;
+
+    // Le changement de cutoff après programmation d'une note lookahead ne doit
+    // ni annuler ni réécrire l'enveloppe déjà planifiée sur envSrc.
+    const future = ac.currentTime + 0.6;
+    engine.trigger({ id: 'acid', note: 64, vel: 105, dur: 0.5, acc: true, slideIn: false }, future, 0.125);
+    events.length = 0;
+    engine.setPreviewParam('acid.cut', 0.67, future - 0.08);
+    const lookaheadEnvEvents = events.filter(e => e.name === 'env').length;
+    const lookaheadCutEvents = events.filter(e => e.name === 'cut').length;
+    events.length = 0;
+
+    // CC sous overlay modifie le paramètre stocké mais ne doit pas toucher le
+    // cutoff effectif ; le clear révèle ensuite le paramètre stocké.
+    engine.cc('acid', 74, 91);
+    const ccWithOverlay = events.length;
+    events.length = 0;
+    engine.clearPreviewParam('acid.cut');
+    const clearCut = events.filter(e => e.name === 'cut').length;
+    const clearEnv = events.filter(e => e.name === 'env').length;
+
+    const storedCutAfterCC = engine.getParam('acid.cut');
+    const previewAfterClear = engine.getPreviewParam('acid.cut');
+    const saved = JSON.stringify(engine.getParams());
+    engine.setPreviewParam('acid.cut', 0.22);
+    const savedAfterPreview = JSON.stringify(engine.getParams());
+
+    const a = nodes.cutSrc, b = nodes.envSrc;
+    let aStop = 0, aDisconnect = 0, bStop = 0, bDisconnect = 0;
+    const stopA = a.stop.bind(a), discA = a.disconnect.bind(a);
+    const stopB = b.stop.bind(b), discB = b.disconnect.bind(b);
+    a.stop = (...args) => { aStop++; return stopA(...args); };
+    a.disconnect = (...args) => { aDisconnect++; return discA(...args); };
+    b.stop = (...args) => { bStop++; return stopB(...args); };
+    b.disconnect = (...args) => { bDisconnect++; return discB(...args); };
+    engine.dispose();
+    return {
+      firstCut: firstCut.length, firstEnv: firstEnv.length, firstQ: firstQ.length,
+      idempotentCount,
+      cutoffOnlyNames: [...new Set(cutoffOnly.map(e => e.name))],
+      resonanceOnlyNames: [...new Set(resonanceOnly.map(e => e.name))],
+      volumeBpmCount, lookaheadEnvEvents, lookaheadCutEvents, ccWithOverlay,
+      clearCut, clearEnv, storedCutAfterCC, previewAfterClear,
+      projectParamsUnchanged: saved === savedAfterPreview,
+      disposedSources: [aStop, aDisconnect, bStop, bDisconnect],
+      disposedNodesGone: engine._acidNodes() === null
+    };
+  });
+  ok(result.firstCut > 0 && result.firstEnv === 0 && result.firstQ > 0,
+    'Cutoff/Résonance modifient leurs propres paramètres sans toucher à envSrc');
+  ok(result.idempotentCount === 0, '10 réapplications identiques ne génèrent aucun événement AudioParam Acid');
+  ok(result.cutoffOnlyNames.includes('cut') && !result.cutoffOnlyNames.includes('env') && !result.cutoffOnlyNames.includes('q1') && !result.cutoffOnlyNames.includes('q2'),
+    'Un changement réel de Cutoff ne touche que cutSrc');
+  ok(result.resonanceOnlyNames.includes('q1') && result.resonanceOnlyNames.includes('q2') && !result.resonanceOnlyNames.includes('cut') && !result.resonanceOnlyNames.includes('env'),
+    'Un changement réel de Résonance ne touche que les deux Q');
+  ok(result.volumeBpmCount === 0, 'Volume et BPM n’écrivent aucun AudioParam Acid');
+  ok(result.lookaheadEnvEvents === 0 && result.lookaheadCutEvents > 0, 'Un changement live préserve l’enveloppe d’une note déjà planifiée');
+  ok(result.ccWithOverlay === 0 && result.clearCut > 0 && result.clearEnv === 0,
+    'CC sous overlay reste masqué, puis clear révèle le cutoff sans détruire l’enveloppe');
+  ok(result.previewAfterClear === undefined && result.storedCutAfterCC > 0.7,
+    'Le CC met à jour le paramètre persistant et le clear supprime seulement l’overlay');
+  ok(result.projectParamsUnchanged, 'Les overlays de preview ne modifient pas les paramètres sérialisables du moteur');
+  ok(result.disposedSources.every(n => n > 0) && result.disposedNodesGone,
+    'dispose arrête et déconnecte les deux sources Acid');
+  ok(errors.length === 0, 'aucune erreur JavaScript' + (errors.length ? ' : ' + errors.join(' | ') : ''));
+  await browser.close();
+  console.log(fail ? fail + ' échec(s) sur ' + (pass + fail) : 'tout est vert (' + pass + ')');
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error('ERREUR navigateur Acid preview : ' + (e.stack || e)); process.exit(2); });
