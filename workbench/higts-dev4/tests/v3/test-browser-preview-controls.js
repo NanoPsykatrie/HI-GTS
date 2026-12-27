@@ -21,26 +21,32 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     const originalConnect = AudioNode.prototype.connect;
     window.__previewBusConnections = [];
     AudioNode.prototype.connect = function (destination, ...args) {
-      if (destination === previewMaster) window.__previewBusConnections.push(this);
+      if (destination === I5.previewMaster) window.__previewBusConnections.push(this);
       return originalConnect.call(this, destination, ...args);
     };
     fx.cut = 0.83; fx.res = 0.71; fx.dly = 0.62; fx.vol = 0.43;
     syncFx();
     const engine = i5Engine();
     return {
-      cut: engine.getParam('acid.cut'),
-      res: engine.getParam('acid.res'),
-      leadDelaySend: engine.getParam('lead.dly'),
-      previewVolume: previewMaster.gain.value,
+      cut: engine.getPreviewParam('acid.cut'),
+      res: engine.getPreviewParam('acid.res'),
+      leadDelaySend: engine.getPreviewParam('lead.dly'),
+      storedCut: engine.getParam('acid.cut'),
+      storedRes: engine.getParam('acid.res'),
+      storedLeadDelay: engine.getParam('lead.dly'),
+      previewVolume: I5.previewMaster.gain.value,
+      legacyV2Volume: bus.gain.value,
       outputUsesPreviewBus: window.__previewBusConnections.includes(engine.out)
     };
   });
   ok(Math.abs(gts.cut - 0.83) < 1e-8 && Math.abs(gts.res - 0.71) < 1e-8,
-    'Cutoff acid et Résonance appliqués au moteur GTS Synth');
+    'Cutoff/Résonance appliqués comme surcouche au moteur GTS Synth');
   ok(Math.abs(gts.leadDelaySend - 0.62) < 1e-8,
-    'Delay lead appliqué à l’envoi delay du lead GTS Synth');
-  ok(Math.abs(gts.previewVolume - 0.43) < 1e-8 && gts.outputUsesPreviewBus,
-    'Volume global appliqué et sortie GTS Synth routée dans le master d’écoute');
+    'Delay lead appliqué comme surcouche à l’envoi delay du lead GTS Synth');
+  ok(Math.abs(gts.storedCut - 0.38) < 1e-8 && Math.abs(gts.storedRes - 0.6) < 1e-8 && Math.abs(gts.storedLeadDelay - 0.4) < 1e-8,
+    'Les macros ne remplacent pas les paramètres de preset GTS Synth');
+  ok(Math.abs(gts.previewVolume - 0.43) < 1e-8 && gts.outputUsesPreviewBus && Math.abs(gts.legacyV2Volume - 0.43) < 1e-8,
+    'V2 et V3 ont des bus master séparés, chacun piloté par le volume d’écoute');
 
   const dual = await page.evaluate(() => {
     I5.snd = 'v2';
@@ -51,20 +57,22 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     syncFx();
     const values = V3DUAL.manager.list().map(host => {
       const engine = V3DUAL.manager.get(host.instanceId).engine;
-      return { cut: engine.getParam('acid.cut'), res: engine.getParam('acid.res') };
+      return { cut: engine.getParam('acid.cut'), res: engine.getParam('acid.res'), previewCut: engine.getPreviewParam('acid.cut'), previewRes: engine.getPreviewParam('acid.res') };
     });
     return {
       ready: hydrated && V3DUAL.ready,
       count: values.length,
       values,
-      previewVolume: previewMaster.gain.value,
+      previewVolume: I5.previewMaster.gain.value,
       runtimeOutputUsesPreviewBus: window.__previewBusConnections.length >= 2
     };
   });
   ok(dual.ready && dual.count === 2, 'Dual Acid hydraté avec deux instances actives');
-  ok(dual.values.every(v => Math.abs(v.cut - 0.27) < 1e-8 && Math.abs(v.res - 0.93) < 1e-8),
-    'Cutoff acid et Résonance appliqués aux deux instances Dual Acid');
-  ok(Math.abs(dual.previewVolume - 0.29) < 1e-8 && dual.runtimeOutputUsesPreviewBus,
+  ok(dual.values[0].cut === 0.68 && dual.values[1].cut === 0.32 && dual.values.every(v => Math.abs(v.res - 0.6) < 1e-8),
+    'Les paramètres persistés des deux instances Dual Acid restent distincts et inchangés');
+  ok(dual.values.every(v => Math.abs(v.previewCut - 0.27) < 1e-8 && Math.abs(v.previewRes - 0.93) < 1e-8),
+    'Cutoff/Résonance globaux appliqués en surcouche aux deux instances Dual Acid');
+  ok(Math.abs(dual.previewVolume - 0.29) < 1e-8 && dual.runtimeOutputUsesPreviewBus && Math.abs(bus.gain.value - 0.29) < 1e-8,
     'Volume global appliqué au master commun des instances Dual Acid');
 
   ok(errors.length === 0, 'aucune erreur JavaScript' + (errors.length ? ' : ' + errors.join(' | ') : ''));

@@ -43,6 +43,8 @@ GTS3.synth = (function () {
     const ccMap = Object.assign({}, DEFAULT_CCMAP, o.ccMap || {});
     const g = () => ac.createGain(), sr = ac.sampleRate;
     const p = id => P[id];
+    const PREVIEW = Object.create(null);
+    const effective = id => Object.prototype.hasOwnProperty.call(PREVIEW, id) ? PREVIEW[id] : P[id];
     const state = { sd: .125, bend: { acid: 0, lead: 0 }, mod: { acid: 0, lead: 0 }, ccVal: {} };
     let disposed = false;
     const assertActive = () => { if (disposed) throw new Error('GTS synth instance disposed'); };
@@ -161,18 +163,18 @@ GTS3.synth = (function () {
       A = { o1, o2, g1, g2, f1, f2, cs, amp, ws, pre, cmp, cur: null, gateOff: -1, notes: [], lvl: 0 };
       return A;
     }
-    const acidBase = () => expmap(70, 5000, clamp(p('acid.cut') + state.mod.acid * p('acid.mod') * .6, 0, 1));
+    const acidBase = () => expmap(70, 5000, clamp(effective('acid.cut') + state.mod.acid * p('acid.mod') * .6, 0, 1));
     function acidLive(t) {                                             // cutoff / résonance modifiés PENDANT une note : appliqués tout de suite (avant : à la note suivante seulement)
       if (!A || (A.gateOff !== Infinity && t >= A.gateOff)) return;           // porte ouverte MAINTENANT (gateOff est posé à la PLANIFICATION : une note du séquenceur a déjà un gateOff futur)
       A.cs.offset.cancelScheduledValues(t); A.cs.offset.setTargetAtTime(acidBase(), t, .03);
-      A.f1.Q.setTargetAtTime(p('acid.res') * 21, t, .01); A.f2.Q.setTargetAtTime(p('acid.res') * 5, t, .01);
+      A.f1.Q.setTargetAtTime(effective('acid.res') * 21, t, .01); A.f2.Q.setTargetAtTime(effective('acid.res') * 5, t, .01);
     }
     function acidOn(t, midi, vel, acc, slide) {
       const a = ensureAcid(), k = id => p('acid.' + id), f = hz(midi), mod = state.mod.acid, wave = k('wave');
       const base = acidBase(), boost = acc ? 1 + k('accent') * .9 : 1;
       const peak = Math.min(base * Math.pow(2, k('envmod') * 4 * boost * (.55 + .45 * vel / 127)), 15000);   // dev.3 : l'enveloppe monte de N OCTAVES au-dessus du cutoff (avant : + N × 7000 Hz absolus, qui écrasaient le réglage du cutoff)
       const dec = acc ? Math.min(k('decay'), .22) : k('decay'), tau = dec / 3;
-      a.f1.Q.setTargetAtTime(k('res') * 21, t, .004); a.f2.Q.setTargetAtTime(k('res') * 5, t, .004);   // lissé : un saut de Q sur un filtre très résonant clique
+      a.f1.Q.setTargetAtTime(effective('acid.res') * 21, t, .004); a.f2.Q.setTargetAtTime(effective('acid.res') * 5, t, .004);   // lissé : un saut de Q sur un filtre très résonant clique
       a.g1.gain.setValueAtTime(.5 * (1 - wave * .6), t); a.g2.gain.setValueAtTime(.32 * wave, t);
       const legato = slide && a.cur !== null && t < a.gateOff + .002;
       [a.o1, a.o2].forEach(o => { o.frequency.cancelScheduledValues(t); if (legato) { o.frequency.setTargetAtTime(f, t, k('slide') / 3000); } else o.frequency.setValueAtTime(f, t); });
@@ -317,7 +319,7 @@ GTS3.synth = (function () {
       if (strip) {
         if (key === 'level') strip.lvl.gain.setTargetAtTime(p(id), t, .02);
         else if (key === 'pan' && strip.pan.pan) strip.pan.pan.setTargetAtTime(p(id), t, .02);
-        else if (key === 'dly') strip.sd.gain.setTargetAtTime(p(id), t, .02);
+        else if (key === 'dly') strip.sd.gain.setTargetAtTime(effective(id), t, .02);
         else if (key === 'rev') strip.sr.gain.setTargetAtTime(p(id), t, .02);
       }
       if (group === 'fx') {
@@ -352,10 +354,22 @@ GTS3.synth = (function () {
       if (!key) return false; let id = target + '.' + key; if (!BYID[id]) return false;
       return setParam(id, fromNorm(BYID[id], val / 127));
     }
+    function setPreviewParam(id, v, when) {
+      assertActive();
+      if (id !== 'acid.cut' && id !== 'acid.res' && id !== 'lead.dly') return false;
+      const spec = BYID[id];
+      if (!Number.isFinite(+v)) return false;
+      PREVIEW[id] = clamp(+v, spec.min, spec.max);
+      const t = when === undefined || when === null ? ac.currentTime : Math.max(ac.currentTime, Number(when) || 0);
+      if (id === 'acid.cut' || id === 'acid.res') acidLive(t);
+      else strips.lead.sd.gain.setTargetAtTime(PREVIEW[id], t, .02);
+      return true;
+    }
+    function getPreviewParam(id) { return Object.prototype.hasOwnProperty.call(PREVIEW, id) ? PREVIEW[id] : undefined; }
     function getParam(id) { return Object.prototype.hasOwnProperty.call(BYID, id) ? P[id] : undefined; }
     function getParams() { return Object.assign({}, P); }
     applyAll(ac.currentTime, true);
-    return { out, analyser, SCHEMA, P, ccMap, trigger, noteOn, noteOff, allNotesOff, pitchBend, modWheel, setParam, getParam, getParams, cc, setStep, dispose, state,
+    return { out, analyser, SCHEMA, P, ccMap, trigger, noteOn, noteOff, allNotesOff, pitchBend, modWheel, setParam, setPreviewParam, getPreviewParam, getParam, getParams, cc, setStep, dispose, state,
       get disposed() { return disposed; },
       _voices: { kick, clap, hat, perc }, _nodes: { mixBus, satPre, sat, dcOut, comp, outG, lim, clip, fin, strips, dRet, rRet } };
   }

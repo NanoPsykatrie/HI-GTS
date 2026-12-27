@@ -1,5 +1,5 @@
 /* ---------- Écoute : synthés Web Audio + scheduler + sortie MIDI ---------- */
-let ac=null,bus=null,previewMaster=null,noiseBuf=null,dlySend=null,dlNode=null;
+let ac=null,bus=null,noiseBuf=null,dlySend=null,dlNode=null;
 const fx={cut:.5,res:.55,dly:.25,vol:.8};
 let midiOut=null,internal=true,playing=false,tick=0,nextT=0,timer=null,uiDirty=false;
 const pq=[];
@@ -10,8 +10,7 @@ function initAudio(){
   ac=new(window.AudioContext||window.webkitAudioContext)();
   const comp=ac.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=6;comp.attack.value=.003;comp.release.value=.12;
   const sh=ac.createWaveShaper(),c=new Float32Array(1024);for(let i=0;i<1024;i++)c[i]=Math.tanh((i/512-1)*1.8);sh.curve=c;
-  bus=ac.createGain();bus.gain.value=1;bus.connect(sh);sh.connect(comp);
-  previewMaster=ac.createGain();previewMaster.gain.value=fx.vol;comp.connect(previewMaster);previewMaster.connect(ac.destination);
+  bus=ac.createGain();bus.gain.value=fx.vol;bus.connect(sh);sh.connect(comp);comp.connect(ac.destination);
   noiseBuf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);
   const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
   dlNode=ac.createDelay(2);const fb=ac.createGain();fb.gain.value=.45;dlNode.connect(fb);fb.connect(dlNode);
@@ -20,11 +19,8 @@ function initAudio(){
 }
 function syncFx(){
   if(!ac)return;
-  previewMaster.gain.value=fx.vol;dlySend.gain.value=fx.dly;
+  bus.gain.value=fx.vol;dlySend.gain.value=fx.dly;
   dlNode.delayTime.setTargetAtTime(Math.min(1.9,3*stepSec(S.bpm)),ac.currentTime,.05);
-  /* Les macros d'écoute pilotent aussi le moteur GTS et les instances Dual Acid. */
-  if (typeof i5ApplyPreviewFx === 'function') i5ApplyPreviewFx();
-  if (typeof v3DualApplyPreviewFx === 'function') v3DualApplyPreviewFx();
 }
 const nz=(t,d)=>{const s=ac.createBufferSource();s.buffer=noiseBuf;s.loop=true;s.start(t,Math.random());s.stop(t+d);return s;};
 function filt(type,f,q){const b=ac.createBiquadFilter();b.type=type;b.frequency.value=f;if(q)b.Q.value=q;return b;}

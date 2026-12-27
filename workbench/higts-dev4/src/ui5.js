@@ -2,7 +2,7 @@
    Fichier NOUVEAU. Le moteur V2 (audio.js) n'est pas modifié : `voice` est ENVELOPPÉE (comme ui4.js enveloppe scheduleTick). Les réglages de son, d'instrument et de skin
    sont des préférences d'ordinateur (localStorage, jamais le projet) : le format de projet V3 est inchangé.
    STATUT : synthé mesuré en rendu hors-ligne ; mode instrument testé avec un FAUX Web MIDI. Rien n'a été écouté ni essayé avec un vrai DAW (niveaux S/mesure, pas C/M). */
-const I5 = { snd: 'gts', eng: null, registry: null, runtime: null, params: {}, inst: null, learn: null, log: [], tab: 'kick', meterOk: false };
+const I5 = { snd: 'gts', eng: null, registry: null, runtime: null, params: {}, previewMaster: null, inst: null, learn: null, log: [], tab: 'kick', meterOk: false };
 const I5_SKIN_KEY = 'gts3-skin', I5_SND_KEY = 'gts3-sound', I5_INST_KEY = 'gts3-inst';
 const i5Load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
 const i5Store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
@@ -34,9 +34,18 @@ function i5Diag() {                                                             
   r.push('notes envoyées en retard : ' + I5D.late + ' / ' + I5D.events + (I5D.late ? ' (retard max ' + I5D.maxLateMs.toFixed(0) + ' ms)' : ''));
   return r.join('  |  ');
 }
+function i5EnsurePreviewBus() {
+  if (!ac) initAudio();
+  if (!I5.previewMaster) {
+    I5.previewMaster = ac.createGain();
+    I5.previewMaster.gain.value = fx.vol;
+    I5.previewMaster.connect(ac.destination);
+  }
+  return I5.previewMaster;
+}
 function i5Engine() {
   if (!ac) initAudio();
-  if (!I5.eng) { I5.eng = GTS3.synth.create(ac, { params: I5.params, ccMap: I5.inst.ccMap }); I5.eng.out.connect(previewMaster); i5ApplyPreviewFx();
+  if (!I5.eng) { I5.eng = GTS3.synth.create(ac, { params: I5.params, ccMap: I5.inst.ccMap }); I5.eng.out.connect(i5EnsurePreviewBus()); i5ApplyPreviewFx();
     try { if (ac.renderCapacity) { ac.renderCapacity.addEventListener('update', e => { I5D.cpuAvg = e.averageLoad; I5D.cpuPeak = e.peakLoad; I5D.underrun = e.underrunRatio; }); ac.renderCapacity.start({ updateInterval: 1 }); } } catch (e) { } }
   if (!I5.registry || !I5.runtime) {
     I5.registry = GTS3.createInstrumentRegistry();
@@ -52,15 +61,22 @@ function i5Engine() {
 }
 /* Macros « Son de l'écoute » : valeurs globales d'aperçu, indépendantes des contrôles de façade détaillés. */
 function i5ApplyPreviewFx() {
-  if (!I5.params || typeof I5.params !== 'object') I5.params = {};
+  const master = i5EnsurePreviewBus();
+  master.gain.value = fx.vol;
   const values = { 'acid.cut': fx.cut, 'acid.res': fx.res, 'lead.dly': fx.dly };
-  Object.keys(values).forEach(id => {
-    const value = Number(values[id]);
-    if (!Number.isFinite(value)) return;
-    I5.params[id] = value;
-    if (I5.eng && typeof I5.eng.setParam === 'function') I5.eng.setParam(id, value);
-  });
+  if (I5.eng && typeof I5.eng.setPreviewParam === 'function') {
+    Object.keys(values).forEach(id => {
+      const value = Number(values[id]);
+      if (Number.isFinite(value)) I5.eng.setPreviewParam(id, value);
+    });
+  }
 }
+const i5PreviousSyncFx = syncFx;
+syncFx = function () {
+  i5PreviousSyncFx();
+  i5ApplyPreviewFx();
+  if (typeof v3DualApplyPreviewFx === 'function') v3DualApplyPreviewFx();
+};
 const i5Targets = () => { const t = new Set(); if (I5.inst && I5.inst.enabled && I5.inst.takeover) Object.keys(I5.inst.map).forEach(c => { const v = I5.inst.map[c]; if (v === 'drums') ['kick', 'clap', 'hat', 'perc'].forEach(x => t.add(x)); else if (v) t.add(v); }); return t; };
 const i5_voice = voice;
 voice = function (e, when, sd) {

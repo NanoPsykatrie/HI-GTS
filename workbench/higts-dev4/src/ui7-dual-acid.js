@@ -10,7 +10,7 @@ function v3DualManager() {
       ac,
       createEngine: (ctx) => GTS3.synth.create(ctx),
       paramSchema: GTS3.synth.BYID,
-      destination: previewMaster
+      destination: i5EnsurePreviewBus()
     });
   }
   return V3DUAL.manager;
@@ -57,8 +57,10 @@ function v3DualApplyPreviewFx() {
   if (!V3DUAL.ready || !V3DUAL.manager) return false;
   const hosts = V3DUAL.manager.list();
   hosts.forEach(host => {
-    V3DUAL.manager.setParam(host.instanceId, 'acid.cut', fx.cut);
-    V3DUAL.manager.setParam(host.instanceId, 'acid.res', fx.res);
+    const engine = host.engine;
+    if (!engine || typeof engine.setPreviewParam !== 'function') return;
+    engine.setPreviewParam('acid.cut', fx.cut);
+    engine.setPreviewParam('acid.res', fx.res);
   });
   return true;
 }
