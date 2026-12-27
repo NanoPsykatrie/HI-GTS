@@ -37,7 +37,7 @@ console.log('== V3 MIDI hot-port removal');
   assert.equal(result.errors.length, 0);
   assert.equal(q.pending(), 0);
   assert.equal(q.ledger.some(x => x.port === 'A'), false);
-  assert.equal(calls.filter(x => type(x) === 0x80).length, 3); // scheduled + 2 cleanup Note-Offs
+  assert.equal(calls.filter(x => type(x) === 0x80).length, 2); // 2 cleanup Note-Offs; queued future Note-Off was discarded
   assert.equal(calls.filter(x => type(x) === 0xB0 && x.bytes[1] === 123).length, 16);
   console.log('PASS active notes receive best-effort Note-Off + CC123 before port removal');
 }
