@@ -64,13 +64,17 @@ function i5ApplyPreviewFx() {
   if (!ac) return; // conserver l'initialisation audio paresseuse du moteur historique
   const master = i5EnsurePreviewBus();
   master.gain.value = fx.vol;
-  const values = { 'acid.cut': fx.cut, 'acid.res': fx.res, 'lead.dly': fx.dly };
-  if (I5.eng && typeof I5.eng.setPreviewParam === 'function') {
-    Object.keys(values).forEach(id => {
-      const value = Number(values[id]);
-      if (Number.isFinite(value)) I5.eng.setPreviewParam(id, value);
-    });
-  }
+  const values = {
+    'acid.cut': { value: fx.cut, neutral: 0.5 },
+    'acid.res': { value: fx.res, neutral: 0.55 },
+    'lead.dly': { value: fx.dly, neutral: 0.25 }
+  };
+  if (I5.eng) Object.keys(values).forEach(id => {
+    const item = values[id], value = Number(item.value);
+    if (!Number.isFinite(value)) return;
+    if (Math.abs(value - item.neutral) < 1e-8) I5.eng.clearPreviewParam(id);
+    else I5.eng.setPreviewParam(id, value);
+  });
 }
 const i5PreviousSyncFx = syncFx;
 syncFx = function () {

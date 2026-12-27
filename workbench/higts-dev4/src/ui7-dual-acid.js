@@ -57,10 +57,13 @@ function v3DualApplyPreviewFx() {
   if (!V3DUAL.ready || !V3DUAL.manager) return false;
   const hosts = V3DUAL.manager.list();
   hosts.forEach(host => {
-    const engine = host.engine;
+    const live = V3DUAL.manager.get(host.instanceId);
+    const engine = live && live.engine;
     if (!engine || typeof engine.setPreviewParam !== 'function') return;
-    engine.setPreviewParam('acid.cut', fx.cut);
-    engine.setPreviewParam('acid.res', fx.res);
+    if (Math.abs(fx.cut - 0.5) < 1e-8) engine.clearPreviewParam('acid.cut');
+    else engine.setPreviewParam('acid.cut', fx.cut);
+    if (Math.abs(fx.res - 0.55) < 1e-8) engine.clearPreviewParam('acid.res');
+    else engine.setPreviewParam('acid.res', fx.res);
   });
   return true;
 }

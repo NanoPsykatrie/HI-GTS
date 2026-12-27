@@ -365,11 +365,20 @@ GTS3.synth = (function () {
       else strips.lead.sd.gain.setTargetAtTime(PREVIEW[id], t, .02);
       return true;
     }
+    function clearPreviewParam(id, when) {
+      assertActive();
+      if (!Object.prototype.hasOwnProperty.call(PREVIEW, id)) return true;
+      delete PREVIEW[id];
+      const t = when === undefined || when === null ? ac.currentTime : Math.max(ac.currentTime, Number(when) || 0);
+      if (id === 'acid.cut' || id === 'acid.res') acidLive(t);
+      else if (id === 'lead.dly') strips.lead.sd.gain.setTargetAtTime(P[id], t, .02);
+      return true;
+    }
     function getPreviewParam(id) { return Object.prototype.hasOwnProperty.call(PREVIEW, id) ? PREVIEW[id] : undefined; }
     function getParam(id) { return Object.prototype.hasOwnProperty.call(BYID, id) ? P[id] : undefined; }
     function getParams() { return Object.assign({}, P); }
     applyAll(ac.currentTime, true);
-    return { out, analyser, SCHEMA, P, ccMap, trigger, noteOn, noteOff, allNotesOff, pitchBend, modWheel, setParam, setPreviewParam, getPreviewParam, getParam, getParams, cc, setStep, dispose, state,
+    return { out, analyser, SCHEMA, P, ccMap, trigger, noteOn, noteOff, allNotesOff, pitchBend, modWheel, setParam, setPreviewParam, clearPreviewParam, getPreviewParam, getParam, getParams, cc, setStep, dispose, state,
       get disposed() { return disposed; },
       _voices: { kick, clap, hat, perc }, _nodes: { mixBus, satPre, sat, dcOut, comp, outG, lim, clip, fin, strips, dRet, rRet } };
   }

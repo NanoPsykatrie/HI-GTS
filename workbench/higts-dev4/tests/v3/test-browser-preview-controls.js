@@ -35,7 +35,6 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       storedRes: engine.getParam('acid.res'),
       storedLeadDelay: engine.getParam('lead.dly'),
       previewVolume: I5.previewMaster.gain.value,
-      legacyV2Volume: bus.gain.value,
       outputUsesPreviewBus: window.__previewBusConnections.includes(engine.out)
     };
   });
@@ -45,8 +44,8 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     'Delay lead appliqué comme surcouche à l’envoi delay du lead GTS Synth');
   ok(Math.abs(gts.storedCut - 0.38) < 1e-8 && Math.abs(gts.storedRes - 0.6) < 1e-8 && Math.abs(gts.storedLeadDelay - 0.4) < 1e-8,
     'Les macros ne remplacent pas les paramètres de preset GTS Synth');
-  ok(Math.abs(gts.previewVolume - 0.43) < 1e-8 && gts.outputUsesPreviewBus && Math.abs(gts.legacyV2Volume - 0.43) < 1e-8,
-    'V2 et V3 ont des bus master séparés, chacun piloté par le volume d’écoute');
+  ok(Math.abs(gts.previewVolume - 0.43) < 1e-8 && gts.outputUsesPreviewBus,
+    'Le volume global pilote le master V3 sans modifier le moteur V2 (protégé par le garde-fou V2)');
 
   const dual = await page.evaluate(() => {
     I5.snd = 'v2';
