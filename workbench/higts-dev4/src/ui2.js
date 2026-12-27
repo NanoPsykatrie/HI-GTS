@@ -123,7 +123,7 @@ function bindPanels(){
   $('undo').onclick=undo;$('redo').onclick=redo;
   $('bars').onchange=updCycle;
   $('evoAmt').oninput=e=>{S.evo.amt=+e.target.value/100;$('evoAmtV').textContent=e.target.value+" %";changed();};
-  ['cut','res','dly','vol'].forEach(k=>{$(k).value=Math.round(fx[k]*100);$(k).oninput=e=>{fx[k]=+e.target.value/100;syncFx();};});
+  ['cut','res','dly','vol'].forEach(k=>{$(k).value=Math.round(fx[k]*100);$(k).oninput=e=>{fx[k]=+e.target.value/100;if((k==='cut'||k==='res')&&typeof i5FxControlChanged==='function')i5FxControlChanged(k,fx[k]);syncFx();};});
   $('expMid').onclick=async()=>{
     const bars=$('bars').value==='cycle'?cycleBars(S):+$('bars').value;
     if(bars>256){msg("Le cycle exact dépasse 256 mesures : raccourcis une longueur de piste ou mets une piste en Mute.");return;}
