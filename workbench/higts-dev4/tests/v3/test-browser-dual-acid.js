@@ -46,6 +46,30 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
   await page.locator('#play').click();
   await page.waitForFunction(() => V3DUAL.ready && V3DUAL.manager && V3DUAL.manager.list().length === 2, null, { timeout: 8000 });
   await page.waitForFunction(() => I5 && I5.eng && I5.runtime && typeof I5.runtime.processEvents === 'function', null, { timeout: 8000 });
+  /* Regression SA3 : une écriture RAF de l'ancien état ne doit pas atteindre
+     le runtime reconstruit par Undo/restoreState, même si l'instanceId est réutilisé. */
+  const staleWrite = await page.evaluate(() => {
+    const id = S.v3instances[0].instanceId;
+    const restored = JSON.parse(JSON.stringify(S));
+    restored.v3instances.find(x => x.instanceId === id).params['acid.cut'] = 0.40;
+    v3DualUpdate(id, 'acid.cut', 0.91);
+    const queued = V3DUAL.pending.size === 1 && !!V3DUAL.frame;
+    restoreState(JSON.stringify(restored));
+    return { queued, ready: V3DUAL.ready, pending: V3DUAL.pending.size, frame: V3DUAL.frame };
+  });
+  await page.waitForTimeout(60);
+  const staleResult = await page.evaluate(() => {
+    const id = S.v3instances[0].instanceId;
+    const host = V3DUAL.manager.get(id);
+    return { model: S.v3instances[0].params['acid.cut'], engine: host && host.engine.getParam('acid.cut'),
+      pending: V3DUAL.pending.size, frame: V3DUAL.frame };
+  });
+  ok(staleWrite.queued && staleWrite.ready && staleWrite.pending === 0 && staleWrite.frame === 0 &&
+      Math.abs(staleResult.model - 0.40) < 1e-8 && Math.abs(staleResult.engine - 0.40) < 1e-8 &&
+      staleResult.pending === 0 && staleResult.frame === 0,
+    'restoreState avec instanceId réutilisé : ancienne écriture RAF invalidée, modèle et moteur restent à .40');
+  await page.locator('#play').click();
+  await page.waitForFunction(() => V3DUAL.ready && V3DUAL.manager && V3DUAL.manager.list().length === 2, null, { timeout: 8000 });
   await page.evaluate(() => {
     window.__dualMidiProbe = { generated: 0, midiSendCalls: 0, legacyAcidAudio: 0 };
     const originalTickEvents = tickEvents;
