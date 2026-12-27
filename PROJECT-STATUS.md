@@ -13,7 +13,7 @@ Last reviewed: 2026-12-27 (convergence update). This is a conservative evidence 
 - Browser entry: `workbench/higts-dev4/index.html` (generated; rebuild from source first).
 - Start instructions and requirements: `workbench/higts-dev4/README.md`.
 - Local test evidence reported in PR #75: two complete runs passed; a further run was interrupted; the recorded full result is **53 passed / 1 failed**, with the single failure in the inherited `v2-intact` guard for `src/ui2.js`.
-- PR #75 has no verified GitHub Actions result recorded here at this update. Do not treat the local report as CI.
+- PR #75 exact-SHA GitHub Actions run #144 (ID `52178239713`, event `push`, associated with PR #75) is verified: overall **FAIL** on the single `v2-intact` `src/ui2.js` marker-guard failure. `v3-browser-dual-acid` passed 13/13; new `v3-browser-dual-grid` passed; all other listed suites passed. Artifact upload skipped.
 - PR #74 CI run #143 (run ID `52175980884`) on SHA `04a200f...`: targeted Dual Acid browser suite 13/13 passed; overall workflow failed on the same `ui2.js` marker guard.
 - This is the clearest current source candidate for controlled browser/studio testing, **not a green release build**. No audio listening/measurement, physical MIDI, DAW or hardware validation is claimed.
 - To test, check out the PR #75 branch (which includes #74), run `node build.js` from `workbench/higts-dev4/`, then `node serve.js` and open the local address printed by the server. Run `bash tests/run-all.sh` from that directory where Bash is available. Preserve the exact checked-out SHA in any test report.
