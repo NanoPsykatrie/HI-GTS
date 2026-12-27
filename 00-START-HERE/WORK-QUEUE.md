@@ -40,7 +40,7 @@
 
 ### Required PR #75 checks
 
-1. Confirm GitHub Actions for the exact PR #75 head; do not substitute local results.
+1. Inspect and preserve exact-SHA GitHub Actions run #144; do not describe the overall workflow as green.
 2. Test new linked pair: grid Note +/−, Mut, Gen, Morph, Undo/Redo must propagate to V3 pattern and scheduled events.
 3. Test unlinked pair: independent V3 patterns must not be overwritten by legacy grid edits.
 4. Test pair save/reload; verify link state and patterns survive.
