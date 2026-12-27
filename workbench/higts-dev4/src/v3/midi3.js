@@ -18,7 +18,37 @@ GTS3.midi = (function (V, U) {
     this.stats = { sent: 0, blocked: 0, deduped: 0, missing: 0, invalid: 0 };
   }
   SendQueue.prototype.setPort = function (name, out) { const bad = GTS3.ports.validate('midiOut', out); if (bad.length) throw new Error('port « ' + name + ' » invalide : ' + bad.join(', ')); this.ports.set(name, out); };
-  SendQueue.prototype.removePort = function (name) { this.ports.delete(name); this.q = this.q.filter(m => m.port !== name); };
+  /* Hot removal: make a best-effort panic while the old adapter is still reachable, then
+     discard its queued messages AND ledger. A later reconnect under the same name must not
+     inherit stale note identities. A failed send is reported; Web MIDI cannot confirm delivery. */
+  SendQueue.prototype.removePort = function (name) {
+    const p = this.ports.get(name), queuedBefore = this.q.length;
+    const active = this.ledger.filter(l => l.port === name && !l.off);
+    const errors = [];
+    let noteOffAttempts = 0, panicAttempts = 0;
+    if (p) {
+      active.forEach(l => {
+        noteOffAttempts++;
+        try { p.send([0x80 | l.ch, l.note, 0]); }
+        catch (error) { errors.push({ phase: 'note-off', channel: l.ch, note: l.note, message: error && error.message ? error.message : String(error) }); }
+      });
+      if (active.length && (p.caps || {}).cc !== false) {
+        for (let ch = 0; ch < 16; ch++) {
+          panicAttempts++;
+          try { p.send([0xB0 | ch, 123, 0]); }
+          catch (error) { errors.push({ phase: 'all-notes-off', channel: ch, message: error && error.message ? error.message : String(error) }); }
+        }
+      }
+    }
+    this.ports.delete(name);
+    this.q = this.q.filter(m => m.port !== name);
+    this.ledger = this.ledger.filter(l => l.port !== name);
+    return {
+      port: name, removed: !!p, activeNotes: active.length,
+      queuedRemoved: queuedBefore - this.q.length,
+      noteOffAttempts, panicAttempts, errors
+    };
+  };
   SendQueue.prototype.push = function (port, bytes, ts, meta) {
     if (!validBytes(bytes)) { this.stats.invalid++; return false; }
     this.q.push({ port, bytes: bytes.slice(), ts, seq: this.seq++, meta: meta || null }); return true;
