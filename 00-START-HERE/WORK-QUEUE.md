@@ -32,7 +32,7 @@
 |---|---|---|---|
 | P0 | Diagnose `v2-intact` / `src/ui2.js` marker failure | **OPEN / BLOCKING CI** | Compare PR base to the exact V2.2 reference used by the guard; identify the intended marker contract. No cosmetic bypass. |
 | P0 | PR #74 SA3 RAF invalidation | **TARGETED BROWSER TEST PASSED; FULL CI RED** | Run #143: browser Dual Acid 13/13; workflow failed on `ui2.js`. Keep isolated. |
-| P0 | PR #75 grid→V3 pattern sync + Evolution lock UI | **DRAFT; LOCAL TEST REPORT; CI UNVERIFIED** | Verify exact head `14ad887...` in GitHub Actions; reproduce linked/unlinked edits, compile, playback event path and save/reload in browser. |
+| P0 | PR #75 grid→V3 pattern sync + Evolution lock UI | **DRAFT; EXACT-SHA CI #144 FAIL ONLY ON V2 MARKER GUARD; TARGETED BROWSER SUITES PASS** | Run #144: Dual Acid 13/13 + grid-sync browser suite passed. Reproduce save/reload and Evolution behavior; resolve guard separately. |
 | P0 | Current candidate reproducibility | **SOURCE ENTRY IDENTIFIED** | Clean checkout, `node build.js`, `node serve.js`, record SHA and artifact hash; attach reproducible test notes. |
 | P1 | Dual Acid save/reload and independent instances | **NOT ACCEPTED END-TO-END** | Two independent Acid instances, linked/unlinked pattern contract, persistence round-trip, no cross-instance parameter/pattern leakage. |
 | P1 | MIDI and studio validation | **NOT TESTED ON HARDWARE FOR THIS CANDIDATE** | External device test, note lifecycle, channel/CC, DAW and listening record. |
