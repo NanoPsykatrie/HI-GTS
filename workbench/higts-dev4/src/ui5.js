@@ -61,6 +61,7 @@ function i5Engine() {
 }
 /* Macros « Son de l'écoute » : valeurs globales d'aperçu, indépendantes des contrôles de façade détaillés. */
 function i5ApplyPreviewFx() {
+  if (!ac) return; // conserver l'initialisation audio paresseuse du moteur historique
   const master = i5EnsurePreviewBus();
   master.gain.value = fx.vol;
   const values = { 'acid.cut': fx.cut, 'acid.res': fx.res, 'lead.dly': fx.dly };
