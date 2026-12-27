@@ -593,3 +593,8 @@ Détails observés dans les logs :
 - SA3 : code et test présents ; test navigateur exécuté et PASSÉ dans run #143.
 - Workflow complet PR #74 : FAIL.
 - Audio réel / écoute / matériel MIDI : NON TESTÉS.
+
+
+### 14.5 Clarification du contrôle ui2.js
+
+Après le run #143, comparaison directe du fichier `workbench/higts-dev4/src/ui2.js` entre la base PR #74 (`10465554fe23c3d3f9fb63769dd72c542aaf3961`) et le head PR (`04a200f3d8a63231965afa401e48de31aaa210c2`) : **blob SHA identique** dans les deux cas (`c8e0ac6571e21a4be8a49d7c0a298e73fc95a834`). Le correctif SA3 n'a donc apporté aucun changement à `ui2.js`. L'échec `v2-intact` est préexistant à la branche de correctif relativement à sa base ; il ne doit pas être imputé aux trois commits de PR #74. Il reste néanmoins un échec du workflow sur le candidat de base et empêche de qualifier ce run de vert. Le diagnostic suivant doit comparer la base `10465554` au référentiel exact utilisé par le garde-fou V2 (et non attribuer automatiquement le défaut à la PR #74).
