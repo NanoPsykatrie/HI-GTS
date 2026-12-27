@@ -21,7 +21,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     const originalConnect = AudioNode.prototype.connect;
     window.__previewBusConnections = [];
     AudioNode.prototype.connect = function (destination, ...args) {
-      if (destination === bus) window.__previewBusConnections.push(this);
+      if (destination === previewMaster) window.__previewBusConnections.push(this);
       return originalConnect.call(this, destination, ...args);
     };
     fx.cut = 0.83; fx.res = 0.71; fx.dly = 0.62; fx.vol = 0.43;
@@ -31,7 +31,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       cut: engine.getParam('acid.cut'),
       res: engine.getParam('acid.res'),
       leadDelaySend: engine.getParam('lead.dly'),
-      busVolume: bus.gain.value,
+      previewVolume: previewMaster.gain.value,
       outputUsesPreviewBus: window.__previewBusConnections.includes(engine.out)
     };
   });
@@ -39,7 +39,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     'Cutoff acid et Résonance appliqués au moteur GTS Synth');
   ok(Math.abs(gts.leadDelaySend - 0.62) < 1e-8,
     'Delay lead appliqué à l’envoi delay du lead GTS Synth');
-  ok(Math.abs(gts.busVolume - 0.43) < 1e-8 && gts.outputUsesPreviewBus,
+  ok(Math.abs(gts.previewVolume - 0.43) < 1e-8 && gts.outputUsesPreviewBus,
     'Volume global appliqué et sortie GTS Synth routée dans le bus d’écoute');
 
   const dual = await page.evaluate(() => {
@@ -57,15 +57,15 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       ready: hydrated && V3DUAL.ready,
       count: values.length,
       values,
-      busVolume: bus.gain.value,
+      busVolume: previewMaster.gain.value,
       runtimeOutputUsesPreviewBus: window.__previewBusConnections.length >= 2
     };
   });
   ok(dual.ready && dual.count === 2, 'Dual Acid hydraté avec deux instances actives');
   ok(dual.values.every(v => Math.abs(v.cut - 0.27) < 1e-8 && Math.abs(v.res - 0.93) < 1e-8),
     'Cutoff acid et Résonance appliqués aux deux instances Dual Acid');
-  ok(Math.abs(dual.busVolume - 0.29) < 1e-8 && dual.runtimeOutputUsesPreviewBus,
-    'Volume global appliqué au bus commun des instances Dual Acid');
+  ok(Math.abs(dual.previewVolume - 0.29) < 1e-8 && dual.runtimeOutputUsesPreviewBus,
+    'Volume global appliqué au master commun des instances Dual Acid');
 
   ok(errors.length === 0, 'aucune erreur JavaScript' + (errors.length ? ' : ' + errors.join(' | ') : ''));
   try { if (V3DUAL.manager) V3DUAL.manager.dispose(); } catch (e) {}

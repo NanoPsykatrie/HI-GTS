@@ -10,7 +10,7 @@ function v3DualManager() {
       ac,
       createEngine: (ctx) => GTS3.synth.create(ctx),
       paramSchema: GTS3.synth.BYID,
-      destination: bus
+      destination: previewMaster
     });
   }
   return V3DUAL.manager;
