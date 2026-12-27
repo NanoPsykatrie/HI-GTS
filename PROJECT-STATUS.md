@@ -1,50 +1,53 @@
 # HI-GTS — Project status
 
-Last reviewed: 2026-12-23 (after the PR #6 documentation merge). This is a conservative evidence ledger, not a declaration of production readiness.
+Last reviewed: 2026-12-27 (convergence update). This is a conservative evidence ledger, not a declaration of production readiness.
+
+## Current playable-build entry
+
+**Current test candidate (not a release and not a promoted baseline):** PR #75 head
+`14ad8871b75ff3642a0f3d9e838fd66e7bc057e4`, branch
+`fix/dual-acid-grid-sync-evo-lock-2026-12-27`, stacked on PR #74 head
+`04a200f3d8a63231965afa401e48de31aaa210c2`.
+
+- Workbench: `workbench/higts-dev4/`
+- Browser entry: `workbench/higts-dev4/index.html` (generated; rebuild from source first).
+- Start instructions and requirements: `workbench/higts-dev4/README.md`.
+- Local test evidence reported in PR #75: two complete runs passed; a further run was interrupted; the recorded full result is **53 passed / 1 failed**, with the single failure in the inherited `v2-intact` guard for `src/ui2.js`.
+- PR #75 has no verified GitHub Actions result recorded here at this update. Do not treat the local report as CI.
+- PR #74 CI run #143 (run ID `52175980884`) on SHA `04a200f...`: targeted Dual Acid browser suite 13/13 passed; overall workflow failed on the same `ui2.js` marker guard.
+- This is the clearest current source candidate for controlled browser/studio testing, **not a green release build**. No audio listening/measurement, physical MIDI, DAW or hardware validation is claimed.
+- To test, check out the PR #75 branch (which includes #74), run `node build.js` from `workbench/higts-dev4/`, then `node serve.js` and open the local address printed by the server. Run `bash tests/run-all.sh` from that directory where Bash is available. Preserve the exact checked-out SHA in any test report.
+
+See [CURRENT-BUILD-CANDIDATE.md](00-START-HERE/CURRENT-BUILD-CANDIDATE.md) for the full hand-off and limitations.
 
 ## Component status
 
 | Component | Current state | Evidence / limits |
 |---|---|---|
-| CORE | GTS V2.2 remains candidate compatibility baseline; V3/dev.3 and dev.4 workbench are under review | Historical dev.3 CI baseline is green; this does not prove combined dev.4 integration. `tickEvents()` mutates playback evolution state `P` at measure boundaries through `evoBar()`; do not call it pure. |
-| HI-GTS / GHI | Mathematical core is worth preserving; adapter/factory integration is being hardened | Grok reproduced 67/67 standalone tests and 14 geometry self-tests. Claude reported OFF deep equality over 32,768 ticks and zero whitelist violations over 82,616 tested events. Singleton/import side effects and explicit context remain architecture priorities. |
-| Event Pipeline | PR #4 is a lab prototype only | Grok found mutation/rollback, mid-chain failure, context, oracle and double-application gaps. Not accepted for CORE/live/export integration. |
-| SYNTH | Experimental DSP and browser synth work | PR #7 fixes an audio-test measurement-point error; it does not validate sound quality, latency, CPU, long-run stability or hardware. |
-| PLUGIN | Architecture/specification stage | No native VST3/AU build or standalone product is established by this status. |
-| QUALITY / documentation | Repository navigation, work queue and QA records are now grouped in `00-START-HERE/`, `05-QUALITY/` and `90-ARCHIVES/audits/` | PR #6 is merged. PR #8 contributes proposed architecture contracts and consolidated audit notes; those remain proposals, not implemented APIs. |
+| CORE / V2.2 | Compatibility preservation remains mandatory | PR #74/#75 inherit a red `v2-intact` marker guard for `src/ui2.js`. Do not claim full V2.2 preservation until the correct baseline/marker contract is resolved and required CI is green. |
+| Dual Acid | Pattern-link correction proposed in PR #75; SA3 RAF invalidation in PR #74 | PR #75 reports grid-to-V3 pattern sync for linked pairs and a readable Evolution lock. Local test report: 53 pass / 1 inherited guard failure. GitHub CI for #75 not yet verified here. |
+| Preview / Acid controls | Separate V2 audio engine and V3 preview routing proposed in PR #72 | PR #72 head is `10465554fe23c3d3f9fb63769dd72c542aaf3961`; its own validation status must be checked against the exact run before acceptance. |
+| HI-GTS / GHI | Algorithmic core and integration work exist across prior branches | Do not infer the current candidate has full GHI production acceptance from historical tests. |
+| Event Pipeline / instrument runtime | Experimental architecture and runtime branches remain separate | Not evidence of a complete live scheduler path unless the exact branch and integration tests demonstrate it. |
+| SYNTH | Experimental browser audio engine | No audio-quality, latency, CPU, long-run stability or hardware claim. |
+| PLUGIN | Architecture/specification stage | No native VST3/AU build established. |
+| DrumKit | Factory/routing/persistence work remains a separate workstream | Not on the immediate convergence critical path until Dual Acid and project save/reload are stable. |
+| QUALITY | Regression and release evidence are being consolidated | QUICK is local/dev only; FULL browser-enabled CI is the technical PR gate; RELEASE additionally requires identified build artifact and human studio/audio/MIDI validation. |
 | ARCHIVES | Historical snapshots preserved | No destructive cleanup or source-tree flattening authorized. |
 
-## Recent validated findings
-
-### PR #7 — browser audio measurement correction
-- Test-only change: GTS Synth is measured at its actual synth analyser; V2 is measured on its own bus.
-- CI run `51338176093` reported green, including 25 browser tests.
-- Grok independently confirmed the measurement points and scope.
-- Valid claim: signal presence was detected in the tested Chromium CI environment.
-- Not proven: audio quality, continuity under load, latency, glitch-free performance, CPU, long-run stability, Safari/Firefox, Ableton or physical hardware.
-
-### GHI algorithm audit
-- Standalone suite: 67/67 reproduced by Grok.
-- Geometry self-tests: 14.
-- Four behavior modes are metrically distinct in the tested matrix.
-- GHI is a local harmonic re-quantization/transformation layer, not a free melody generator.
-- Musical quality still requires listening; slide continuity and several edge cases need dedicated tests.
-
-### CORE / pipeline audit
-- `tickEvents()` is stateful because evolution mutates `P`; compatibility comparisons must use independent cloned `S`, `P`, and `B`.
-- PR #4 Event Pipeline remains isolated and non-production.
-- The new architecture proposal is documented in [Architecture contracts V1](00-START-HERE/ARCHITECTURE-CONTRACTS-V1.md).
-
 ## Current priorities
-1. Claude: finish the GHI factory/context/contract implementation on a dedicated branch and report exact SHA, tests and remaining gaps.
-2. Grok: independently audit the latest published factory/CORE/GHI branch read-only using [the audit mission](90-ARCHIVES/audits/QA-AND-GROK-MISSION-2026-12-23.md).
-3. Keep PR #7 isolated as a test-only correction; do not infer product audio readiness from it.
-4. Keep PR #4 isolated until immutability, rollback, context, compatibility oracle and single-GHI-path gates pass.
-5. Establish common finalized event batches for live audio, MIDI, MIDI export and offline rendering.
-6. Only then stabilize SYNTH interfaces and begin native plugin implementation.
+
+1. Establish one reproducible current build candidate and its exact source SHA/launch path.
+2. Resolve the inherited `ui2.js` V2 marker-guard failure against the exact intended V2.2 baseline; do not mask or relabel the line merely to make CI green.
+3. Review PR #74 and #75 as a stack; obtain a GitHub Actions result for #75 on its exact head.
+4. Validate Dual Acid linked/unlinked pattern behavior, save/reload, and Evolution interaction in the browser.
+5. Keep project persistence and MIDI lifecycle work only where they block the current usable chain.
+6. Stop opening broad research workstreams until the current candidate is reproducible and studio-testable.
 
 ## Pull request policy
-All open PRs remain proposals until reviewed. A green CI job is necessary but not sufficient. No PR is authorized to merge by this status document. The project owner decides merges and baseline promotion.
+
+PR #74 and #75 remain Draft/open. PR #75 is stacked on #74. Neither is merged or accepted as a baseline. No PR is authorized to merge by this status document. The project owner decides merges and baseline promotion.
 
 ## Evidence vocabulary
-Use: proposed, implemented, unit-tested, integration-tested, browser-tested, listened, hardware-validated, simulated. Never conflate these levels.
+
+Use: proposed, implemented, unit-tested, integration-tested, browser-tested, listened, hardware-validated, simulated, and reported. Never conflate these levels. A CI pass is valid only for the exact commit/build it ran against.
