@@ -91,6 +91,18 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     engine.setPreviewParam('acid.cut', 0.22);
     const savedAfterPreview = JSON.stringify(engine.getParams());
 
+    // Les potards du panneau Synthé GTS et les macros « Son de l'écoute »
+    // doivent piloter une valeur Acid commune, dans les deux sens.
+    I5.tab = 'acid'; i5Panel();
+    const linkedCutKnob = document.querySelector('#i5panel [data-id="acid.cut"]');
+    linkedCutKnob._set(0.71);
+    const synthToFx = fx.cut === 0.71 && $('cut').value === '71' &&
+      engine.getParam('acid.cut') === 0.71 && engine.getPreviewParam('acid.cut') === 0.71;
+    $('cut').value = '42';
+    $('cut').dispatchEvent(new Event('input', { bubbles: true }));
+    const fxToSynth = fx.cut === 0.42 && engine.getParam('acid.cut') === 0.42 &&
+      engine.getPreviewParam('acid.cut') === 0.42 &&
+      Number(linkedCutKnob.getAttribute('aria-valuenow')) === 0.42;
     const a = nodes.cutSrc, b = nodes.envSrc;
     let aStop = 0, aDisconnect = 0, bStop = 0, bDisconnect = 0;
     const stopA = a.stop.bind(a), discA = a.disconnect.bind(a);
@@ -139,9 +151,10 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       disposedSources: [aStop, aDisconnect, bStop, bDisconnect],
       disposedNodesGone: engine._acidNodes() === null,
       dualHydrated, dualCount: dualEngines.length, dualChanged, dualIdempotent,
-      dualStored, dualPreview, dualIndependent
+      dualStored, dualPreview, dualIndependent, synthToFx, fxToSynth
     };
   });
+  ok(result.synthToFx && result.fxToSynth, 'Les contrôles Cutoff/Résonance sont liés dans les deux sens entre Synthé GTS et Son de l’écoute');
   ok(result.firstCut > 0 && result.firstEnv === 0 && result.firstQ > 0,
     'Cutoff/Résonance modifient leurs propres paramètres sans toucher à envSrc');
   ok(result.idempotentCount === 0, '10 réapplications identiques ne génèrent aucun événement AudioParam Acid');
