@@ -31,7 +31,7 @@ This repository gathers the GTS / HI-GTS project: sequencer engine, harmonic int
 ## Current evidence snapshot (2026-12-27)
 
 - **Current test candidate:** dev.4 workbench on PR #75 head `14ad8871b75ff3642a0f3d9e838fd66e7bc057e4`, stacked on PR #74. See the candidate record for clean-checkout build and launch steps.
-- **CI status:** not green. PR #74 run #143 passed targeted Dual Acid browser tests 13/13 but failed the overall workflow on the inherited `ui2.js` V2 marker guard. PR #75 local run reports 53 pass / 1 same guard failure; its GitHub Actions result must be verified separately.
+- **CI status:** not green. PR #74 run #143 and exact-SHA PR #75 run #144 both failed overall on the `src/ui2.js` V2 marker guard. On PR #75 run #144, Dual Acid browser passed 13/13 and the new grid-sync browser suite passed; all other listed suites passed. Artifact upload was skipped.
 - **V2.2:** preserve strictly; do not bypass the guard to manufacture a green result.
 - **Dual Acid:** grid-to-V3 pattern sync is implemented on the candidate branch but remains Draft and needs exact-SHA CI, save/reload and studio validation.
 - **SYNTH/audio:** no audio-quality, latency, CPU, listening or hardware validation is implied.
