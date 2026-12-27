@@ -27,6 +27,7 @@ run v3-transport    node tests/v3/test-v3-transport.js
 run v3-cc           node tests/v3/test-v3-cc.js
 run v3-audit        node tests/v3/test-v3-audit.js
 run v3-midi-limites node tests/v3/test-v3-midi-limites.js
+run v3-midi-hot-port node tests/v3/test-v3-midi-hot-port.js
 echo "== HI-GTS : GHI optionnel, intégration et continuité"
 run ghi-integration node tests/ghi/test-ghi.js
 run v3-event-pipeline node tests/v3/test-event-pipeline.js
