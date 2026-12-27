@@ -45,7 +45,13 @@ console.log('== V3 MIDI hot-port removal');
 {
   const calls = [];
   const q = new GTS3.midi.SendQueue({ now: () => 2000, horizonMs: 60 });
-  q.setPort('A', port('a', calls, true));
+  q.setPort('A', {
+    id: 'a', name: 'A', caps,
+    send(bytes, ts) {
+      if ((bytes[0] & 0xF0) === 0x90) { calls.push({ bytes: bytes.slice(), ts }); return; }
+      throw new Error('simulated disconnected port');
+    }
+  });
   q.push('A', [0x90, 67, 100], 2000);
   q.pump();
   const result = q.removePort('A');
