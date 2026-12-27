@@ -1,7 +1,7 @@
 /* HI-GTS P0/P1 — intégration runtime Dual Acid dans le scheduler historique.
    Les pistes V3 Acid revendiquées sont jouées par leurs instances propres.
    Les autres rôles restent sur le chemin V2/GTS Synth existant. */
-const V3DUAL = { manager: null, dirty: true, ready: false, panel: null, error: null, pending: new Map(), frame: 0 };
+const V3DUAL = { manager: null, dirty: true, ready: false, panel: null, error: null, pending: new Map(), frame: 0, frameKind: null, generation: 0 };
 
 function v3DualManager() {
   if (!ac) initAudio();
@@ -18,6 +18,9 @@ function v3DualManager() {
 
 function v3DualHydrate() {
   if (!S) return false;
+  /* Toute hydratation remplace la cible runtime : les écritures RAF préparées
+     pour l'ancien projet ne doivent jamais atteindre le runtime publié ensuite. */
+  v3DualCancelPending();
   const instances = Array.isArray(S.v3instances) ? S.v3instances : [];
   const tracks = Array.isArray(S.v3tracks) ? S.v3tracks : [];
   if (!instances.length && !tracks.length) {
@@ -218,13 +221,37 @@ function v3DualCreatePair() {
 /* Les gestes tactiles peuvent émettre beaucoup d'input events par seconde.
    On conserve la dernière valeur par contrôle et on applique au moteur au plus une fois
    par frame. La persistance n'est déclenchée qu'au change (relâchement du contrôle). */
+function v3DualCancelPending() {
+  /* Le compteur protège aussi contre un callback déjà mis en file ou un cancel
+     indisponible : un callback d'une génération antérieure devient inerte. */
+  V3DUAL.generation++;
+  if (V3DUAL.frame) {
+    if (V3DUAL.frameKind === 'raf' && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(V3DUAL.frame);
+    else if (V3DUAL.frameKind === 'timeout') clearTimeout(V3DUAL.frame);
+  }
+  V3DUAL.frame = 0;
+  V3DUAL.frameKind = null;
+  V3DUAL.pending.clear();
+}
+
 function v3DualQueueParam(instanceId, key, value, kind) {
   const token = instanceId + '|' + (kind || 'param') + '|' + key;
   V3DUAL.pending.set(token, { instanceId, key, value, kind: kind || 'param' });
   if (V3DUAL.frame) return;
-  const flush = () => { V3DUAL.frame = 0; v3DualFlushPending(); };
-  V3DUAL.frame = typeof requestAnimationFrame === 'function'
-    ? requestAnimationFrame(flush) : setTimeout(flush, 16);
+  const generation = V3DUAL.generation;
+  const flush = () => {
+    if (generation !== V3DUAL.generation) return;
+    V3DUAL.frame = 0;
+    V3DUAL.frameKind = null;
+    v3DualFlushPending();
+  };
+  if (typeof requestAnimationFrame === 'function') {
+    V3DUAL.frameKind = 'raf';
+    V3DUAL.frame = requestAnimationFrame(flush);
+  } else {
+    V3DUAL.frameKind = 'timeout';
+    V3DUAL.frame = setTimeout(flush, 16);
+  }
 }
 
 function v3DualFlushPending() {
