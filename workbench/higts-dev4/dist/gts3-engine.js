@@ -752,7 +752,8 @@ GTS3.createInstrumentRegistry = function (options) {
     if (!audio && !midi) throw new TypeError('instrument requires an audio engine or MIDI route');
     entries.set(instrumentKey, {
       instrumentId: instrumentKey, trackId: trackKey, roles: new Set(roles),
-      audio, midi, enabled: spec.enabled !== false, owned: spec.owned === true, dispatches: 0
+      audio, midi, enabled: spec.enabled !== false, owned: spec.owned === true, dispatches: 0,
+      disposal: { audioDone: !audio || !spec.owned || typeof audio.dispose !== 'function', midiDone: !midi || !spec.owned || typeof midi.dispose !== 'function' }
     });
     return instrumentKey;
   }
@@ -828,6 +829,54 @@ GTS3.createInstrumentRegistry = function (options) {
     return true;
   }
 
+  /* Detailed, retryable unregister for transactional retirement.
+     Legacy unregister remains behavior-compatible; new coordinators must use this API. */
+  function unregisterDetailed(instrumentId, at) {
+    assertActive();
+    const entry = entries.get(instrumentId);
+    if (!entry) return { ok: true, removed: false, alreadyRemoved: true, errors: [], warnings: [] };
+    entry.enabled = false;
+    const warnings = [];
+    const errors = [];
+    const panicErrors = [];
+    if (entry.audio && typeof entry.audio.allNotesOff === 'function') {
+      try { entry.audio.allNotesOff(at); } catch (error) { panicErrors.push(error); }
+    }
+    if (entry.midi && typeof entry.midi.allNotesOff === 'function') {
+      try { entry.midi.allNotesOff(at); } catch (error) { panicErrors.push(error); }
+    }
+    panicErrors.forEach(error => {
+      warnings.push({ phase: 'panic', message: error && error.message ? error.message : String(error) });
+      try { onError({ instrumentId, error }); } catch (ignored) {}
+    });
+    if (entry.owned) {
+      const targets = [
+        { key: 'audioDone', target: entry.audio },
+        { key: 'midiDone', target: entry.midi }
+      ];
+      targets.forEach(item => {
+        if (entry.disposal[item.key]) return;
+        if (!item.target || typeof item.target.dispose !== 'function') {
+          entry.disposal[item.key] = true;
+          return;
+        }
+        try {
+          item.target.dispose(at);
+          entry.disposal[item.key] = true;
+        } catch (error) {
+          errors.push({
+            target: item.key === 'audioDone' ? 'audio' : 'midi',
+            message: error && error.message ? error.message : String(error)
+          });
+          try { onError({ instrumentId, error }); } catch (ignored) {}
+        }
+      });
+    }
+    if (errors.length) return { ok: false, removed: false, pending: true, instrumentId: entry.instrumentId, errors, warnings };
+    entries.delete(instrumentId);
+    return { ok: true, removed: true, instrumentId: entry.instrumentId, errors: [], warnings };
+  }
+
   function setEnabled(instrumentId, enabled) {
     assertActive(); const entry = entries.get(instrumentId); if (!entry) return false;
     entry.enabled = !!enabled; if (!entry.enabled) panic(entry);
@@ -853,9 +902,25 @@ GTS3.createInstrumentRegistry = function (options) {
     disposed = true;
   }
 
+  function disposeDetailed(at) {
+    if (disposed) return { ok: true, alreadyDisposed: true, pending: [], errors: [] };
+    const results = Array.from(entries.keys()).map(id => unregisterDetailed(id, at));
+    const pending = results.filter(result => !result.ok);
+    if (entries.size === 0) {
+      disposed = true;
+      return { ok: true, pending: [], errors: [], warnings: results.flatMap(result => result.warnings || []) };
+    }
+    return {
+      ok: false,
+      pending: Array.from(entries.keys()),
+      errors: pending.flatMap(result => result.errors || []),
+      warnings: results.flatMap(result => result.warnings || [])
+    };
+  }
+
   return {
-    register, unregister, setEnabled, list, dispatch, dispatchAudio, dispatchMidi,
-    allNotesOff, clear, dispose,
+    register, unregister, unregisterDetailed, setEnabled, list, dispatch, dispatchAudio, dispatchMidi,
+    allNotesOff, clear, dispose, disposeDetailed,
     get size() { return entries.size; },
     get disposed() { return disposed; }
   };
@@ -1348,9 +1413,11 @@ GTS3.createInstrumentFactory = function (options) {
   if (!output || typeof output.connect !== 'function') throw new TypeError('createInstrumentFactory : sortie commune invalide');
   const hosts = new Map();
   const disposedHosts = [];
-  let attached = false, disposed = false, compiled = null, boundTrackIds = [];
+  const orphanedResources = [];
+  let attached = false, disposed = false, disposing = false, compiled = null, boundTrackIds = [];
+  let runtimeDisposed = false, outputDisconnected = !ownsOutput;
   const now = () => Number.isFinite(ac.currentTime) ? ac.currentTime : 0;
-  const assertActive = () => { if (disposed) throw new Error('instrument factory disposed'); };
+  const assertActive = () => { if (disposed || disposing) throw new Error('instrument factory disposed or disposing'); };
 
   function ramp(param, value, when) {
     if (!param) return;
@@ -1362,12 +1429,81 @@ GTS3.createInstrumentFactory = function (options) {
   }
 
   function cleanup(engine, gainNode, registered, instanceId, when) {
-    if (registered) { try { registry.unregister(instanceId, when); return; } catch (e) { /* fall through */ } }
-    if (engine) {
-      if (typeof engine.allNotesOff === 'function') { try { engine.allNotesOff(when); } catch (e) { /* ignore */ } }
-      if (typeof engine.dispose === 'function') { try { engine.dispose(when); } catch (e) { /* ignore */ } }
+    const record = {
+      engine, gainNode, registered, instanceId, engineDone: !engine,
+      registryDone: !registered, gainDone: !gainNode, warnings: []
+    };
+    if (registered && typeof registry.unregisterDetailed === 'function') {
+      try {
+        const result = registry.unregisterDetailed(instanceId, when);
+        record.registryDone = !!(result && (result.removed || result.alreadyRemoved));
+        record.engineDone = record.registryDone;
+        record.warnings.push(...(result && result.warnings || []));
+        if (result && result.errors) record.warnings.push(...result.errors);
+      } catch (e) {
+        record.warnings.push({ phase: 'registry-cleanup', message: e && e.message ? e.message : String(e) });
+      }
+    } else if (registered) {
+      try {
+        registry.unregister(instanceId, when);
+        record.registryDone = true;
+        record.engineDone = true;
+        record.warnings.push({ phase: 'registry-cleanup', message: 'legacy unregister: disposal outcome not observable' });
+      } catch (e) {
+        record.warnings.push({ phase: 'registry-cleanup', message: e && e.message ? e.message : String(e) });
+      }
+    } else if (engine) {
+      if (typeof engine.allNotesOff === 'function') {
+        try { engine.allNotesOff(when); } catch (e) { record.warnings.push({ phase: 'panic', message: e && e.message ? e.message : String(e) }); }
+      }
+      if (typeof engine.dispose === 'function') {
+        try { engine.dispose(when); record.engineDone = true; }
+        catch (e) { record.warnings.push({ phase: 'engine-dispose', message: e && e.message ? e.message : String(e) }); }
+      } else {
+        record.warnings.push({ phase: 'engine-dispose', message: 'engine.dispose indisponible' });
+      }
     }
-    if (gainNode && typeof gainNode.disconnect === 'function') { try { gainNode.disconnect(); } catch (e) { /* ignore */ } }
+    if (gainNode) {
+      try {
+        if (typeof gainNode.disconnect === 'function') gainNode.disconnect();
+        record.gainDone = true;
+      } catch (e) {
+        record.warnings.push({ phase: 'gain-disconnect', message: e && e.message ? e.message : String(e) });
+      }
+    }
+    if (!record.registryDone || !record.engineDone || !record.gainDone) orphanedResources.push(record);
+    return { ok: record.registryDone && record.engineDone && record.gainDone, pending: !(record.registryDone && record.engineDone && record.gainDone), record };
+  }
+
+  function retryOrphanedResource(record, when) {
+    const errors = [];
+    if (!record.registryDone && record.registered) {
+      try {
+        const result = registry.unregisterDetailed(record.instanceId, when);
+        if (result && (result.removed || result.alreadyRemoved)) {
+          record.registryDone = true;
+          record.engineDone = true;
+        } else (result && result.errors || []).forEach(e => errors.push(e));
+      } catch (e) { errors.push({ phase: 'registry-cleanup', message: e && e.message ? e.message : String(e) }); }
+    } else if (!record.engineDone && record.engine) {
+      try {
+        if (typeof record.engine.dispose !== 'function') throw new Error('engine.dispose indisponible');
+        record.engine.dispose(when);
+        record.engineDone = true;
+      } catch (e) { errors.push({ phase: 'engine-dispose', message: e && e.message ? e.message : String(e) }); }
+    }
+    if (!record.gainDone && record.gainNode) {
+      try {
+        if (typeof record.gainNode.disconnect === 'function') record.gainNode.disconnect();
+        record.gainDone = true;
+      } catch (e) { errors.push({ phase: 'gain-disconnect', message: e && e.message ? e.message : String(e) }); }
+    }
+    const ok = record.registryDone && record.engineDone && record.gainDone;
+    if (ok) {
+      const i = orphanedResources.indexOf(record);
+      if (i >= 0) orphanedResources.splice(i, 1);
+    }
+    return { ok, pending: !ok, instanceId: record.instanceId, errors, warnings: record.warnings || [] };
   }
 
   function create(spec, binding, opts) {
@@ -1426,6 +1562,7 @@ GTS3.createInstrumentFactory = function (options) {
       const host = {
         instanceId, engineId: ENGINE_ID, trackId, roleId, engine, gainNode, gain, mute,
         ready: true, failed: false, disposed: false, error: null,
+        cleanup: { registry: false, gain: false, warnings: [] },
         steps, params: Object.assign({}, params), createdAt: when
       };
       hosts.set(instanceId, host);
@@ -1504,6 +1641,56 @@ GTS3.createInstrumentFactory = function (options) {
     return true;
   }
 
+  function disposeInstanceDetailed(instanceId, when) {
+    if (disposed) return { ok: true, alreadyDisposed: true, instanceId };
+    const h = hosts.get(instanceId);
+    if (!h) return { ok: true, alreadyDisposed: true, instanceId };
+    const t = when === undefined || when === null ? now() : Math.max(now(), Number(when) || 0);
+    const errors = [];
+    const warnings = h.cleanup.warnings || (h.cleanup.warnings = []);
+
+    if (!h.cleanup.registry) {
+      try {
+        let result;
+        if (typeof registry.unregisterDetailed === 'function') {
+          result = registry.unregisterDetailed(instanceId, t);
+        } else {
+          const removed = registry.unregister(instanceId, t);
+          result = { ok: !!removed, removed: !!removed };
+        }
+        if (result && (result.removed || result.alreadyRemoved)) {
+          h.cleanup.registry = true;
+          (result.warnings || []).forEach(w => warnings.push(w));
+        } else {
+          (result && result.errors || []).forEach(e => errors.push(e));
+          if (!errors.length) errors.push({ phase: 'registry', message: 'registry entry remains pending' });
+        }
+      } catch (e) {
+        errors.push({ phase: 'registry', message: e && e.message ? e.message : String(e) });
+      }
+    }
+
+    if (!h.cleanup.gain) {
+      try {
+        ramp(h.gainNode && h.gainNode.gain, 0, t);
+        if (h.gainNode && typeof h.gainNode.disconnect === 'function') h.gainNode.disconnect();
+        h.cleanup.gain = true;
+      } catch (e) {
+        errors.push({ phase: 'gain-node', message: e && e.message ? e.message : String(e) });
+      }
+    }
+
+    if (h.cleanup.registry && h.cleanup.gain) {
+      h.ready = false; h.disposed = true;
+      hosts.delete(instanceId);
+      disposedHosts.push({ instanceId, at: t });
+      return { ok: true, removed: true, instanceId, warnings };
+    }
+    h.ready = false; h.failed = true;
+    h.error = errors.map(e => e.message).join('; ') || 'cleanup pending';
+    return { ok: false, pending: true, instanceId, errors, warnings };
+  }
+
   function list() {
     if (disposed) return [];
     return Array.from(hosts.values()).map(h => ({
@@ -1543,11 +1730,21 @@ GTS3.createInstrumentFactory = function (options) {
     return true;
   }
 
+  function detachDetailed() {
+    if (!attached) return { ok: true, alreadyDetached: true };
+    if (typeof output.disconnect !== 'function') return { ok: false, pending: true, errors: [{ phase: 'detach', message: 'output.disconnect indisponible' }] };
+    try {
+      output.disconnect();
+      attached = false;
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, pending: true, errors: [{ phase: 'detach', message: e && e.message ? e.message : String(e) }] };
+    }
+  }
+
   function detach() {
-    if (!attached) return false;
-    try { if (typeof output.disconnect === 'function') output.disconnect(); } catch (e) { /* ignore */ }
-    attached = false;
-    return true;
+    const result = detachDetailed();
+    return result.ok;
   }
 
   function compileTracks(tracks, bindings) {
@@ -1569,6 +1766,66 @@ GTS3.createInstrumentFactory = function (options) {
     return runtime.processTrackTick(S || {}, compiled, tick, when, stepDuration, seed);
   }
 
+  function retryOrphaned(when) {
+    const reports = orphanedResources.slice().map(record => retryOrphanedResource(record, when));
+    return { ok: orphanedResources.length === 0, pending: orphanedResources.length, reports };
+  }
+
+  function disposeDetailed(when) {
+    if (disposed) return { ok: true, alreadyDisposed: true, pending: [], errors: [], warnings: [] };
+    disposing = true;
+    const t = when === undefined || when === null ? now() : Math.max(now(), Number(when) || 0);
+    const results = Array.from(hosts.keys()).map(id => disposeInstanceDetailed(id, t));
+    const pendingInstances = results.filter(result => !result.ok);
+    const errors = pendingInstances.flatMap(result => result.errors || []);
+    const warnings = results.flatMap(result => result.warnings || []);
+    const orphanReport = retryOrphaned(t);
+    orphanReport.reports.forEach(report => errors.push(...(report.errors || [])));
+    if (hosts.size || orphanedResources.length) {
+      return { ok: false, pending: { hosts: Array.from(hosts.keys()), orphaned: orphanedResources.length }, errors, warnings, orphaned: orphanReport };
+    }
+
+    if (typeof registry.disposeDetailed === 'function') {
+      try {
+        const rr = registry.disposeDetailed(t);
+        if (!rr.ok) {
+          (rr.errors || []).forEach(e => errors.push(e));
+          return { ok: false, pending: rr.pending || [], errors, warnings: warnings.concat(rr.warnings || []) };
+        }
+        warnings.push(...(rr.warnings || []));
+      } catch (e) {
+        errors.push({ phase: 'registry-dispose', message: e && e.message ? e.message : String(e) });
+        return { ok: false, pending: ['registry'], errors, warnings };
+      }
+    } else {
+      try { registry.dispose(t); } catch (e) {
+        errors.push({ phase: 'registry-dispose', message: e && e.message ? e.message : String(e) });
+        return { ok: false, pending: ['registry'], errors, warnings };
+      }
+    }
+
+    if (!runtimeDisposed) {
+      try { runtime.dispose(); runtimeDisposed = true; }
+      catch (e) { errors.push({ phase: 'runtime-dispose', message: e && e.message ? e.message : String(e) }); }
+    }
+    const detached = detachDetailed();
+    if (!detached.ok) errors.push(...detached.errors);
+    if (compiled && typeof compiled.dispose === 'function') {
+      try { compiled.dispose(); compiled = null; }
+      catch (e) { errors.push({ phase: 'compiled-dispose', message: e && e.message ? e.message : String(e) }); }
+    }
+    if (!outputDisconnected && typeof output.disconnect === 'function') {
+      try { output.disconnect(); outputDisconnected = true; }
+      catch (e) { errors.push({ phase: 'output-disconnect', message: e && e.message ? e.message : String(e) }); }
+    }
+    if (errors.length || !runtimeDisposed || !outputDisconnected || attached || compiled) {
+      return { ok: false, pending: ['factory-resources'], errors, warnings };
+    }
+    disposed = true;
+    disposing = false;
+    return { ok: true, pending: [], errors: [], warnings };
+  }
+
   function dispose(when) {
     if (disposed) return;
     const t = when === undefined || when === null ? now() : Math.max(now(), Number(when) || 0);
@@ -1582,13 +1839,14 @@ GTS3.createInstrumentFactory = function (options) {
   }
 
   return {
-    create, get, list, setParam, setGain, setMute, disposeInstance, dispose, verify, attach, detach, compileTracks, processTick,
+    create, get, list, setParam, setGain, setMute, disposeInstance, disposeInstanceDetailed, dispose, disposeDetailed, verify, attach, detach, detachDetailed, compileTracks, processTick,
     registry, runtime, output,
     get compiled() { return compiled; },
     get boundTrackIds() { return boundTrackIds.slice(); },
     get attached() { return attached; },
     get disposed() { return disposed; },
     get hostCount() { return hosts.size; },
+    get orphanedCount() { return orphanedResources.length; },
     get disposedCount() { return disposedHosts.length; },
     get ownsOutput() { return ownsOutput; }
   };
@@ -1607,7 +1865,9 @@ GTS3.createAcidRuntimeManager = function (options) {
   const createEngine = options.createEngine;
   const paramSchema = options.paramSchema || null;
   const destination = options.destination || null;
-  let current = null, bindings = [], notes = [], lastError = null, generation = 0, disposed = false;
+  let current = null, bindings = [], notes = [], lastError = null, generation = 0, disposed = false, disposing = false;
+  const stagedHandles = new Set();
+  const retiredRuntimes = new Set();
   const now = () => Number.isFinite(ac.currentTime) ? ac.currentTime : 0;
 
   function emptySwap(when) {
@@ -1619,11 +1879,15 @@ GTS3.createAcidRuntimeManager = function (options) {
     }
   }
 
-  function hydrate(instances, tracks, opts) {
-    if (disposed) return { ok: false, error: 'gestionnaire runtime dispose', notes: [] };
+  /* Prépare un runtime isolé sans toucher au runtime actif.
+     Le handle retourné sépare explicitement publication, abandon et retraite de l'ancien runtime.
+     Aucun attachement à la destination live n'est effectué, sauf stagingDestination explicite. */
+  function prepare(instances, tracks, opts) {
+    if (disposed || disposing) return { ok: false, error: 'gestionnaire runtime dispose ou en nettoyage', notes: [] };
     opts = opts || {};
-    const dest = opts.destination !== undefined ? opts.destination : destination;
     const when = opts.when === undefined ? now() : Math.max(now(), Number(opts.when) || 0);
+    const expectedCurrent = current;
+    const expectedGeneration = generation;
     const im = GTS3.InstanceModel.sanitize(instances, { paramSchema });
     if (!im.ok) { lastError = im.error; return { ok: false, error: im.error, notes: im.notes || [] }; }
     const tm = GTS3.TrackModel.sanitize(tracks || []);
@@ -1631,72 +1895,228 @@ GTS3.createAcidRuntimeManager = function (options) {
     const bd = GTS3.InstanceModel.bind(im.instances, tm.tracks);
     const allNotes = (im.notes || []).concat(tm.notes || [], bd.notes || []);
     if (!bd.ok) { lastError = bd.error; return { ok: false, error: bd.error, notes: allNotes }; }
-    if (!bd.bindings.length) {
-      emptySwap(when);
-      notes = allNotes;
-      return { ok: true, runtime: null, hosts: [], bindings: [], unbound: bd.unbound, notes: allNotes };
-    }
+
     let temp = null;
+    let state = 'prepared';
     try {
-      temp = GTS3.createInstrumentFactory({ ac, createEngine, paramSchema });
-      const instById = new Map(im.instances.map(i => [i.instanceId, i]));
-      for (const b of bd.bindings) {
-        const spec = instById.get(b.instanceId);
-        temp.create(spec, { trackId: b.trackId, roleId: b.roleId, gain: b.gain, mute: b.mute }, { when });
+      if (bd.bindings.length) {
+        temp = GTS3.createInstrumentFactory({ ac, createEngine, paramSchema });
+        const instById = new Map(im.instances.map(i => [i.instanceId, i]));
+        for (const b of bd.bindings) {
+          const spec = instById.get(b.instanceId);
+          temp.create(spec, { trackId: b.trackId, roleId: b.roleId, gain: b.gain, mute: b.mute }, { when });
+        }
+        temp.verify();
+        temp.compileTracks(tm.tracks, bd.bindings);
+        const list = temp.list();
+        if (list.length !== bd.bindings.length || !list.every(h => h.ready)) {
+          throw new Error('toutes les instances ne sont pas operationnelles');
+        }
+        if (opts.stagingDestination) temp.attach(opts.stagingDestination);
       }
-      temp.verify();
-      temp.compileTracks(tm.tracks, bd.bindings);
-      const list = temp.list();
-      if (list.length !== bd.bindings.length || !list.every(h => h.ready)) throw new Error('toutes les instances ne sont pas operationnelles');
-      if (dest) temp.attach(dest);
-      const old = current;
-      current = temp;
-      bindings = bd.bindings.slice();
-      notes = allNotes;
-      generation++;
-      lastError = null;
-      if (old) {
-        try { old.detach(); } catch (e) { /* ignore */ }
-        try { old.dispose(when); } catch (e) { /* ignore */ }
-      }
-      return { ok: true, runtime: temp, hosts: temp.list(), bindings: bindings.slice(), unbound: bd.unbound, notes: allNotes };
+
+      const handle = {
+        verify() {
+          if (state !== 'prepared') throw new Error('staging Acid non disponible : ' + state);
+          if (temp) temp.verify();
+          return true;
+        },
+        publish() {
+          if (state !== 'prepared') throw new Error('staging Acid deja consomme : ' + state);
+          if (disposed || disposing) throw new Error('gestionnaire runtime dispose avant publication');
+          if (current !== expectedCurrent || generation !== expectedGeneration) {
+            throw new Error('conflit de generation : runtime actif modifie pendant le staging');
+          }
+          // Section synchrone et sans callback : conserver l'ancien runtime pour sa retraite post-commit.
+          const previousRuntime = current;
+          if (previousRuntime) retiredRuntimes.add(previousRuntime);
+          const previousBindings = bindings.slice();
+          const previousNotes = notes.slice();
+          current = temp;
+          bindings = bd.bindings.slice();
+          notes = allNotes.slice();
+          generation++;
+          lastError = null;
+          state = 'published';
+          stagedHandles.delete(handle);
+          return {
+            ok: true,
+            runtime: current,
+            previousRuntime,
+            previousBindings,
+            previousNotes,
+            generation,
+            hosts: current ? current.list() : [],
+            bindings: bindings.slice(),
+            unbound: bd.unbound,
+            notes: notes.slice()
+          };
+        },
+        abort() {
+          if (state === 'aborted') return { ok: true, alreadyAborted: true };
+          if (state === 'published') return { ok: false, error: 'staging deja publie : abort interdit' };
+          if (state !== 'prepared' && state !== 'cleanup-pending') return { ok: false, error: 'etat staging invalide : ' + state };
+          let cleanup;
+          if (!temp) cleanup = { ok: true };
+          else if (typeof temp.disposeDetailed === 'function') cleanup = temp.disposeDetailed(when);
+          else {
+            try { temp.detach(); temp.dispose(when); cleanup = { ok: true }; }
+            catch (e) { cleanup = { ok: false, pending: true, errors: [{ message: e && e.message ? e.message : String(e) }] }; }
+          }
+          if (cleanup.ok) {
+            state = 'aborted';
+            stagedHandles.delete(handle);
+            return { ok: true, cleanup };
+          }
+          state = 'cleanup-pending';
+          return { ok: false, pending: true, cleanup };
+        },
+        get state() { return state; },
+        get bindings() { return bd.bindings.slice(); },
+        get notes() { return allNotes.slice(); },
+        get unbound() { return bd.unbound.slice(); }
+      };
+      stagedHandles.add(handle);
+      return { ok: true, staged: handle, hosts: temp ? temp.list() : [], bindings: bd.bindings.slice(), unbound: bd.unbound, notes: allNotes };
     } catch (e) {
       const msg = e && e.message ? e.message : String(e);
+      let cleanup = { ok: true };
       if (temp) {
-        try { temp.detach(); } catch (x) { /* ignore */ }
-        try { temp.dispose(when); } catch (x) { /* ignore */ }
+        try {
+          cleanup = typeof temp.disposeDetailed === 'function'
+            ? temp.disposeDetailed(when)
+            : (temp.detach(), temp.dispose(when), { ok: true });
+        } catch (x) {
+          cleanup = { ok: false, pending: true, errors: [{ message: x && x.message ? x.message : String(x) }] };
+        }
+        if (!cleanup.ok) retiredRuntimes.add(temp);
       }
       lastError = msg;
-      return { ok: false, error: msg, notes: allNotes };
+      return { ok: false, error: msg, notes: allNotes, cleanup };
     }
   }
 
-  function setParam(instanceId, key, value, when) { return current ? current.setParam(instanceId, key, value, when) : false; }
-  function setGain(instanceId, value, when) { return current ? current.setGain(instanceId, value, when) : false; }
-  function setMute(instanceId, muted, when) { return current ? current.setMute(instanceId, muted, when) : false; }
-  function disposeInstance(instanceId, when) { return current ? current.disposeInstance(instanceId, when) : false; }
-  function get(instanceId) { return current ? current.get(instanceId) : null; }
-  function list() { return current ? current.list() : []; }
+  function retireRuntime(runtime, when) {
+    if (!runtime) return { ok: true, alreadyRetired: true };
+    let report;
+    try {
+      report = typeof runtime.disposeDetailed === 'function'
+        ? runtime.disposeDetailed(when)
+        : (runtime.detach(), runtime.dispose(when), { ok: true });
+    } catch (e) {
+      report = { ok: false, pending: true, errors: [{ message: e && e.message ? e.message : String(e) }] };
+    }
+    if (report.ok) retiredRuntimes.delete(runtime);
+    else retiredRuntimes.add(runtime);
+    return report;
+  }
+
+  function retryCleanup(when) {
+    const reports = [];
+    Array.from(retiredRuntimes).forEach(runtime => reports.push(retireRuntime(runtime, when)));
+    return {
+      ok: retiredRuntimes.size === 0,
+      pending: retiredRuntimes.size,
+      reports
+    };
+  }
+
+  function hydrate(instances, tracks, opts) {
+    if (disposed || disposing) return { ok: false, error: 'gestionnaire runtime dispose ou en nettoyage', notes: [] };
+    opts = opts || {};
+    const dest = opts.destination !== undefined ? opts.destination : destination;
+    const when = opts.when === undefined ? now() : Math.max(now(), Number(opts.when) || 0);
+    const stagedResult = prepare(instances, tracks, {
+      when,
+      stagingDestination: dest || undefined
+    });
+    if (!stagedResult.ok) return stagedResult;
+    let published;
+    try {
+      published = stagedResult.staged.publish();
+    } catch (e) {
+      try { stagedResult.staged.abort(); } catch (ignored) { /* best effort */ }
+      const msg = e && e.message ? e.message : String(e);
+      lastError = msg;
+      return { ok: false, error: msg, notes: stagedResult.notes || [] };
+    }
+    const old = published.previousRuntime;
+    const report = old ? retireRuntime(old, when) : { ok: true, alreadyRetired: true };
+    const cleanup = { status: report.ok ? 'complete' : 'pending', report };
+    return {
+      ok: true,
+      runtime: published.runtime,
+      hosts: published.hosts,
+      bindings: published.bindings,
+      unbound: published.unbound,
+      notes: published.notes,
+      cleanup
+    };
+  }
+
+  function setParam(instanceId, key, value, when) { return !disposed && !disposing && current ? current.setParam(instanceId, key, value, when) : false; }
+  function setGain(instanceId, value, when) { return !disposed && !disposing && current ? current.setGain(instanceId, value, when) : false; }
+  function setMute(instanceId, muted, when) { return !disposed && !disposing && current ? current.setMute(instanceId, muted, when) : false; }
+  function disposeInstance(instanceId, when) { return !disposed && !disposing && current ? current.disposeInstance(instanceId, when) : false; }
+  function get(instanceId) { return !disposed && !disposing && current ? current.get(instanceId) : null; }
+  function list() { return !disposed && !disposing && current ? current.list() : []; }
   function claimRoles() {
-    if (!current) return [];
+    if (disposed || disposing || !current) return [];
     const roles = new Set();
     for (const h of current.list()) if (h.ready) roles.add(h.roleId);
     return Array.from(roles);
   }
-  function dispose(when) {
-    if (disposed) return;
-    if (current) { try { current.detach(); } catch (e) { /* ignore */ } try { current.dispose(when); } catch (e) { /* ignore */ } }
-    current = null; bindings = []; generation++; disposed = true;
+  function disposeDetailed(when) {
+    if (disposed) return { ok: true, alreadyDisposed: true, pending: [], errors: [] };
+    disposing = true;
+    const stagedResults = Array.from(stagedHandles).map(handle => {
+      try { return handle.abort(); }
+      catch (e) { return { ok: false, pending: true, cleanup: { errors: [{ message: e && e.message ? e.message : String(e) }] } }; }
+    });
+    const stagedPending = stagedResults.filter(result => !result.ok);
+    let activeResult = { ok: true };
+    if (current) {
+      activeResult = typeof current.disposeDetailed === 'function'
+        ? current.disposeDetailed(when)
+        : (current.detach(), current.dispose(when), { ok: true });
+      if (activeResult.ok) {
+        current = null;
+        bindings = [];
+        notes = [];
+      }
+    }
+    const retiredResult = retryCleanup(when);
+    if (stagedPending.length || stagedHandles.size || !activeResult.ok || !retiredResult.ok) {
+      return {
+        ok: false,
+        pending: {
+          staged: Array.from(stagedHandles).length,
+          activeRuntime: current ? current.hostCount : 0,
+          retiredRuntimes: retiredRuntimes.size
+        },
+        staged: stagedResults,
+        active: activeResult,
+        retired: retiredResult
+      };
+    }
+    current = null; bindings = []; notes = [];
+    generation++;
+    disposed = true;
+    disposing = false;
+    return { ok: true, pending: { staged: 0, activeRuntime: 0, retiredRuntimes: 0 }, staged: stagedResults, active: activeResult, retired: retiredResult };
   }
+  function dispose(when) { return disposeDetailed(when); }
 
   return {
-    hydrate, setParam, setGain, setMute, disposeInstance, get, list, claimRoles, dispose,
+    prepare, hydrate, setParam, setGain, setMute, disposeInstance, get, list, claimRoles, retireRuntime, retryCleanup, dispose, disposeDetailed,
     get current() { return current; },
     get hosts() { return current ? current.list() : []; },
     get bindings() { return bindings.slice(); },
     get notes() { return notes.slice(); },
     get lastError() { return lastError; },
     get generation() { return generation; },
+    get retiredCount() { return retiredRuntimes.size; },
+    get disposing() { return disposing; },
     get disposed() { return disposed; }
   };
 };

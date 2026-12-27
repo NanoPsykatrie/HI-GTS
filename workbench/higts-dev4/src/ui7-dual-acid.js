@@ -130,6 +130,7 @@ startPlay = function () {
   v3DualPreviousStartPlay();
   V3DUAL.dirty = true;
   v3DualHydrate();
+  if (typeof renderInsp === 'function') renderInsp();
 };
 
 /* Stop doit aussi couper les voix des instances V3. Le transport V2 arrête son timer,
@@ -137,6 +138,7 @@ startPlay = function () {
 const v3DualPreviousStopPlay = stopPlay;
 stopPlay = function () {
   v3DualPreviousStopPlay();
+  if (typeof renderInsp === 'function') renderInsp();
   if (V3DUAL.manager && V3DUAL.manager.current && V3DUAL.manager.current.registry) {
     V3DUAL.manager.current.registry.allNotesOff();
   }
@@ -165,7 +167,8 @@ setTimeout(() => {
   }
 }, 0);
 
-function v3DualSourcePattern() {
+function v3DualSourcePattern(opts) {
+  const demo = !(opts && opts.demo === false);
   const source = S && Array.isArray(S.tracks) ? S.tracks.find(t => t.id === 'acid') : null;
   const length = source && Number.isInteger(source.len) ? source.len : 16;
   const steps = Array.from({ length }, (_, i) => {
@@ -180,14 +183,87 @@ function v3DualSourcePattern() {
       offset: 0, ratchet: 1, n: 0
     };
   });
-  if (!steps.some(s => s.on)) {
+  let usedDemo = false;
+  if (demo && !steps.some(s => s.on)) {
+    usedDemo = true;
     /* Pattern de démonstration déterministe si la piste Acid historique est vide. */
     [[0,45],[4,48],[7,52],[10,43],[12,45],[15,48]].forEach(([i,n]) => {
       if (i < steps.length) steps[i] = Object.assign({}, steps[i], { on: true, note: n, velocity: 100, duration: 1, accent: i === 0 || i === 12 });
     });
   }
-  return { length, steps };
+  return { length, steps, usedDemo };
 }
+
+/* ---- Synchronisation grille Acid V2 → pistes Dual Acid -------------------------------------
+   Donnée canonique : tant que generator.params.linkGrid === true, la grille Acid V2 (S.tracks[acid])
+   est la source d'édition (Note +/−, Mut, Gen, Morph, Undo/Redo, import…). Les patterns des pistes
+   V3 en sont une projection (hauteurs résolues par pitch()), recopiée à chaque changed() puis
+   recompilée EN PLACE (sans reconstruire les moteurs). Le chemin audio legacy Acid reste filtré :
+   aucun double déclenchement. linkGrid === false/absent = patterns V3 indépendants, jamais écrasés. */
+const V3DUAL_STEP_KEYS = ['on', 'note', 'velocity', 'duration', 'accent', 'slide', 'probability', 'offset', 'ratchet', 'n'];
+function v3DualLinkedTracks() {
+  return (Array.isArray(S && S.v3tracks) ? S.v3tracks : []).filter(t => t && t.roleId === 'acid' &&
+    t.generator && t.generator.id === 'dual-acid' && t.generator.params && t.generator.params.linkGrid === true);
+}
+function v3DualSamePattern(a, b) {
+  if (!a || !b || a.length !== b.length || !Array.isArray(a.steps) || a.steps.length !== b.steps.length) return false;
+  return a.steps.every((x, i) => V3DUAL_STEP_KEYS.every(k => x[k] === b.steps[i][k]));
+}
+function v3DualRecompile() {
+  const m = V3DUAL.manager;
+  if (!V3DUAL.ready || !m || !m.current) return false;
+  try {
+    const tm = GTS3.TrackModel.sanitize(Array.isArray(S.v3tracks) ? S.v3tracks : []);
+    if (!tm.ok) { V3DUAL.dirty = true; return false; }
+    m.current.compileTracks(tm.tracks, m.bindings);
+    return true;
+  } catch (e) { V3DUAL.dirty = true; return false; }
+}
+function v3DualSyncGrid() {
+  const linked = v3DualLinkedTracks();
+  if (!linked.length) return false;
+  const src = v3DualSourcePattern({ demo: false });
+  let touched = 0;
+  linked.forEach(t => {
+    if (v3DualSamePattern(t.pattern, src)) return;
+    t.pattern = { patternId: t.pattern && t.pattern.patternId ? t.pattern.patternId : t.trackId + ':pattern',
+      length: src.length, steps: src.steps.map(s => Object.assign({}, s)) };
+    touched++;
+  });
+  if (touched) v3DualRecompile();
+  return touched > 0;
+}
+const v3DualPreviousChanged = changed;
+changed = function () {
+  const r = v3DualPreviousChanged.apply(this, arguments);
+  try { v3DualSyncGrid(); } catch (e) { V3DUAL.error = e && e.message ? e.message : String(e); }
+  return r;
+};
+function v3DualSetLink(on) {
+  (S.v3tracks || []).forEach(t => {
+    if (!t || t.roleId !== 'acid' || !t.generator || t.generator.id !== 'dual-acid') return;
+    t.generator = Object.assign({}, t.generator, { params: Object.assign({}, t.generator.params, { linkGrid: !!on }) });
+  });
+  if (on) v3DualSyncGrid();
+  changed();
+  v3DualRender();
+  msg(on ? 'Dual Acid : patterns liés à la grille Acid (édition de la grille audible sur les deux instances).'
+         : 'Dual Acid : patterns V3 indépendants de la grille Acid.');
+}
+
+/* Évolution (verrou V2.2 conservé, lui-même annoncé) : l'inspecteur doit refléter l'état réel et dire comment sortir. */
+const v3DualPreviousRenderInsp = renderInsp;
+renderInsp = function () {
+  v3DualPreviousRenderInsp.apply(this, arguments);
+  if (typeof structLocked === 'function' && structLocked()) {
+    const box = $('insp');
+    if (box) {
+      box.textContent = '';
+      box.append(h('p', { class: 'hint', text: 'Lecture avec évolution : la grille montre le pattern évolué, l\'édition (pas, note, Gen, Mut, Morph) est verrouillée. ' +
+        'Pour éditer : arrête la lecture, décoche « Muter pendant la lecture », puis relance — ou utilise « Capturer l\'évolué ».' }));
+    }
+  }
+};
 
 function v3DualCreatePair() {
   if (!S) return;
@@ -205,7 +281,7 @@ function v3DualCreatePair() {
     S.v3tracks.push({
       trackId, instrumentId: instanceId, roleId: 'acid', name: 'Acid ' + letter,
       enabled: true,
-      generator: { type: 'manual', id: 'dual-acid', params: {} },
+      generator: { type: 'manual', id: 'dual-acid', params: { linkGrid: !pattern.usedDemo } },
       pattern: { patternId: trackId + ':pattern', length: pattern.length, steps: pattern.steps.map(s => Object.assign({}, s)) },
       instrument: { family: 'synth', engineId: 'gts-synth', presetId: null, params: {} },
       mixer: { gain: 1, pan: 0, mute: false, solo: false, groupId: null, sends: {} },
@@ -333,6 +409,7 @@ function v3DualRender() {
     h('p', { class: 'hint', text: 'Chaque piste V3 possède son propre moteur, ses paramètres, son pattern et son gain. Les autres pistes continuent sur le chemin historique.' }),
     h('div', { class: 'row' },
       h('button', { class: 'btn', type: 'button', text: 'Créer deux Acid indépendants', disabled: !!playing, onclick: v3DualCreatePair }),
+      h('label', { class: 'chk' }, h('input', { type: 'checkbox', id: 'v3dualLink', 'aria-label': 'Patterns liés à la grille Acid', checked: (tracks.some(t => t.generator && t.generator.id === 'dual-acid') && tracks.filter(t => t.generator && t.generator.id === 'dual-acid').every(t => t.generator.params && t.generator.params.linkGrid === true)) ? '' : null, disabled: tracks.some(t => t.generator && t.generator.id === 'dual-acid') ? null : '', onchange: e => v3DualSetLink(e.target.checked) }), ' Patterns liés à la grille Acid'),
       h('span', { class: 'v3tag', text: instances.length + ' instance(s) persistée(s) · ' + (V3DUAL.ready ? 'runtime prêt' : 'runtime non hydraté') })
     ),
     ...rows
@@ -346,5 +423,11 @@ function v3DualInit() {
   if (after && after.parentNode) after.after(box); else document.body.append(box);
   V3DUAL.panel = box;
   v3DualRender();
+  const evo = document.getElementById('evoOn');
+  if (evo) evo.addEventListener('change', () => {
+    if (typeof msg !== 'function') return;
+    if (playing && PS && PS.P) msg('Évolution : le verrou d\'édition reste actif jusqu\'à l\'arrêt de la lecture. Arrête puis relance pour éditer la grille' + (evo.checked ? '' : ' (« Muter pendant la lecture » est décoché).'));
+    else if (playing) msg(evo.checked ? 'Évolution activée : prise en compte au prochain démarrage (l\'édition est verrouillée dès lors).' : 'Évolution désactivée.');
+  });
 }
 setTimeout(v3DualInit, 0);
