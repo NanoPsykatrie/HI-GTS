@@ -55,15 +55,20 @@ function v3DualHasAcid() {
 /* Les macros d'écoute sont appliquées au runtime Dual Acid sans modifier les descripteurs persistés. */
 function v3DualApplyPreviewFx() {
   if (!V3DUAL.ready || !V3DUAL.manager) return false;
-  const hosts = V3DUAL.manager.list();
-  hosts.forEach(host => {
+  const patch = {};
+  const cut = Number(fx.cut), res = Number(fx.res);
+  if (Number.isFinite(cut)) patch['acid.cut'] = Math.abs(cut - 0.5) < 1e-8 ? null : cut;
+  if (Number.isFinite(res)) patch['acid.res'] = Math.abs(res - 0.55) < 1e-8 ? null : res;
+  V3DUAL.manager.list().forEach(host => {
     const live = V3DUAL.manager.get(host.instanceId);
     const engine = live && live.engine;
     if (!engine || typeof engine.setPreviewParam !== 'function') return;
-    if (Math.abs(fx.cut - 0.5) < 1e-8) engine.clearPreviewParam('acid.cut');
-    else engine.setPreviewParam('acid.cut', fx.cut);
-    if (Math.abs(fx.res - 0.55) < 1e-8) engine.clearPreviewParam('acid.res');
-    else engine.setPreviewParam('acid.res', fx.res);
+    if (typeof engine.setPreviewParams === 'function') { engine.setPreviewParams(patch); return; }
+    Object.keys(patch).forEach(id => {
+      const current = engine.getPreviewParam(id), wanted = patch[id];
+      if (wanted === null) { if (current !== undefined) engine.clearPreviewParam(id); }
+      else if (current !== wanted) engine.setPreviewParam(id, wanted);
+    });
   });
   return true;
 }
