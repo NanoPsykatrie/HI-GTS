@@ -100,6 +100,34 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     b.stop = (...args) => { bStop++; return stopB(...args); };
     b.disconnect = (...args) => { bDisconnect++; return discB(...args); };
     engine.dispose();
+
+    // Même contrat sur les deux moteurs réels du runtime Dual Acid.
+    S.v3instances = []; S.v3tracks = []; I5.snd = 'v2';
+    v3DualCreatePair();
+    const dualHydrated = v3DualHydrate();
+    const dualEngines = V3DUAL.manager.list().map(host => V3DUAL.manager.get(host.instanceId).engine);
+    const dualLogs = [[], []], dualNodes = dualEngines.map((e, i) => {
+      e.noteOn('acid', 55 + i * 5, 108, ac.currentTime + 0.1);
+      const n = e._acidNodes();
+      const watchDual = (param, name) => methods.forEach(method => {
+        const original = param[method].bind(param);
+        param[method] = (...args) => { dualLogs[i].push({ name, method, args }); return original(...args); };
+      });
+      watchDual(n.cutSrc.offset, 'cut'); watchDual(n.envSrc.offset, 'env');
+      watchDual(n.f1.Q, 'q1'); watchDual(n.f2.Q, 'q2');
+      return n;
+    });
+    fx.cut = 0.73; fx.res = 0.56;
+    v3DualApplyPreviewFx();
+    const dualChanged = dualLogs.map(log => ({ count: log.length, env: log.filter(e => e.name === 'env').length }));
+    dualLogs.forEach(log => { log.length = 0; });
+    for (let i = 0; i < 10; i++) v3DualApplyPreviewFx();
+    const dualIdempotent = dualLogs.map(log => log.length);
+    const dualStored = dualEngines.map(e => e.getParam('acid.cut'));
+    const dualPreview = dualEngines.map(e => [e.getPreviewParam('acid.cut'), e.getPreviewParam('acid.res')]);
+    const dualIndependent = dualNodes.length === 2 && dualNodes[0].cutSrc !== dualNodes[1].cutSrc &&
+      dualNodes[0].envSrc !== dualNodes[1].envSrc;
+    V3DUAL.manager.dispose();
     return {
       firstCut: firstCut.length, firstEnv: firstEnv.length, firstQ: firstQ.length,
       idempotentCount,
@@ -109,7 +137,9 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       clearCut, clearEnv, storedCutAfterCC, previewAfterClear,
       projectParamsUnchanged: saved === savedAfterPreview,
       disposedSources: [aStop, aDisconnect, bStop, bDisconnect],
-      disposedNodesGone: engine._acidNodes() === null
+      disposedNodesGone: engine._acidNodes() === null,
+      dualHydrated, dualCount: dualEngines.length, dualChanged, dualIdempotent,
+      dualStored, dualPreview, dualIndependent
     };
   });
   ok(result.firstCut > 0 && result.firstEnv === 0 && result.firstQ > 0,
@@ -128,6 +158,12 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
   ok(result.projectParamsUnchanged, 'Les overlays de preview ne modifient pas les paramètres sérialisables du moteur');
   ok(result.disposedSources.every(n => n > 0) && result.disposedNodesGone,
     'dispose arrête et déconnecte les deux sources Acid');
+  ok(result.dualHydrated && result.dualCount === 2 && result.dualIndependent,
+    'Dual Acid crée deux moteurs avec des sources cutoff/enveloppe indépendantes');
+  ok(result.dualChanged.every(x => x.count > 0 && x.env === 0) && result.dualPreview.every(x => x[0] === 0.73 && x[1] === 0.56),
+    'Le changement de macros applique cutoff/Q aux deux moteurs Dual sans toucher à leurs enveloppes');
+  ok(result.dualIdempotent.every(n => n === 0) && result.dualStored[0] === 0.68 && result.dualStored[1] === 0.32,
+    '10 syncs Dual sans changement sont idempotents et préservent les paramètres A/B');
   ok(errors.length === 0, 'aucune erreur JavaScript' + (errors.length ? ' : ' + errors.join(' | ') : ''));
   await browser.close();
   console.log(fail ? fail + ' échec(s) sur ' + (pass + fail) : 'tout est vert (' + pass + ')');
