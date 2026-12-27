@@ -22,6 +22,8 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
   });
   await page.locator('#v3dualacid button').filter({ hasText: 'Créer deux Acid indépendants' }).click();
   await page.evaluate(() => {
+    /* Ce test vérifie l'INDÉPENDANCE des patterns A/B : on coupe explicitement le lien grille Acid (linkGrid=false). */
+    S.v3tracks.forEach(t => { t.generator.params = Object.assign({}, t.generator.params, { linkGrid: false }); });
     S.v3tracks.forEach((t, i) => {
       t.pattern.steps.forEach((s, n) => {
         s.on = true; s.note = 45 + (i ? 7 : 0) + (n % 4 === 2 ? 3 : 0);

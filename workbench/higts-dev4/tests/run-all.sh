@@ -75,6 +75,7 @@ if node -e "require('playwright')" 2>/dev/null; then
   run v3-browser-midi  node tests/v3/test-browser-midi.js
   run v3-browser-synth node tests/v3/test-browser-synth.js
   run v3-browser-dual-acid node tests/v3/test-browser-dual-acid.js
+  run v3-browser-dual-grid node tests/v3/test-browser-dual-acid-grid-sync.js
   run v3-browser-preview-controls node tests/v3/test-browser-preview-controls.js
   run v3-browser-preview-acid-live node tests/v3/test-browser-preview-acid-live.js
   run v3-browser-dev3  node tests/v3/test-browser-dev3.js
