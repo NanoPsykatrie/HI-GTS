@@ -131,6 +131,29 @@ scheduleTick = function (tk, t0) {
   if (typeof v4WithBpm === 'function') v4WithBpm(runTick); else runTick();
 };
 
+/* Les deux façades pilotent les mêmes paramètres Acid : Synthé GTS et Son de l'écoute. */
+function i5PaintAcidKnob(id) {
+  const el = document.querySelector('#i5panel [data-id="' + id + '"]');
+  if (el && typeof el._paint === 'function') el._paint();
+}
+function i5FxControlChanged(key, value) {
+  const id = key === 'cut' ? 'acid.cut' : key === 'res' ? 'acid.res' : null;
+  if (!id || !Number.isFinite(value)) return;
+  I5.params[id] = value;
+  if (I5.eng) I5.eng.setParam(id, value);
+  i5PaintAcidKnob(id);
+  i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params });
+}
+function i5LinkAcidFxFromSynth(id, value) {
+  const key = id === 'acid.cut' ? 'cut' : id === 'acid.res' ? 'res' : null;
+  if (!key) return;
+  fx[key] = value;
+  const slider = $(key), readout = $(key + 'V');
+  if (slider) slider.value = String(Math.round(value * 100));
+  if (readout) readout.textContent = Math.round(value * 100) + ' %';
+  syncFx(); // répercute la valeur commune sur le bus de preview et Dual Acid
+}
+
 /* ---------------- potards ---------------- */
 function i5Fmt(s, v) { const a = Math.abs(v), d = s.unit === 'Hz' || s.unit === 'ct' || s.unit === 'ms' || s.unit === 'pas' ? (s.unit === 'pas' ? 0 : a < 100 ? 1 : 0) : a >= 10 ? 1 : 2; return v.toFixed(d) + (s.unit ? ' ' + s.unit : ''); }
 function i5Knob(s) {
@@ -139,7 +162,7 @@ function i5Knob(s) {
   const dial = h('div', { class: 'i5d' }), out = h('output', { class: 'i5v' }), lab = h('span', { class: 'i5l', text: s.label });
   el.append(dial, lab, out);
   const paint = () => { const v = val(); el.style.setProperty('--p', GTS3.synth.toNorm(s, v)); el.setAttribute('aria-valuenow', v); out.textContent = i5Fmt(s, v); };
-  const set = v => { v = Math.max(s.min, Math.min(s.max, v)); I5.params[s.id] = v; if (I5.eng) I5.eng.setParam(s.id, v); i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params }); paint(); };
+  const set = v => { v = Math.max(s.min, Math.min(s.max, v)); I5.params[s.id] = v; if (I5.eng) I5.eng.setParam(s.id, v); if (s.id === 'acid.cut' || s.id === 'acid.res') i5LinkAcidFxFromSynth(s.id, v); i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params }); paint(); };
   const nudge = d => set(GTS3.synth.fromNorm(s, GTS3.synth.toNorm(s, val()) + d));
   let y0 = null, n0 = 0;
   el.addEventListener('pointerdown', e => { y0 = e.clientY; n0 = GTS3.synth.toNorm(s, val()); el.setPointerCapture(e.pointerId); e.preventDefault(); });
