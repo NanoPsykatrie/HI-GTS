@@ -7,8 +7,10 @@ on:
       - integration/higts-dev3-ghi
       - architecture/core-ghi-foundation-2026-12-23
       - feat/drum-engines-mobile-efficiency-2026-12-25
+      - feat/ableton-midi-preview-2026-12-27
       - feat/drum-engine-808-core-2026-12-25
       - feat/plc1-acid-disposal-report-2026-12-26
+      - fix/v2-guard-ui2-v3-marker-2026-12-27
     paths:
       - 'workbench/higts-dev4/**'
       - 'build.js'
@@ -22,6 +24,7 @@ on:
       - fix/preview-controls-routing-2026-12-27
       - fix/dual-acid-raf-invalidation-2026-12-27
       - fix/dual-acid-grid-sync-evo-lock-2026-12-27
+      - feat/ableton-midi-preview-2026-12-27
       - feat/drum-engines-mobile-efficiency-2026-12-25
     paths:
       - 'workbench/higts-dev4/**'
