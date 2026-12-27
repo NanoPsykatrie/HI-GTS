@@ -52,6 +52,11 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     const resonanceOnly = events.slice();
     events.length = 0;
 
+    // Aligner les macros UI sur les overlays actuellement actifs avant de mesurer
+    // l'isolation du Volume/BPM : syncFx ne doit alors constater aucun delta Acid.
+    fx.cut = 0.31; fx.res = 0.44; fx.dly = 0.61;
+    syncFx();
+    events.length = 0;
     // Volume et BPM appellent syncFx dans l'UI historique : aucun de ces gestes
     // ne doit écrire sur les paramètres Acid d'un moteur déjà actif.
     fx.vol = Math.max(0.01, Number(fx.vol) - 0.07);
