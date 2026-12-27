@@ -598,3 +598,48 @@ Détails observés dans les logs :
 ### 14.5 Clarification du contrôle ui2.js
 
 Après le run #143, comparaison directe du fichier `workbench/higts-dev4/src/ui2.js` entre la base PR #74 (`10465554fe23c3d3f9fb63769dd72c542aaf3961`) et le head PR (`04a200f3d8a63231965afa401e48de31aaa210c2`) : **blob SHA identique** dans les deux cas (`c8e0ac6571e21a4be8a49d7c0a298e73fc95a834`). Le correctif SA3 n'a donc apporté aucun changement à `ui2.js`. L'échec `v2-intact` est préexistant à la branche de correctif relativement à sa base ; il ne doit pas être imputé aux trois commits de PR #74. Il reste néanmoins un échec du workflow sur le candidat de base et empêche de qualifier ce run de vert. Le diagnostic suivant doit comparer la base `10465554` au référentiel exact utilisé par le garde-fou V2 (et non attribuer automatiquement le défaut à la PR #74).
+
+
+### 14.6 Convergence du point d'entrée candidat — PR #76 et CI #144 (2026-12-27)
+
+**Désignation de candidat testable (pas baseline, pas release) :**
+- Label : HI-GTS Playable Candidate — Dual Acid stack (2026-12-27).
+- Head : `14ad8871b75ff3642a0f3d9e838fd66e7bc057e4`.
+- PR #75, branche `fix/dual-acid-grid-sync-evo-lock-2026-12-27`.
+- Chaîne de dépendance : PR #75 @ `14ad8871` → PR #74 @ `04a200f3` → base preview `fix/preview-controls-routing-2026-12-27` @ `10465554fe23c3d3f9fb63769dd72c542aaf3961`.
+- Workbench : `workbench/higts-dev4/`.
+- README workbench vérifié au SHA candidat : requirements Node 18+, Python 3 (validation MIDI), Chromium/Playwright pour navigateur ; `node build.js`, puis `node serve.js`; suite `bash tests/run-all.sh`. Le README dit explicitement que les artefacts générés doivent être reconstruits après checkout.
+
+**PR #76 — ancre documentaire proposée :**
+- PR Draft #76 : `docs/current-build-entry-and-convergence-2026-12-27` → `main`.
+- Ajoute `00-START-HERE/CURRENT-BUILD-CANDIDATE.md`, actualise `PROJECT-STATUS.md`, `00-START-HERE/WORK-QUEUE.md` et le README racine.
+- Head actuel après correctifs documentaires : `9c2622d1131c0ee23dd942a9e7ef4eb1ed29393e`.
+- **Important :** PR #76 n'étant pas fusionnée, l'ancre n'est pas encore visible depuis un clone de `main`. Aucun merge n'a été fait. Le point d'entrée existe dans la branche/PR de documentation, pas encore dans la branche par défaut.
+- Aucun tag Git immuable n'a été créé : les outils GitHub disponibles dans cette session ne fournissent pas d'action de création de tag/ref. Le SHA complet reste la référence exacte. Ne pas présenter une branche candidate comme un tag immuable.
+- Aucun draft n'a été fermé, aucune licence ajoutée, aucune baseline promue.
+
+**Correction de preuve CI — PR #75 / run #144 :**
+- GitHub Actions run #144, ID `52178239713`, commit exact `14ad8871b75ff3642a0f3d9e838fd66e7bc057e4`, événement `push`, associé à PR #75.
+- Job ID `161349289721`, workflow `HI-GTS integration candidate`, conclusion globale **FAILURE**.
+- Log précis : reconstruction déterministe OK ; unique suite rouge `v2-intact`, avec `src/ui2.js : aucune ligne non balisée ajoutée ou modifiée (1)`.
+- `v3-browser-dual-acid` : **13/13 PASS**.
+- Nouvelle suite `v3-browser-dual-grid` : PASS (“Tous les tests Dual Acid grille↔V3 passent.”).
+- Les autres suites listées (V3, GHI, runtime, MIDI SMF, historique V2/V2.1, browser preview/dev3/drum/HI-GTS) sont vertes dans ce run.
+- Upload du standalone build sauté après le code retour 1.
+- Environnement : Node 22.24.0, Python 3.13.18, Chromium 161.0.8219.4 / Playwright v1260, Ubuntu 26.04.1.
+- Ce run confirme des événements et tests navigateur automatisés pour grid sync, pas le save/reload complet, l'écoute ou la mesure audio, la compatibilité DAW, ni le MIDI matériel.
+- Commentaire ajouté à PR #75 avec ces résultats ; description de PR #76 corrigée pour ne plus dire “CI non vérifiée”.
+
+**Triage / gouvernance :**
+- Dépendances actives : #72 (preview base/reference), #74 (RAF), #75 (Dual Acid grid sync).
+- Audits/docs utiles conservés ; pas de fermeture massive.
+- Travaux larges Plugin, PolySynth, DrumKit, mixer, Session TX, GHI avancé et refactor scheduler différés jusqu'à stabilisation Dual Acid/persistence/browser.
+- Choix LICENSE reste à Nano.
+- Pas de merge, pas de promotion de baseline.
+
+**Suite immédiate :**
+1. Diagnostiquer la ligne non balisée `ui2.js` contre la référence exacte utilisée par le garde-fou, sans assouplissement cosmétique.
+2. Confirmer les tests de save/reload, état linkGrid et indépendance A/B.
+3. Arbitrer le mismatch Évolution : V3 Dual Acid joue base tandis que V2/MIDI joue pattern évolué.
+4. Effectuer test manuel navigateur puis studio ; écouter/mesurer audio et vérifier MIDI matériel séparément.
+5. Pour rendre l'entrée visible sur `main`, Nano devra approuver la PR #76 ; aucun merge n'est autorisé par cette mise à jour.
