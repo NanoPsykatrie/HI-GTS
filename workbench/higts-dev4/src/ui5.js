@@ -36,7 +36,7 @@ function i5Diag() {                                                             
 }
 function i5Engine() {
   if (!ac) initAudio();
-  if (!I5.eng) { I5.eng = GTS3.synth.create(ac, { params: I5.params, ccMap: I5.inst.ccMap }); I5.eng.out.connect(ac.destination);
+  if (!I5.eng) { I5.eng = GTS3.synth.create(ac, { params: I5.params, ccMap: I5.inst.ccMap }); I5.eng.out.connect(bus); i5ApplyPreviewFx();
     try { if (ac.renderCapacity) { ac.renderCapacity.addEventListener('update', e => { I5D.cpuAvg = e.averageLoad; I5D.cpuPeak = e.peakLoad; I5D.underrun = e.underrunRatio; }); ac.renderCapacity.start({ updateInterval: 1 }); } } catch (e) { } }
   if (!I5.registry || !I5.runtime) {
     I5.registry = GTS3.createInstrumentRegistry();
@@ -49,6 +49,17 @@ function i5Engine() {
     I5.runtime = GTS3.createInstrumentRuntime({ registry: I5.registry });
   }
   return I5.eng;
+}
+/* Macros « Son de l'écoute » : valeurs globales d'aperçu, indépendantes des contrôles de façade détaillés. */
+function i5ApplyPreviewFx() {
+  if (!I5.params || typeof I5.params !== 'object') I5.params = {};
+  const values = { 'acid.cut': fx.cut, 'acid.res': fx.res, 'lead.dly': fx.dly };
+  Object.keys(values).forEach(id => {
+    const value = Number(values[id]);
+    if (!Number.isFinite(value)) return;
+    I5.params[id] = value;
+    if (I5.eng && typeof I5.eng.setParam === 'function') I5.eng.setParam(id, value);
+  });
 }
 const i5Targets = () => { const t = new Set(); if (I5.inst && I5.inst.enabled && I5.inst.takeover) Object.keys(I5.inst.map).forEach(c => { const v = I5.inst.map[c]; if (v === 'drums') ['kick', 'clap', 'hat', 'perc'].forEach(x => t.add(x)); else if (v) t.add(v); }); return t; };
 const i5_voice = voice;

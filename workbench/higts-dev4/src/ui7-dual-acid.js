@@ -10,7 +10,7 @@ function v3DualManager() {
       ac,
       createEngine: (ctx) => GTS3.synth.create(ctx),
       paramSchema: GTS3.synth.BYID,
-      destination: ac.destination
+      destination: bus
     });
   }
   return V3DUAL.manager;
@@ -35,6 +35,7 @@ function v3DualHydrate() {
     V3DUAL.dirty = !result.ok;
     V3DUAL.ready = !!result.ok && !!m.current && m.current.hostCount > 0;
     V3DUAL.error = result.ok ? null : result.error;
+    if (result.ok) v3DualApplyPreviewFx();
     if (!result.ok && typeof msg === 'function') msg('Dual Acid : hydratation refusée — ' + result.error + '. Le runtime précédent est préservé ; le chemin historique reste disponible.');
     if (result.ok && result.notes && result.notes.length && typeof msg === 'function') msg('Dual Acid prêt.' + noteSummary(result.notes));
     return !!result.ok;
@@ -49,6 +50,17 @@ function v3DualHydrate() {
 function v3DualHasAcid() {
   return !!(V3DUAL.ready && V3DUAL.manager && V3DUAL.manager.current &&
     V3DUAL.manager.claimRoles().includes('acid'));
+}
+
+/* Les macros d'écoute sont appliquées au runtime Dual Acid sans modifier les descripteurs persistés. */
+function v3DualApplyPreviewFx() {
+  if (!V3DUAL.ready || !V3DUAL.manager) return false;
+  const hosts = V3DUAL.manager.list();
+  hosts.forEach(host => {
+    V3DUAL.manager.setParam(host.instanceId, 'acid.cut', fx.cut);
+    V3DUAL.manager.setParam(host.instanceId, 'acid.res', fx.res);
+  });
+  return true;
 }
 
 /* Installé après ui5 : on garde son chemin V2 pour les rôles non revendiqués.

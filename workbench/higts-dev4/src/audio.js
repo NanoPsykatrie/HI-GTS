@@ -21,6 +21,9 @@ function syncFx(){
   if(!ac)return;
   bus.gain.value=fx.vol;dlySend.gain.value=fx.dly;
   dlNode.delayTime.setTargetAtTime(Math.min(1.9,3*stepSec(S.bpm)),ac.currentTime,.05);
+  /* Les macros d'écoute pilotent aussi le moteur GTS et les instances Dual Acid. */
+  if (typeof i5ApplyPreviewFx === 'function') i5ApplyPreviewFx();
+  if (typeof v3DualApplyPreviewFx === 'function') v3DualApplyPreviewFx();
 }
 const nz=(t,d)=>{const s=ac.createBufferSource();s.buffer=noiseBuf;s.loop=true;s.start(t,Math.random());s.stop(t+d);return s;};
 function filt(type,f,q){const b=ac.createBiquadFilter();b.type=type;b.frequency.value=f;if(q)b.Q.value=q;return b;}
