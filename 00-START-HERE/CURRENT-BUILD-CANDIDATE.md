@@ -13,11 +13,13 @@
 - Candidate head: `14ad8871b75ff3642a0f3d9e838fd66e7bc057e4`
 - PR: #75 — Dual Acid grid→V3 pattern sync + Evolution lock UI
 - Required parent stack: PR #74, branch `fix/dual-acid-raf-invalidation-2026-12-27`, head `04a200f3d8a63231965afa401e48de31aaa210c2`
+- Preview foundation: branch `fix/preview-controls-routing-2026-12-27`, SHA `10465554fe23c3d3f9fb63769dd72c542aaf3961` (PR #74 base)
+- Full stack: preview `10465554` → PR #74 `04a200f3` → PR #75 `14ad8871`
 - Workbench path: `workbench/higts-dev4/`
 - Browser entry: `workbench/higts-dev4/index.html` (generated output; rebuild before use)
 - Workbench instructions: `workbench/higts-dev4/README.md`
 
-This designation answers “which source should I check out to test the current Dual Acid work?” It does not declare the branch stable, release-ready, or the new V2.2 baseline.
+This designation answers “which source should I check out to test the current Dual Acid work?” It does not declare the branch stable, release-ready, or the new V2.2 baseline. The repository-facing documentation anchor is proposed in Draft PR #76; until that PR is approved and merged, a fresh clone of `main` will not contain this entry-point document or its README link. No merge is performed here. No immutable Git tag has been created; use the full SHA below as the exact checkout reference.
 
 ## Clean checkout and launch
 
@@ -85,3 +87,4 @@ Always record the exact `git rev-parse HEAD`, build output, browser version and 
 - [Work queue](WORK-QUEUE.md)
 - [PR #74](https://github.com/NanoPsykatrie/HI-GTS/pull/74)
 - [PR #75](https://github.com/NanoPsykatrie/HI-GTS/pull/75)
+- [Documentation entry-point PR #76](https://github.com/NanoPsykatrie/HI-GTS/pull/76)
