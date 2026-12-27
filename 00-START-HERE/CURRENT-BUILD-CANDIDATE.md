@@ -53,7 +53,10 @@ Always record the exact `git rev-parse HEAD`, build output, browser version and 
 - PR reports grid-to-V3 synchronization for pairs with `linkGrid=true`; unlinked pairs are intended to retain independent V3 patterns.
 - PR reports Evolution lock UI clarification without removing the existing lock behavior.
 - Local report in PR: 2 complete suite runs green; a third was interrupted; recorded aggregate `bash tests/run-all.sh` result **53 passed / 1 failed**, the same `v2-intact` `ui2.js` marker guard, also reproduced on parent base `04a200f`.
-- **GitHub Actions result for this exact #75 head was not verified at the time of this record.** Local agent output is reported evidence, not CI evidence.
+- GitHub Actions **run #144**, ID `52178239713`, was subsequently found on the exact candidate SHA (event `push`; run is associated with PR #75). Overall workflow: **FAIL**, one `v2-intact` failure in `src/ui2.js` (one unmarked added/modified line).
+- The same run executed Playwright + Chromium. `v3-browser-dual-acid` passed **13/13** and the new `v3-browser-dual-grid` suite passed. All other listed suites passed; the sole reported suite failure was the V2 marker guard. Standalone artifact upload was skipped due to the failure.
+- Run environment: Node 22.24.0, Python 3.13.18, Chromium 161.0.8219.4 (Playwright v1260), Ubuntu 26.04.1.
+- The earlier local report (53 passed / 1 failed) is superseded as the primary evidence by this exact-SHA CI run. Keep it as a reported local result only.
 - The branch regenerates `index.html`/dist via commit `2e59c18`; clean rebuild is required.
 
 ## Known limitations and non-claims
