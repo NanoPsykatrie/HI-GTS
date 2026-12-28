@@ -97,6 +97,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     const clearEnv = events.filter(e => e.name === 'env').length;
 
     const storedCutAfterCC = engine.getParam('acid.cut');
+    const i5ParamAfterCC = I5.params['acid.cut']; // Capturé immédiatement : les gestes suivants modifient volontairement P/I5.
     const previewAfterClear = engine.getPreviewParam('acid.cut');
     const saved = JSON.stringify(engine.getParams());
     engine.setPreviewParam('acid.cut', 0.22);
@@ -162,7 +163,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       cutoffOnlyNames: [...new Set(cutoffOnly.map(e => e.name))],
       resonanceOnlyNames: [...new Set(resonanceOnly.map(e => e.name))],
       volumeBpmCount, lookaheadEnvEvents, lookaheadCutEvents, ccWithOverlay,
-      clearCut, clearEnv, storedCutAfterCC, previewAfterClear, i5ParamAfterCC: I5.params['acid.cut'],
+      clearCut, clearEnv, storedCutAfterCC, previewAfterClear, i5ParamAfterCC,
       projectParamsUnchanged: saved === savedAfterPreview,
       disposedSources: [aStop, aDisconnect, bStop, bDisconnect],
       disposedNodesGone: engine._acidNodes() === null,
