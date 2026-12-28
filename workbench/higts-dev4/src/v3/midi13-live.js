@@ -16,7 +16,7 @@ GTS3.Midi13Live = (() => {
     this.lookaheadMs = clamp(Number(options.lookaheadMs) || 100, 20, 250);
     this.maxStepsPerPump = clamp(Math.round(Number(options.maxStepsPerPump) || 64), 1, 512);
     this.output = null; this.project = null; this.running = false; this.nextStep = 0;
-    this.nextAt = 0; this.stepMs = 0; this.scheduledUntil = 0; this.sent = 0;
+    this.nextAt = 0; this.stepMs = 0; this.scheduledUntil = 0; this.lastNoteOnAt = 0; this.sent = 0;
     this.errors = []; this.activeChannels = new Set(); this.knownNotes = new Set();
   }
   Player.prototype._send = function (bytes, ts) {
@@ -24,7 +24,7 @@ GTS3.Midi13Live = (() => {
       this.output.send(bytes, ts); this.sent++;
       this.scheduledUntil = Math.max(this.scheduledUntil, ts);
       const kind = bytes[0] & 0xF0, channel = bytes[0] & 15, key = channel + ':' + bytes[1];
-      if (kind === 0x90 && bytes[2] > 0) { this.activeChannels.add(channel); this.knownNotes.add(key); }
+      if (kind === 0x90 && bytes[2] > 0) { this.activeChannels.add(channel); this.knownNotes.add(key); this.lastNoteOnAt = Math.max(this.lastNoteOnAt, ts); }
       return true;
     } catch (error) { this.errors.push(String(error && error.message || error)); return false; }
   };
@@ -35,7 +35,7 @@ GTS3.Midi13Live = (() => {
     const bpm = clamp(Number(project.bpm) || 147, 100, 220);
     this.project = project; this.output = output; this.stepMs = 60000 / bpm / 4;
     this.nextAt = Number.isFinite(startAt) ? startAt : this.now() + 30;
-    this.scheduledUntil = this.nextAt; this.nextStep = 0; this.sent = 0;
+    this.scheduledUntil = this.nextAt; this.lastNoteOnAt = this.nextAt; this.nextStep = 0; this.sent = 0;
     this.errors = []; this.activeChannels = new Set(); this.knownNotes = new Set(); this.running = true;
     return { bpm, stepMs: this.stepMs, startAt: this.nextAt, tracks: project.v3tracks.length };
   };
@@ -79,9 +79,10 @@ GTS3.Midi13Live = (() => {
       try { this.output.clear(); cleared = true; }
       catch (error) { this.errors.push('output.clear: ' + String(error && error.message || error)); }
     }
-    // clear() annule les messages horodatés encore en attente. Sans clear(), on ne peut pas
-    // garantir un arrêt immédiat : on place le flush après le dernier message déjà programmé.
-    const flushAt = cleared ? this.now() + 2 : Math.max(this.now() + 2, this.scheduledUntil + 2);
+    // clear() annule les messages horodatés encore en attente. Sans clear(), attendre le
+    // dernier Note-On déjà confié au port (pas le dernier Note-Off, qui peut être très loin).
+    // Les Note-Off futurs déjà en file restent inoffensifs après le flush/panic.
+    const flushAt = cleared ? this.now() + 2 : Math.max(this.now() + 2, this.lastNoteOnAt + 2);
     let noteOffs = 0, panic = 0;
     const notes = Array.from(this.knownNotes);
     for (const item of notes) {
