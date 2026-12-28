@@ -72,7 +72,7 @@ function midi13Init() {
     if (outputs.some(o => o.id === previous)) select.value = previous;
     select.disabled = !outputs.length;
     $('m13play').disabled = !select.value;
-    if (player.running && !outputs.some(o => o.id === previous && o.state !== 'disconnected')) stopLive('Sortie MIDI déconnectée : arrêt de sécurité.');
+    if (player.running && (!player.output || player.output.state === 'disconnected' || !outputs.some(o => o.id === player.output.id && o.state !== 'disconnected'))) stopLive('Sortie MIDI déconnectée : arrêt de sécurité.');
     if (!outputs.length) status('Aucune sortie MIDI détectée.');
   }
   const render = () => {
@@ -142,7 +142,7 @@ function midi13Init() {
     h('div', { id: 'm13tracks', class: 'm13tracks' }),
     h('p', { id: 'm13status', class: 'msg', 'aria-live': 'polite' })
   );
-  $('m13output').addEventListener('change',()=>{ $('m13play').disabled=!$('m13output').value; });
+  $('m13output').addEventListener('change',()=>{ if(player.running && player.output && $('m13output').value !== player.output.id) stopLive('Sortie modifiée : lecture arrêtée par sécurité.'); $('m13play').disabled=!$('m13output').value; });
   render();
 }
 if (typeof v3Init === 'function') {
