@@ -12,6 +12,7 @@ GTS3.Midi13Live = (() => {
   function Player(options) {
     options = options || {};
     this.now = typeof options.now === 'function' ? options.now : () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    this.random = typeof options.random === 'function' ? options.random : Math.random;
     this.lookaheadMs = clamp(Number(options.lookaheadMs) || 100, 20, 250);
     this.maxStepsPerPump = clamp(Math.round(Number(options.maxStepsPerPump) || 64), 1, 512);
     this.output = null; this.project = null; this.running = false; this.nextStep = 0;
@@ -48,8 +49,10 @@ GTS3.Midi13Live = (() => {
         if (!track.enabled || !track.midi.enabled || track.mixer.mute) continue;
         const len = track.pattern.length, step = track.pattern.steps[globalStep % len];
         if (!step || !step.on || Number(step.probability) <= 0) continue;
+        if (Number(step.probability) < 100 && this.random() * 100 >= Number(step.probability)) continue;
         const notes = notesFor(track, step), channel = track.midi.channel - 1;
-        const velocity = Math.round(clamp(Number(step.velocity) || 100, 1, 127));
+        const baseVelocity = Number(step.velocity) || 100;
+        const velocity = Math.round(clamp(baseVelocity + (step.accent ? 20 : 0), 1, 127));
         const offset = clamp(Number(step.offset) || 0, -0.5, 0.5) * this.stepMs;
         const baseAt = Math.max(now + 1, this.nextAt + offset);
         const ratchets = Math.round(clamp(Number(step.ratchet) || 1, 1, 16));
