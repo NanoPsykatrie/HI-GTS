@@ -24,9 +24,22 @@ ok(attacks(make('closed_hat')).join()!==attacks(make('open_hat')).join(),'Closed
 const styles=['acid','hardtek','tribe','core'];
 for(const role of roles){
   const variants=styles.map(st=>sig(make(role,st)));
-  ok(new Set(variants).size>=2,role+' réagit structurellement aux styles');
+  ok(new Set(variants).size===4,role+' produit quatre structures distinctes pour les quatre styles');
 }
 ok(sig(make('acid_1','acid',123,120))!==sig(make('acid_1','acid',123,190)),'le tempo fait partie du contexte de génération');
+
+const boundary=(length)=>M.generate({roleId:'kick',length}).steps.length;
+ok(boundary(0)===1,'la longueur 0 est bornée à 1 pas');
+ok(boundary(1)===1,'la longueur minimale 1 est respectée');
+ok(boundary(256)===256,'la longueur maximale 256 est respectée');
+ok(boundary(300)===256,'les longueurs supérieures sont bornées à 256 pas');
+const acidWith=(params)=>JSON.stringify(M.generate({roleId:'acid_1',styleId:'acid',seed:123,length:32,params}).steps);
+ok(acidWith({dens:.1,accent:.4,slide:.3})!==acidWith({dens:.8,accent:.4,slide:.3}),'dens modifie effectivement la phrase Acid');
+ok(acidWith({dens:.8,accent:.1,slide:.3})!==acidWith({dens:.8,accent:.9,slide:.3}),'accent modifie effectivement les accents Acid');
+ok(acidWith({dens:.8,accent:.4,slide:0})!==acidWith({dens:.8,accent:.4,slide:1}),'slide modifie effectivement les slides Acid');
+const bpmLow=M.generate({roleId:'acid_1',bpm:1}), bpmHigh=M.generate({roleId:'acid_1',bpm:999});
+ok(bpmLow.meta.bpm===60&&bpmHigh.meta.bpm===240,'le BPM est borné entre 60 et 240');
+
 const S=E.newState(), before=JSON.stringify(S);
 for(const role of roles){
   const g=make(role);
