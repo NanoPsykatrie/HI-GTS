@@ -2,12 +2,20 @@
    Une piste possède son rôle, sa programmation, son générateur, son instrument, son mixer et sa route MIDI.
    Changer instrument.engineId ou instrument.params ne réécrit jamais pattern.steps. */
 GTS3.TrackModel = (() => {
-  const ROLES = Object.freeze([
-    'kick', 'clap', 'hat', 'perc', 'acid', 'lead', 'bass', 'bassline', 'poly-synth'
+  /* Contrat MIDI13 : ordre stable des 13 rôles canoniques et canaux par défaut. */
+  const CANONICAL_ROLES = Object.freeze([
+    'kick', 'bass', 'snare', 'clap', 'closed_hat', 'open_hat', 'shaker',
+    'cymbals', 'percussion', 'acid_1', 'acid_2', 'lead_1', 'lead_2'
   ]);
+  /* Compatibilité de lecture avec les anciens projets V3 ; aucune conversion implicite. */
+  const LEGACY_ROLES = Object.freeze(['hat', 'perc', 'acid', 'lead', 'bassline', 'poly-synth']);
+  const ROLES = Object.freeze(CANONICAL_ROLES.concat(LEGACY_ROLES));
   const GENERATORS = Object.freeze(['manual', 'style', 'algorithm', 'ai', 'external-midi', 'imported']);
   const FAMILIES = Object.freeze(['drum', 'synth', 'sample', 'external-midi']);
-  const DRUM_ROLES = new Set(['kick', 'clap', 'hat', 'perc']);
+  const DRUM_ROLES = new Set([
+    'kick', 'snare', 'clap', 'closed_hat', 'open_hat', 'shaker', 'cymbals', 'percussion',
+    'hat', 'perc'
+  ]);
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const validId = x => typeof x === 'string' && x.trim().length > 0 && x.trim().length <= 120;
   const obj = x => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -165,5 +173,5 @@ GTS3.TrackModel = (() => {
     return true;
   }
 
-  return Object.freeze({ ROLES, GENERATORS, FAMILIES, create, sanitize, assert, compile, eventsAtTick });
+  return Object.freeze({ ROLES, CANONICAL_ROLES, LEGACY_ROLES, GENERATORS, FAMILIES, create, sanitize, assert, compile, eventsAtTick });
 })();
