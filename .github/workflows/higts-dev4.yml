@@ -22,6 +22,7 @@ on:
       - feat/dual-acid-p0-p1-2026-12
       - fix/preview-controls-routing-2026-12-27
       - fix/acid-preview-contract-a-efface-2026-12-28
+      - fix/h2-v2-gts-isolation-2026-12-28
       - feat/drum-engines-mobile-efficiency-2026-12-25
     paths:
       - 'workbench/higts-dev4/**'
