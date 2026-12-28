@@ -339,7 +339,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       sc.s11.rows.length === 2 &&
       sc.s11.rows.some(row => row.includes('Valeurs persistantes effectives')) &&
       sc.s11.rows.some(row => row.includes('Aperçu FX actif')),
-    'S11 : écriture persistante A efface seulement son overlay ; B et GTS restent sous aperçu, descripteurs et badges cohérents');
+    'S11 : écriture persistante A efface seulement son overlay ; B et GTS restent sous aperçu, descripteurs et badges cohérents — ' + JSON.stringify(sc.s11));
   ok(sc.s11Reapply.every(v => near(v, 0.74)),
     'S11b : un nouveau geste global réactive la macro sur GTS, A et B après l’override local volatil');
   ok(sc.s11Res.before.previewGts === 0.76 && sc.s11Res.before.previewA === undefined &&
