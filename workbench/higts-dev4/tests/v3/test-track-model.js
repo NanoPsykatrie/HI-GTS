@@ -149,9 +149,12 @@ ok(midi13Clean.ok && midi13Clean.tracks.length === 13 &&
   midi13Clean.tracks.map(t => t.roleId).join() === M.CANONICAL_ROLES.join() &&
   midi13Clean.tracks.every((t, i) => t.trackId === t.roleId && t.instrumentId === 'inst:' + t.roleId && t.midi.channel === i + 1),
   'les 13 pistes canoniques coexistent avec identités, générateurs, patterns et canaux indépendants');
-ok(midi13Clean.tracks.slice(0, 9).every(t => t.instrument.family === 'drum') &&
-  midi13Clean.tracks.slice(9).every(t => t.instrument.family === 'synth'),
-  'les neuf rôles rythmiques et les quatre rôles mélodiques reçoivent leur famille par défaut');
+const midi13DrumRoles = new Set(['kick', 'snare', 'clap', 'closed_hat', 'open_hat', 'shaker', 'cymbals', 'percussion']);
+ok(midi13Clean.tracks.every(t => t.instrument.family === (midi13DrumRoles.has(t.roleId) ? 'drum' : 'synth')) &&
+  midi13Clean.tracks.filter(t => t.instrument.family === 'drum').length === 8 &&
+  midi13Clean.tracks.filter(t => t.instrument.family === 'synth').length === 5 &&
+  midi13Clean.tracks.find(t => t.roleId === 'bass').instrument.family === 'synth',
+  'les huit rôles rythmiques sont drum ; Bass et les quatre rôles Acid/Lead sont synth');
 const midi13Events = M.eventsAtTick(midi13Clean.tracks, 0, 13013);
 ok(midi13Events.length === 13 &&
   midi13Events.map(e => e.roleId).join() === M.CANONICAL_ROLES.join() &&
