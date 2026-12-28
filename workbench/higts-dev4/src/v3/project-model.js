@@ -101,13 +101,13 @@ GTS3.ProjectModel = (() => {
     percussion.midi.channel = 9;
     const cymbals = GTS3.TrackModel.create({
       trackId: (tom.trackId + ':cymbals').slice(0, 120),
-      instrumentId: (tom.instrumentId + ':cymbals').slice(0, 120),
+      instrumentId: tom.instrumentId,
       roleId: 'cymbals',
       name: LABELS.cymbals,
       generator: { type: 'manual', id: 'manual', params: {} },
       pattern: { patternId: (tom.pattern.patternId + ':cymbals').slice(0, 120), length: tom.pattern.length, steps: [] },
-      instrument: { family: FAMILY.cymbals, engineId: null, presetId: null, params: {} },
-      mixer: { gain: 1, pan: 0, mute: false, solo: false, sends: {} },
+      instrument: GTS3.util.deep(tom.instrument),
+      mixer: GTS3.util.deep(tom.mixer),
       midi: { enabled: true, port: tom.midi.port || '', channel: 8 }
     });
     out[7] = cymbals;
