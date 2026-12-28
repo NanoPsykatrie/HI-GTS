@@ -27,7 +27,7 @@ const V3_CORE = ['core3.js', 'event-identity.js', 'instrument-registry.js', 'eve
 const V2_FILES = ['engine.js', 'styles.js'].map(f => R('src/' + f));
 const PORTABLE_ENGINE_FILES = V2_FILES.concat(V3_CORE.map(f => R('src/v3/' + f)));
 const APP_ENGINE_FILES = PORTABLE_ENGINE_FILES.concat(R('src/v3/ghi-adapter.js'));
-const scripts = APP_ENGINE_FILES.concat(['audio.js', 'ui1.js', 'ui3.js', 'ui4.js', 'synth3.js', 'ui5.js', 'ui6.js', 'ui6-bootstrap.js', 'ui7-dual-acid.js', 'ui2.js'].map(f => R('src/' + f))).join('');
+const scripts = APP_ENGINE_FILES.concat(['audio.js', 'ui1.js', 'ui3.js', 'ui4.js', 'synth3.js', 'ui5.js', 'ui6.js', 'ui6-bootstrap.js', 'ui7-dual-acid.js', 'ui8-midi13.js', 'ui2.js'].map(f => R('src/' + f))).join('');
 const shim = R('src/standalone-shim.js');
 
 // 1. Fragment « claude.ai » : strictement head.html + <script> (octet pour octet la version publiée).
