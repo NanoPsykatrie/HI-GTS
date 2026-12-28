@@ -16,8 +16,11 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
   const result = await page.evaluate(() => {
     I5.snd = 'gts';
     if (!ac) initAudio();
-    // A-efface avant création moteur : le geste persistant doit neutraliser
-    // une macro FX en attente, sinon i5Engine la réappliquera comme overlay.
+    // A-efface avant création moteur : import et potard persistants doivent
+    // neutraliser toute macro FX en attente, y compris sans moteur instancié.
+    fx.cut = 0.83; syncFx();
+    const preEngineImportCount = i5Import(JSON.stringify({ params: { 'acid.cut': 0.66 } }));
+    const preEngineImportClearsFx = preEngineImportCount === 1 && fx.cut === 0.5 && $('cut').value === '50' && I5.params['acid.cut'] === 0.66;
     fx.cut = 0.83; syncFx();
     I5.tab = 'acid'; i5Panel();
     const preEngineKnob = document.querySelector('#i5panel [data-id="acid.cut"]');
@@ -98,6 +101,9 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     const saved = JSON.stringify(engine.getParams());
     engine.setPreviewParam('acid.cut', 0.22);
     const savedAfterPreview = JSON.stringify(engine.getParams());
+    // Même une écriture persistante de la valeur déjà stockée doit effacer l'overlay.
+    engine.setParam('acid.cut', engine.getParam('acid.cut'));
+    const sameValuePersistentClearsFx = engine.getPreviewParam('acid.cut') === undefined && fx.cut === 0.5 && $('cut').value === '50';
 
     // Les potards du panneau Synthé GTS et les macros « Son de l'écoute »
     // doivent piloter une valeur Acid commune, dans les deux sens.
@@ -160,11 +166,13 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       disposedNodesGone: engine._acidNodes() === null,
       dualHydrated, dualCount: dualEngines.length, dualChanged, dualIdempotent,
       dualStored, dualPreview, dualIndependent, synthToFx, fxToSynth,
-      preEnginePersistentClearsFx, preEngineOverlayAbsent
+      preEnginePersistentClearsFx, preEngineOverlayAbsent, preEngineImportClearsFx, sameValuePersistentClearsFx
     };
   });
+  ok(result.preEngineImportClearsFx, 'Un import de preset avant création du moteur efface une macro FX en attente');
   ok(result.preEnginePersistentClearsFx && result.preEngineOverlayAbsent,
     'Un potard persistant avant création du moteur efface aussi une macro FX en attente');
+  ok(result.sameValuePersistentClearsFx, 'Une écriture persistante de même valeur efface aussi un overlay actif');
   ok(result.synthToFx && result.fxToSynth, 'Les contrôles Cutoff/Résonance sont liés dans les deux sens entre Synthé GTS et Son de l’écoute');
   ok(result.firstCut > 0 && result.firstEnv === 0 && result.firstQ > 0,
     'Cutoff/Résonance modifient leurs propres paramètres sans toucher à envSrc');
