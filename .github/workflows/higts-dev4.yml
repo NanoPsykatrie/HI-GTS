@@ -13,6 +13,7 @@ on:
       - fix/acid-preview-contract-a-efface-2026-12-28
       - fix/dual-acid-preview-local-priority-2026-12-28b
       - test/dual-acid-preview-resonance-rehydrate-2026-12-28
+      - fix/s12f-finalize-tests-2026-12-28
     paths:
       - 'workbench/higts-dev4/**'
       - 'build.js'
