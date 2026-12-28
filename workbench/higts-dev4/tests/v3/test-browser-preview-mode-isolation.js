@@ -129,16 +129,27 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     const overridesBeforeDelayedFlush = JSON.stringify(Array.from(V3DUAL.previewOverrides).sort());
     v3DualUpdate(bId, 'acid.res', 0.66);
     const rafWasScheduled = rafCallbacks.length === 1 && V3DUAL.frame !== 0;
+
+    // La transition GTS → V2 nettoie légitimement les overlays des deux moteurs.
+    // On capture les compteurs après cette transition pour isoler le delta du callback RAF.
     $('i5snd').value = 'v2';
     $('i5snd').dispatchEvent(new Event('change', { bubbles: true }));
+    const clearsAfterTransition = delayedClearCalls.slice();
+
     const pendingRafCallback = rafCallbacks.shift();
     if (pendingRafCallback) pendingRafCallback(performance.now());
     window.requestAnimationFrame = rafOriginal;
+
+    const rafClearDelta = [
+      delayedClearCalls[0] - clearsAfterTransition[0],
+      delayedClearCalls[1] - clearsAfterTransition[1]
+    ];
     const delayedV2 = {
       stored: S.v3instances.find(x => x.instanceId === bId).params['acid.res'],
       runtime: delayedEngineB.getParam('acid.res'),
       hasOverride: V3DUAL.previewOverrides.has(bId + '|acid.res'),
-      clearCalls: delayedClearCalls.slice(),
+      clearCalls: rafClearDelta,
+      clearCallsAfterTransition: clearsAfterTransition,
       rafWasScheduled,
       callbackExecuted: !!pendingRafCallback,
       previewFxLastUnchanged: lastBeforeDelayedFlush === JSON.stringify(V3DUAL.previewFxLast),
@@ -165,10 +176,14 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       };
       $('i5snd').value = 'gts';
       $('i5snd').dispatchEvent(new Event('change', { bubbles: true }));
+      const bEngine = V3DUAL.manager.get(bId).engine;
+      const bEffectiveRes = bEngine.getPreviewParam('acid.res');
       cycleResults.push({
         duringV2,
         returnedMode: I5.snd,
-        localPreview: V3DUAL.manager.get(aId).engine.getPreviewParam('acid.res')
+        localPreview: V3DUAL.manager.get(aId).engine.getPreviewParam('acid.res'),
+        bReceivesGlobalRes: Math.abs(bEffectiveRes - I5.previewFx.res) < 1e-8,
+        bEffectiveRes
       });
     }
 
@@ -214,8 +229,8 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
      x.duringV2.stored === 0.70 + i * 0.05 &&
      x.duringV2.runtime === 0.70 + i * 0.05 &&
      x.duringV2.overridesUnchanged && x.duringV2.previewFxLastUnchanged &&
-     x.returnedMode === 'gts'),
-     'Trois cycles GTS → V2 → GTS préservent les écritures persistantes et les états S11 latents');
+     x.returnedMode === 'gts' && x.bReceivesGlobalRes),
+     'Trois cycles GTS → V2 → GTS préservent les écritures persistantes, les états S11 latents et réappliquent la macro globale sur B');
   ok(r.fxProjectField === false, 'Le FX legacy V2 reste un état runtime non sérialisé par le contrat projet actuel');
 
   ok(errors.length === 0, 'aucune erreur JavaScript' + (errors.length ? ' : ' + errors.join(' | ') : ''));
