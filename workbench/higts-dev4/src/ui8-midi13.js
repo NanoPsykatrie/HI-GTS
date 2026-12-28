@@ -40,8 +40,13 @@ GTS3.Midi13UI = (() => {
   function hydrate(raw) {
     const obj = typeof raw === 'string' ? JSON.parse(raw) : raw;
     const result = GTS3.sanitizeProject(obj);
-    if (!result.ok || !result.isV3 || !GTS3.ProjectModel.isCanonicalProject(result.state))
-      throw new TypeError('fichier refusé : projet V3 canonique à 13 parties requis' + (result.error ? ' (' + result.error + ')' : ''));
+    if (!result.ok || !result.isV3)
+      throw new TypeError('fichier refusé : projet V3 requis' + (result.error ? ' (' + result.error + ')' : ''));
+    const migrated = GTS3.ProjectModel.migrateLegacy13(result.state.v3tracks);
+    if (!migrated.ok) throw new TypeError('migration du projet MIDI13 impossible : ' + migrated.error);
+    result.state.v3tracks = migrated.tracks;
+    if (!GTS3.ProjectModel.isCanonicalProject(result.state))
+      throw new TypeError('fichier refusé : projet V3 canonique à 13 parties requis');
     return result.state;
   }
   return Object.freeze({ ROLES, create, toggleStep, setStep, setBpm, serialize, hydrate });
