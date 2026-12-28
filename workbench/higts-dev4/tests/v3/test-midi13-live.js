@@ -41,4 +41,7 @@ const probSent=[]; const p5=new GTS3.Midi13Live.Player({now:()=>5000,random:()=>
 ok(probSent.some(x=>x.b[0]===0x90&&x.b[2]===120),'probabilité réussie et accent augmente la vélocité MIDI'); p5.stop();
 const p6=new GTS3.Midi13Live.Player({now:()=>6000,random:()=>0.9}); p6.start(Pprob,{send:(b,t)=>probSent.push({b,t})},6000); const before=probSent.length; p6.pump(6000);
 ok(probSent.length===before,'pas ignoré lorsque le tirage dépasse sa probabilité'); p6.stop();
+const Plate=GTS3.ProjectModel.createProjectV3({namespace:'m2-late-pump'}); Plate.v3tracks[0].pattern.steps[0].on=true; Plate.v3tracks[0].pattern.steps[3].on=true;
+const lateSent=[]; const lateNow=7300; const latePlayer=new GTS3.Midi13Live.Player({now:()=>lateNow,lookaheadMs:30}); latePlayer.start(Plate,{send:(b,t)=>lateSent.push({b,t})},7000); latePlayer.pump(lateNow);
+ok(lateSent.length===2 && lateSent.every(x=>x.t>lateNow+1),'pump tardif ignore les pas échus sans les rabattre simultanément sur now+1'); latePlayer.stop();
 console.log('Résumé M2 live MIDI : PASS');
