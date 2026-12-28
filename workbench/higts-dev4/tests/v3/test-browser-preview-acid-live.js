@@ -118,7 +118,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       engine.getPreviewParam('acid.cut') === 0.42 &&
       Number(linkedCutKnob.getAttribute('aria-valuenow')) === 0.71;
     linkedCutKnob._set(0.66);
-    const gtsWritePreservesV2Fx = fx.cut === 0.42 && I5.previewFx.cut === 0.5 && engine.getPreviewParam('acid.cut') === undefined;
+    const gtsWritePreservesV2Fx = fx.cut === 0.5 && I5.previewFx.cut === 0.5 && engine.getPreviewParam('acid.cut') === undefined;
     const a = nodes.cutSrc, b = nodes.envSrc;
     let aStop = 0, aDisconnect = 0, bStop = 0, bDisconnect = 0;
     const stopA = a.stop.bind(a), discA = a.disconnect.bind(a);
@@ -170,7 +170,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       dualStored, dualPreview, dualIndependent, synthToFx, fxToSynth,
       preEnginePersistentClearsFx, preEngineOverlayAbsent, preEngineImportClearsFx, sameValuePersistentClearsFx,
       legacyFxUnchanged: fx.cut === 0.5 && fx.res === 0.55 && fx.dly === 0.25 && fx.vol === 0.8,
-      gtsWritePreservesV2Fx: fx.cut === 0.5 && I5.previewFx.cut === 0.5 && engine.getPreviewParam('acid.cut') === undefined
+      gtsWritePreservesV2Fx
     };
   });
   ok(result.preEngineImportClearsFx, 'Un import de preset avant création du moteur efface une macro FX en attente');
