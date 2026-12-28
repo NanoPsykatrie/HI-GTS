@@ -16,7 +16,15 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
   const result = await page.evaluate(() => {
     I5.snd = 'gts';
     if (!ac) initAudio();
+    // A-efface avant création moteur : le geste persistant doit neutraliser
+    // une macro FX en attente, sinon i5Engine la réappliquera comme overlay.
+    fx.cut = 0.83; syncFx();
+    I5.tab = 'acid'; i5Panel();
+    const preEngineKnob = document.querySelector('#i5panel [data-id="acid.cut"]');
+    preEngineKnob._set(0.71);
+    const preEnginePersistentClearsFx = fx.cut === 0.5 && $('cut').value === '50' && I5.params['acid.cut'] === 0.71;
     const engine = i5Engine();
+    const preEngineOverlayAbsent = engine.getPreviewParam('acid.cut') === undefined;
     const now = ac.currentTime;
     engine.noteOn('acid', 60, 112, now + 0.12);
     const nodes = engine._acidNodes();
@@ -151,9 +159,12 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       disposedSources: [aStop, aDisconnect, bStop, bDisconnect],
       disposedNodesGone: engine._acidNodes() === null,
       dualHydrated, dualCount: dualEngines.length, dualChanged, dualIdempotent,
-      dualStored, dualPreview, dualIndependent, synthToFx, fxToSynth
+      dualStored, dualPreview, dualIndependent, synthToFx, fxToSynth,
+      preEnginePersistentClearsFx, preEngineOverlayAbsent
     };
   });
+  ok(result.preEnginePersistentClearsFx && result.preEngineOverlayAbsent,
+    'Un potard persistant avant création du moteur efface aussi une macro FX en attente');
   ok(result.synthToFx && result.fxToSynth, 'Les contrôles Cutoff/Résonance sont liés dans les deux sens entre Synthé GTS et Son de l’écoute');
   ok(result.firstCut > 0 && result.firstEnv === 0 && result.firstQ > 0,
     'Cutoff/Résonance modifient leurs propres paramètres sans toucher à envSrc');
