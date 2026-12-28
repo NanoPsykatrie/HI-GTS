@@ -26,7 +26,7 @@ const ok=(v,m)=>{if(v){pass++;console.log('ok     '+m);}else{fail++;console.erro
    const rows=await page.locator('#m13tracks .m13track').count();
    ok(rows===13,'l’éditeur visible affiche 13 pistes réelles dans le DOM (13 lignes distinctes)');
    const roles=await page.locator('#m13tracks .m13track').evaluateAll(es=>es.map(e=>e.dataset.role));
-   ok(roles.join(',')==='kick,bass,snare,clap,closed_hat,open_hat,shaker,tom,percussion,acid_1,acid_2,lead_1,lead_2',
+   ok(roles.join(',')==='kick,bass,snare,clap,closed_hat,open_hat,shaker,cymbals,percussion,acid_1,acid_2,lead_1,lead_2',
      'les 13 rôles canoniques sont présents dans le bon ordre');
    await page.locator('[data-role="lead_1"] .m13chord input').fill('60,64,67');
    await page.locator('[data-role="lead_1"] .m13chord button').click();
