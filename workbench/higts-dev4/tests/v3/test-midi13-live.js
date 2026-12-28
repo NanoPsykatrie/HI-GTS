@@ -21,7 +21,7 @@ ok(ons.filter(x=>x.bytes[0]===0x9B).length===3,'LEAD 1 joue trois notes simultan
 ok(ons.filter(x=>x.bytes[0]===0x9C).length===4,'LEAD 2 joue quatre notes simultanées sur canal 13');
 ok(sent.some(x=>x.bytes[0]===0x80&&x.bytes[1]===36),'Note-Off programmé pour le KICK');
 const stop=player.stop();
-ok(!player.running && stop.panic===16 && stop.noteOffs>=7,'Stop ferme les notes puis envoie CC123 sur 16 canaux');
+ok(!player.running && stop.panic===5 && stop.noteOffs>=7,'Stop ferme les notes puis envoie CC123 sur les 5 canaux effectivement utilisés');
 ok(sent.every(x=>Number.isFinite(x.ts)),'tous les messages portent un horodatage MIDI');
 let refused=false;try{player.start({v:3},output,2000);}catch(e){refused=true;}
 ok(refused,'projet non canonique refusé');
