@@ -93,7 +93,8 @@ function midi13Init() {
       row.append(h('div', {}, name, meta), grid);
       if (track.roleId === 'lead_1' || track.roleId === 'lead_2') {
         const stepSel = h('select', { 'aria-label': 'Pas accord ' + track.name }, Array.from({length:16}, (_,i)=>h('option',{value:i,text:'Pas '+(i+1)})));
-        const chordInput = h('input', { type:'text', placeholder:'Ex. 60,64,67', 'aria-label':'Notes simultanées '+track.name });
+        const chordInput = h('input', { type:'text', value:(track.pattern.steps[0].notes||[]).join(','), placeholder:'Ex. 60,64,67', 'aria-label':'Notes simultanées '+track.name });
+        stepSel.addEventListener('change',()=>{chordInput.value=(track.pattern.steps[+stepSel.value].notes||[]).join(',');});
         const apply = h('button', { class:'btn sm', type:'button', text:'Appliquer accord', onclick:()=>{
           const index=+stepSel.value, values=chordInput.value.split(',').map(x=>Number(x.trim())).filter(Number.isFinite);
           try { GTS3.Midi13UI.setStep(project, track.roleId, index, {notes:values}); status(track.name+' · accord du pas '+(index+1)+' enregistré.'); }
