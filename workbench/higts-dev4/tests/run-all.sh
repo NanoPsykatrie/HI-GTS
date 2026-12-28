@@ -35,6 +35,7 @@ run v3-instrument-registry node tests/v3/test-instrument-registry.js
 run v3-instrument-disposal node tests/v3/test-instrument-disposal.js
 run v3-instrument-runtime node tests/v3/test-instrument-runtime.js
 run v3-track-model node tests/v3/test-track-model.js
+run v3-project-model node tests/v3/test-project-model.js
 run v3-instance-model node tests/v3/test-instance-model.js
 run v3-dual-acid-runtime node tests/v3/test-dual-acid-runtime.js
 run v3-acid-disposal node tests/v3/test-acid-disposal.js
