@@ -8,9 +8,9 @@ const ok = (condition, label) => { if (condition) { pass++; console.log('ok   ',
 const throws = (fn, re) => { try { fn(); return false; } catch (e) { return !re || re.test(String(e && e.message)); } };
 const M = GTS3.TrackModel;
 
-ok(M.ROLES.join() === 'kick,bass,snare,clap,closed_hat,open_hat,shaker,tom,percussion,acid_1,acid_2,lead_1,lead_2',
+ok(M.ROLES.join() === 'kick,bass,snare,clap,closed_hat,open_hat,shaker,cymbals,percussion,acid_1,acid_2,lead_1,lead_2',
   'le modèle expose exactement les 13 identités MIDI-first canoniques');
-ok(M.LEGACY_ROLES.includes('acid') && M.LEGACY_ROLES.includes('hat') &&
+ok(M.LEGACY_ROLES.includes('acid') && M.LEGACY_ROLES.includes('hat') && M.LEGACY_ROLES.includes('tom') &&
   M.sanitize([{ trackId: 'legacy-hat', instrumentId: 'legacy-hat-inst', roleId: 'hat' }]).ok,
   'les anciens rôles restent lisibles sans migration destructive');
 const roleTracks = M.sanitize(M.ROLES.map((roleId, i) => ({ trackId: 'part-' + i, instrumentId: 'part-inst-' + i, roleId })));
