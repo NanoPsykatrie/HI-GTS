@@ -36,17 +36,17 @@ const mkTrack = (trackId, instrumentId, roleId, engineId, extra) => Object.assig
   instrument: { family: 'synth', engineId: engineId === undefined ? 'gts-synth' : engineId, presetId: null, params: {} },
   mixer: { gain: 0.8, pan: 0, mute: false }, midi: { enabled: false, port: '', channel: 1 }
 }, extra || {});
-const tracks = [mkTrack('track-A', 'acid-A', 'acid'), mkTrack('track-B', 'acid-B', 'acid')];
+const tracks = [mkTrack('track-A', 'acid-A', 'acid_1'), mkTrack('track-B', 'acid-B', 'acid_2')];
 const insts = [instA, { instanceId: 'acid-B', engineId: 'gts-synth', params: { 'acid.cut': 0.2 } }];
 const ts = TM.sanitize(tracks); ok(ts.ok, 'pistes V3 valides');
 const b1 = M.bind(insts, ts.tracks);
-ok(b1.ok && b1.bindings.length === 2 && b1.bindings[0].instanceId === 'acid-A' && b1.bindings[0].trackId === 'track-A' && b1.bindings[1].instanceId === 'acid-B' && b1.unbound.length === 0, 'deux liaisons 1:1');
+ok(b1.ok && b1.bindings.length === 2 && b1.bindings[0].instanceId === 'acid-A' && b1.bindings[0].trackId === 'track-A' && b1.bindings[0].roleId === 'acid_1' && b1.bindings[1].instanceId === 'acid-B' && b1.bindings[1].roleId === 'acid_2' && b1.unbound.length === 0, 'ACID 1 et ACID 2 acceptent deux liaisons 1:1 indépendantes');
 eq(b1.bindings.map(b => b.gain), [0.8, 0.8], 'gain/mute de piste repris dans la liaison');
 const dupTracks = [mkTrack('t1', 'acid-A', 'acid'), mkTrack('t2', 'acid-A', 'acid')]; // deux pistes revendiquant acid-A (hors sanitize qui deduplique deja instrumentId)
 const bDup = M.bind([instA], dupTracks);
 ok(!bDup.ok && /plusieurs pistes/.test(bDup.error), 'une instance liee a deux pistes refusee');
 ok(!TM.sanitize(dupTracks).ok, 'TrackModel refuse deja instrumentId duplique');
-const bRole = M.bind([instA], TM.sanitize([mkTrack('t1', 'acid-A', 'lead')]).tracks);
+const bRole = M.bind([instA], TM.sanitize([mkTrack('t1', 'acid-A', 'lead_1')]).tracks);
 ok(!bRole.ok, 'piste non-acid liee a une instance refusee');
 const bEng = M.bind([instA], TM.sanitize([mkTrack('t1', 'acid-A', 'acid', 'gts-synth-acid')]).tracks);
 ok(!bEng.ok, 'engineId de piste divergent refuse');
