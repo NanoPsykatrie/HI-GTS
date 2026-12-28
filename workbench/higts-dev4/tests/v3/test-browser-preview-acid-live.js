@@ -331,15 +331,23 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
   ok(sc.c6.n === 1 && sc.c6.prev === undefined && sc.c6.fx === 0.55 && near(sc.c6.res, 0.4) && near(sc.c6.i5, 0.4), 'S-IMPORT : import de preset avec moteur instancié efface l’overlay ciblé');
   ok(near(sc.c7.dualBefore[0], 0.21) && near(sc.c7.dualBefore[1], 0.84) && near(sc.c7.dualAfter[0], 0.21) && near(sc.c7.dualAfter[1], 0.84) && sc.c7.gts < 0.2,
     'S-DUAL : un CC sur le moteur GTS ne modifie pas les deux Acid Dual (A/B indépendants)');
-  ok(sc.s11.overlayBefore.every(v => near(v, 0.73)) &&
-      near(sc.s11.descriptorA, 0.91) && near(sc.s11.engineA, 0.91) &&
-      near(sc.s11.descriptorB, 0.32) && near(sc.s11.engineB, 0.32) &&
-      sc.s11.previewGts === 0.73 && sc.s11.previewA === undefined && sc.s11.previewB === 0.73 &&
-      sc.s11.gtsStoredAfter === sc.s11.gtsStoredBefore && sc.s11.globalPreview === 0.73 &&
-      sc.s11.rows.length === 2 &&
-      sc.s11.rows.some(row => row.includes('Valeurs persistantes effectives')) &&
-      sc.s11.rows.some(row => row.includes('Aperçu FX actif')),
-    'S11 : écriture persistante A efface seulement son overlay ; B et GTS restent sous aperçu, descripteurs et badges cohérents — ' + JSON.stringify(sc.s11));
+  const s11Checks = {
+    overlayBefore: sc.s11.overlayBefore.every(v => near(v, 0.73)),
+    descriptorA: near(sc.s11.descriptorA, 0.91),
+    engineA: near(sc.s11.engineA, 0.91),
+    descriptorB: near(sc.s11.descriptorB, 0.32),
+    engineB: near(sc.s11.engineB, 0.32),
+    previewGts: near(sc.s11.previewGts, 0.73),
+    previewAcleared: sc.s11.previewA === undefined,
+    previewB: near(sc.s11.previewB, 0.73),
+    gtsStoredUnchanged: sc.s11.gtsStoredAfter === sc.s11.gtsStoredBefore,
+    globalPreview: near(sc.s11.globalPreview, 0.73),
+    twoRows: sc.s11.rows.length === 2,
+    badgeA: sc.s11.rows.some(row => row.includes('Valeurs persistantes effectives')),
+    badgeB: sc.s11.rows.some(row => row.includes('Aperçu FX actif'))
+  };
+  ok(Object.values(s11Checks).every(Boolean),
+    'S11 : écriture persistante A efface seulement son overlay ; B et GTS restent sous aperçu, descripteurs et badges cohérents — ' + JSON.stringify({checks:s11Checks,state:sc.s11}));
   ok(sc.s11Reapply.every(v => near(v, 0.74)),
     'S11b : un nouveau geste global réactive la macro sur GTS, A et B après l’override local volatil');
   ok(sc.s11Res.before.previewGts === 0.76 && sc.s11Res.before.previewA === undefined &&
