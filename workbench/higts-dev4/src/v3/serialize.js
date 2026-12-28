@@ -109,6 +109,7 @@ GTS3.sanitizeProject = function (o) {
     const ir = readInstances(ins, r.state, notes);
     if (!ir.ok) return { ok: false, error: ir.error, notes };
   }
+  r.state.v = 3;
   r.state.genVersion = 3;
   r.notes = notes; r.isV3 = true;
   return r;
