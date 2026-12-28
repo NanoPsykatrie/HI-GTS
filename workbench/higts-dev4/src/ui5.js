@@ -110,14 +110,14 @@ function i5PreviewPatch() {
   return patch;
 }
 function i5ApplyPreviewVolume() {
-  if (!ac) return;
+  if (!ac || I5.snd !== 'gts') return;
   const master = i5EnsurePreviewBus(), value = Number(I5.previewFx.vol);
   if (!Number.isFinite(value) || I5.previewVol === value) return;
   master.gain.value = value;
   I5.previewVol = value;
 }
 function i5ApplyPreviewOverlays() {
-  if (!ac || !I5.eng) return;
+  if (!ac || !I5.eng || I5.snd !== 'gts') return;
   const patch = i5PreviewPatch();
   if (typeof I5.eng.setPreviewParams === 'function') { I5.eng.setPreviewParams(patch); return; }
   I5_PREVIEW_IDS.forEach(([id]) => {
@@ -129,9 +129,38 @@ function i5ApplyPreviewOverlays() {
 }
 // Compatibilité pour les éventuels outils externes qui appelaient l'ancien nom.
 function i5ApplyPreviewFx() { i5ApplyPreviewVolume(); i5ApplyPreviewOverlays(); }
+/* S12: retirer les overlays effectifs à l'entrée en V2 sans effacer les macros latentes,
+   previewFxLast ni les priorités locales S11. Le retour en GTS les réappliquera. */
+function i5ClearPreviewOverlays() {
+  const clear = engine => {
+    if (!engine || typeof engine.clearPreviewParam !== 'function') return;
+    I5_PREVIEW_IDS.forEach(([id]) => engine.clearPreviewParam(id));
+  };
+  clear(I5.eng);
+  if (typeof V3DUAL !== 'undefined' && V3DUAL.manager && !V3DUAL.manager.disposed) {
+    V3DUAL.manager.list().forEach(host => {
+      const live = V3DUAL.manager.get(host.instanceId);
+      clear(live && live.engine);
+    });
+  }
+}
+function i5SetSoundMode(mode) {
+  if (mode !== 'gts' && mode !== 'v2') return;
+  const previous = I5.snd;
+  I5.snd = mode;
+  if (previous === 'gts' && mode === 'v2') i5ClearPreviewOverlays();
+  i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params });
+  ['cut', 'res', 'dly', 'vol'].forEach(key => {
+    const slider = $(key);
+    const state = mode === 'gts' ? I5.previewFx : fx;
+    if (slider && Number.isFinite(Number(state[key]))) slider.value = String(Math.round(Number(state[key]) * 100));
+  });
+  syncFx();
+}
 const i5PreviousSyncFx = syncFx;
 syncFx = function () {
   i5PreviousSyncFx();
+  if (I5.snd !== 'gts') return;
   i5ApplyPreviewVolume();
   i5ApplyPreviewOverlays();
   if (typeof v3DualApplyPreviewFx === 'function') v3DualApplyPreviewFx();
@@ -187,6 +216,7 @@ function i5LinkAcidFxFromSynth(id, value) {
   if (!key) return;
   // A-efface : une écriture persistante gagne la priorité et efface uniquement
   // l'overlay du paramètre concerné ; elle ne transforme jamais le potard en FX.
+  if (I5.snd !== 'gts') return;
   const neutral = key === 'cut' ? 0.5 : key === 'res' ? 0.55 : 0.25;
   I5.previewFx[key] = neutral;
   if (I5.eng && typeof I5.eng.clearPreviewParam === 'function') I5.eng.clearPreviewParam(id);
@@ -232,7 +262,7 @@ function i5Panel() {
   const tabs = h('div', { class: 'i5tabs', role: 'tablist' }, I5_GROUPS.map(g => h('button', { class: 'btn sm', type: 'button', role: 'tab', 'aria-pressed': String(I5.tab === g), 'data-tab': g, text: groups[g][0].groupName, onclick: () => { I5.tab = g; i5Panel(); } })));
   const knobs = h('div', { class: 'i5g' }, groups[I5.tab].map(i5Knob));
   const skinSel = h('select', { id: 'i5skin-sel', 'aria-label': 'Skin de l\'interface', onchange: e => i5Skin(e.target.value) }, Object.keys(I5_SKINS).map(k => h('option', { value: k, text: I5_SKINS[k].name, selected: (document.documentElement.getAttribute('data-skin') || 'atelier') === k ? '' : null })));
-  const sndSel = h('select', { id: 'i5snd', 'aria-label': 'Moteur son', onchange: e => { I5.snd = e.target.value; i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params }); } }, [['gts', 'GTS Synth (synthèse pure)'], ['v2', 'Simple (V2, comme avant)']].map(([v, t]) => h('option', { value: v, text: t, selected: I5.snd === v ? '' : null })));
+  const sndSel = h('select', { id: 'i5snd', 'aria-label': 'Moteur son', onchange: e => i5SetSoundMode(e.target.value) }, [['gts', 'GTS Synth (synthèse pure)'], ['v2', 'Simple (V2, comme avant)']].map(([v, t]) => h('option', { value: v, text: t, selected: I5.snd === v ? '' : null })));
   const pad = (txt, fn) => h('button', { class: 'btn sm', type: 'button', text: txt, onclick: () => { initAudio(); ac.resume(); const e = i5Engine(); fn(e, ac.currentTime + .02); } });
   const ev = o => Object.assign({ vel: 110, dur: 4, n: 0 }, o);
   sec.append(
