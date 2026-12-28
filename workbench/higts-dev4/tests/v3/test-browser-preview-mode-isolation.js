@@ -82,8 +82,9 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     // Une écriture Dual en V2 reste persistée/appliquée au moteur, sans muter S11/GTS.
     const v2EditEngine = V3DUAL.manager.get(bId).engine;
     let v2ClearCalls = 0;
-    const v2OriginalClears = [a, v2EditEngine].map(engine => engine.clearPreviewParam.bind(engine));
-    [a, v2EditEngine].forEach((engine, index) => {
+    const v2EditAEngine = V3DUAL.manager.get(aId).engine;
+    const v2OriginalClears = [v2EditAEngine, v2EditEngine].map(engine => engine.clearPreviewParam.bind(engine));
+    [v2EditAEngine, v2EditEngine].forEach((engine, index) => {
       engine.clearPreviewParam = (...args) => { v2ClearCalls++; return v2OriginalClears[index](...args); };
     });
     const overridesBeforeV2Edit = Array.from(V3DUAL.previewOverrides).sort();
@@ -118,8 +119,9 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     // Cas différé : mise en file en GTS, puis passage V2 avant le flush RAF.
     const delayedEngine = V3DUAL.manager.get(bId).engine;
     let delayedClearCalls = 0;
-    const delayedOriginalClears = [a, delayedEngine].map(engine => engine.clearPreviewParam.bind(engine));
-    [a, delayedEngine].forEach((engine, index) => {
+    const delayedAEngine = V3DUAL.manager.get(aId).engine;
+    const delayedOriginalClears = [delayedAEngine, delayedEngine].map(engine => engine.clearPreviewParam.bind(engine));
+    [delayedAEngine, delayedEngine].forEach((engine, index) => {
       engine.clearPreviewParam = (...args) => { delayedClearCalls++; return delayedOriginalClears[index](...args); };
     });
     const delayedOverridesBefore = Array.from(V3DUAL.previewOverrides).sort();
@@ -165,8 +167,10 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     const rafCallbacks = [];
     window.requestAnimationFrame = callback => { rafCallbacks.push(callback); return rafCallbacks.length; };
     let rafClearCalls = 0;
-    const rafOriginalClears = [a, b].map(engine => engine.clearPreviewParam.bind(engine));
-    [a, b].forEach((engine, index) => {
+    const rafAEngine = V3DUAL.manager.get(aId).engine;
+    const rafBEngine = V3DUAL.manager.get(bId).engine;
+    const rafOriginalClears = [rafAEngine, rafBEngine].map(engine => engine.clearPreviewParam.bind(engine));
+    [rafAEngine, rafBEngine].forEach((engine, index) => {
       engine.clearPreviewParam = (...args) => { rafClearCalls++; return rafOriginalClears[index](...args); };
     });
     const rafLastBefore = { ...V3DUAL.previewFxLast };
