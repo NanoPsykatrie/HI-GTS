@@ -3,7 +3,7 @@
    Les événements restent mono-note par pas à ce jalon ; la polyphonie Lead viendra avec le contrat M2. */
 GTS3.Midi13UI = (() => {
   const ROLES = GTS3.ProjectModel.ROLES;
-  function create(options) { return GTS3.ProjectModel.createProjectV3(options || {}); }
+  function create(options) { const state = GTS3.ProjectModel.createProjectV3(options || {}); state.bpm = Math.max(100, Math.min(220, Math.round(Number(options && options.bpm) || 147))); return state; }
   function toggleStep(state, roleId, index) {
     if (!GTS3.ProjectModel.isCanonicalProject(state)) throw new TypeError('projet MIDI 13 non canonique');
     const track = state.v3tracks.find(t => t.roleId === roleId);
@@ -47,7 +47,6 @@ function midi13Init() {
   root.dataset.ready = '1'; root.hidden = false;
   const css = h('style', { id: 'midi13css' }); css.textContent = MIDI13_CSS; document.head.append(css);
   let project = GTS3.Midi13UI.create({ namespace: 'studio-midi13' });
-  let selected = 'kick';
   const status = text => { const el = $('m13status'); if (el) el.textContent = text; };
   const render = () => {
     $('m13bpm').value = project.bpm || 147;
@@ -75,7 +74,7 @@ function midi13Init() {
     h('div', { class: 'row' },
       h('div', { class: 'f' }, h('label', { class: 'lbl', for: 'm13bpm', text: 'Tempo' }), h('input', { id: 'm13bpm', type: 'number', min: 100, max: 220, value: 147, style: 'width:90px', onchange: e => { try { GTS3.Midi13UI.setBpm(project, e.target.value); status('Tempo réglé à ' + project.bpm + ' BPM.'); } catch (x) { status(x.message); } } })),
       h('span', { id: 'm13count', class: 'hint' }),
-      h('button', { class: 'btn', type: 'button', text: 'Nouveau projet 13 pistes', onclick: () => { project = GTS3.Midi13UI.create({ namespace: 'studio-midi13-' + Date.now().toString(36) }); selected = 'kick'; render(); status('Nouveau projet MIDI 13 créé.'); } }),
+      h('button', { class: 'btn', type: 'button', text: 'Nouveau projet 13 pistes', onclick: () => { project = GTS3.Midi13UI.create({ namespace: 'studio-midi13-' + Date.now().toString(36) }); render(); status('Nouveau projet MIDI 13 créé.'); } }),
       h('button', { class: 'btn pri', type: 'button', text: 'Sauver projet JSON', onclick: () => { try { saveFile('hi-gts-midi13.json', GTS3.Midi13UI.serialize(project), 'projet V3 MIDI-first 13 parties'); } catch (x) { status(x.message); } } }),
       h('label', { class: 'btn', style: 'display:inline-flex;align-items:center;cursor:pointer' }, 'Charger JSON ', h('input', { type: 'file', accept: '.json,application/json', style: 'display:none', onchange: e => { const f = e.target.files && e.target.files[0]; if (!f) return; const reader = new FileReader(); reader.onload = () => { try { project = GTS3.Midi13UI.hydrate(String(reader.result)); render(); status('Projet MIDI 13 chargé et validé.'); } catch (x) { status('Chargement refusé : ' + x.message); } }; reader.readAsText(f); e.target.value = ''; } }))
     ),
@@ -84,7 +83,6 @@ function midi13Init() {
     h('p', { id: 'm13status', class: 'msg', 'aria-live': 'polite' })
   );
   render();
-  GTS3.Midi13UI.getProject = () => project;
 }
 if (typeof v3Init === 'function') {
   const midi13PreviousV3Init = v3Init;
