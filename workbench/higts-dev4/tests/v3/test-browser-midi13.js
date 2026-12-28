@@ -57,6 +57,8 @@ const ok=(v,m)=>{if(v){pass++;console.log('ok     '+m);}else{fail++;console.erro
    const jsonPath=await jsonDownload.path(), project=JSON.parse(fs.readFileSync(jsonPath,'utf8'));
    ok(project.v3tracks&&project.v3tracks.length===13&&project.v3tracks[11].pattern.steps[0].notes.join(',')==='60,64,67',
      'le bouton Sauver JSON conserve les 13 pistes et les accords Lead');
+   await page.locator('#m13play').click();
+   await page.waitForTimeout(50);
    await page.evaluate(()=>{
      window.__midi13Output.state='disconnected';
      if(window.__midi13Access.onstatechange)window.__midi13Access.onstatechange({port:window.__midi13Output});
