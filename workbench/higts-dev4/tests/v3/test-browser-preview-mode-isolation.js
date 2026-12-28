@@ -129,12 +129,13 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     v3DualUpdate(bId, 'acid.res', 0.66);
     $('i5snd').value = 'v2';
     $('i5snd').dispatchEvent(new Event('change', { bubbles: true }));
+    const delayedClearCallsBeforeFlush = delayedClearCalls; // exclut les clears légitimes de transition GTS → V2
     v3DualFlushPending();
     const delayedV2 = {
       stored: S.v3instances.find(x => x.instanceId === bId).params['acid.res'],
       runtime: delayedEngine.getParam('acid.res'),
       hasOverride: V3DUAL.previewOverrides.has(bId + '|acid.res'),
-      clearCalls: delayedClearCalls,
+      clearCalls: delayedClearCalls - delayedClearCallsBeforeFlush,
       overridesUnchanged: JSON.stringify(delayedOverridesBefore) === JSON.stringify(Array.from(V3DUAL.previewOverrides).sort()),
       previewFxLastUnchanged: JSON.stringify(delayedLastBefore) === JSON.stringify(V3DUAL.previewFxLast)
     };
@@ -179,13 +180,14 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     const rafScheduled = rafCallbacks.length > 0;
     $('i5snd').value = 'v2';
     $('i5snd').dispatchEvent(new Event('change', { bubbles: true }));
+    const rafClearCallsBeforeCallback = rafClearCalls; // exclut les clears légitimes de transition GTS → V2
     rafCallbacks.splice(0).forEach(callback => callback(performance.now()));
     window.requestAnimationFrame = nativeRaf;
     const rafV2 = {
       scheduled: rafScheduled,
       stored: S.v3instances.find(x => x.instanceId === bId).params['acid.res'],
-      runtime: b.getParam('acid.res'),
-      clearCalls: rafClearCalls,
+      runtime: rafBEngine.getParam('acid.res'),
+      clearCalls: rafClearCalls - rafClearCallsBeforeCallback,
       overridesUnchanged: JSON.stringify(rafOverridesBefore) === JSON.stringify(Array.from(V3DUAL.previewOverrides).sort()),
       previewFxLastUnchanged: JSON.stringify(rafLastBefore) === JSON.stringify(V3DUAL.previewFxLast)
     };
