@@ -54,7 +54,7 @@ function v3DualHasAcid() {
 
 /* Les macros d'écoute sont appliquées au runtime Dual Acid sans modifier les descripteurs persistés. */
 function v3DualApplyPreviewFx() {
-  if (!V3DUAL.ready || !V3DUAL.manager) return false;
+  if (typeof I5 === 'undefined' || I5.snd !== 'gts' || !V3DUAL.ready || !V3DUAL.manager) return false;
   const patch = {};
   const cut = Number(I5.previewFx.cut), res = Number(I5.previewFx.res);
   if (Number.isFinite(cut)) patch['acid.cut'] = Math.abs(cut - 0.5) < 1e-8 ? null : cut;
