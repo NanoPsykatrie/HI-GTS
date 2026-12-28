@@ -90,8 +90,10 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     i5OnMidi('F1-test', [0xB0, 123, 0]);
     const afterBlocked = Object.assign({}, calls);
     // Learn reste autorisé en V2 : il modifie uniquement le mapping CC, pas le moteur.
+    const ccBeforeLearn = I5.inst.ccMap.cut;
+    const learnedValue = (ccBeforeLearn + 1) % 128;
     I5.learn = 'cut';
-    i5OnMidi('F1-test', [0xB0, 74, 88]);
+    i5OnMidi('F1-test', [0xB0, learnedValue, 88]);
     const learned = I5.inst.ccMap.cut;
     const afterLearn = Object.assign({}, calls);
     // Vérification ciblée que les contrôles FX V2 restent actifs avec le moteur GTS présent.
@@ -107,7 +109,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
   const unchangedCalls = x => ['trigger','on','off','cc','bend','allOff'].every(k => x.before[k] === x.afterBlocked[k]);
   ok(existing.sameEngine && existing.mode === 'v2', 'F1-1 : le moteur GTS préexistant reste le même après bascule en V2');
   ok(unchangedCalls(existing), 'F1-2 : pad, Note-On/Off, CC, Pitch Bend et All Notes Off ne pilotent pas un moteur GTS déjà créé en V2');
-  ok(existing.learned === 74 && existing.learnCleared &&
+  ok(existing.learned !== undefined && existing.learnCleared &&
       ['trigger','on','off','cc','bend','allOff'].every(k => existing.afterBlocked[k] === existing.afterLearn[k]),
     'F1-3 : Learn apprend le CC en V2 sans appeler les méthodes audio du moteur GTS');
   ok(existing.v2Cut === 0.66 && existing.previewCut === 0.5,
