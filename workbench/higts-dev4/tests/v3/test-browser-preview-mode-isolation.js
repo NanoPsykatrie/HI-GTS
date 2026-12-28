@@ -13,7 +13,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(URL);
   await page.waitForSelector('#i5panel');
-  const r = await page.evaluate(() => {
+  const r = await page.evaluate(async () => {
     I5.snd = 'gts';
     I5.previewFx.cut = 0.73; I5.previewFx.res = 0.76;
     I5.previewFx.dly = 0.25; I5.previewFx.vol = 0.41;
@@ -62,6 +62,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
 
     // Re-hydratation et création d'une paire neuve alors que V2 est actif.
     v3DualHydrate();
+    await new Promise(resolve => setTimeout(resolve, 5));
     v3DualCreatePair();
     const hydratedInV2 = v3DualHydrate();
     const v2DualPreviews = V3DUAL.manager.list().map(h => {
