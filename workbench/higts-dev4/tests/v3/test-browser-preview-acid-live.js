@@ -265,7 +265,9 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     const dualAId = S.v3instances[0].instanceId, dualBId = S.v3instances[1].instanceId;
     v3DualCommit(dualAId, 'acid.cut', 0.91);
     v3DualRender();
-    const s11Rows = Array.from(V3DUAL.panel.querySelectorAll('.row')).map(row => row.textContent);
+    const s11Rows = Array.from(V3DUAL.panel.querySelectorAll('.row'))
+      .filter(row => ['Acid A', 'Acid B'].includes(row.querySelector('strong')?.textContent.trim()))
+      .map(row => row.textContent);
     o.s11 = {
       overlayBefore: s11OverlayBefore,
       descriptorA: S.v3instances.find(x => x.instanceId === dualAId).params['acid.cut'],
