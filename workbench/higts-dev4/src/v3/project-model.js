@@ -16,14 +16,13 @@ GTS3.ProjectModel = (() => {
     tom: 'drum', percussion: 'sample', acid_1: 'synth', acid_2: 'synth',
     lead_1: 'synth', lead_2: 'synth'
   });
-  const clone = x => JSON.parse(JSON.stringify(x));
 
   function createProjectV3(options) {
     options = options || {};
     const namespace = typeof options.namespace === 'string' && options.namespace.trim()
       ? options.namespace.trim().replace(/[^a-zA-Z0-9._:-]/g, '_').slice(0, 48)
       : 'project';
-    const state = GTS3.v2.newState();
+    const state = newState();
     const tracks = ROLES.map(roleId => {
       const id = namespace + ':' + roleId;
       return GTS3.TrackModel.create({
@@ -45,7 +44,6 @@ GTS3.ProjectModel = (() => {
     state.dna = GTS3.dna.sanitize(null, []);
     state.v3tracks = tracks;
     state.v3instances = [];
-    state.v3project = { schema: 1, namespace, roleOrder: ROLES.slice() };
     return state;
   }
 
