@@ -45,6 +45,6 @@ const Plate=GTS3.ProjectModel.createProjectV3({namespace:'m2-late-pump'}); Plate
 const lateSent=[]; const lateNow=7300; const latePlayer=new GTS3.Midi13Live.Player({now:()=>lateNow,lookaheadMs:30}); latePlayer.start(Plate,{send:(b,t)=>lateSent.push({b,t})},7000); latePlayer.pump(lateNow);
 ok(lateSent.length===2 && lateSent.every(x=>x.t>lateNow+1),'pump tardif ignore les pas échus sans les rabattre simultanément sur now+1'); latePlayer.stop();
 const Plong=GTS3.ProjectModel.createProjectV3({namespace:'m2-long-note-stop'}); Plong.v3tracks[0].pattern.steps[0].on=true; Plong.v3tracks[0].pattern.steps[0].duration=4096;
-const longSent=[]; const longPlayer=new GTS3.Midi13Live.Player({now:()=>8000,lookaheadMs:30}); longPlayer.start(Plong,{send:(b,t)=>longSent.push({b,t})},8040); longPlayer.pump(8000); const longStop=longPlayer.stop();
-ok(longStop.flushAt<=8042,'Stop sans clear attend le dernier Note-On, pas le Note-Off très éloigné d’une note longue');
+const longSent=[]; const longPlayer=new GTS3.Midi13Live.Player({now:()=>8000,lookaheadMs:30}); longPlayer.start(Plong,{send:(b,t)=>longSent.push({b,t})},8020); longPlayer.pump(8000); const longStop=longPlayer.stop();
+ok(longSent.some(x=>x.b[0]===0x90) && longStop.flushAt<=8022,'Stop sans clear attend le dernier Note-On, pas le Note-Off très éloigné d’une note longue');
 console.log('Résumé M2 live MIDI : PASS');
