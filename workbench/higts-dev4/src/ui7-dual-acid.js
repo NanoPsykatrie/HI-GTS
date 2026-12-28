@@ -70,6 +70,8 @@ function v3DualApplyPreviewFx() {
       else if (current !== wanted) engine.setPreviewParam(id, wanted);
     });
   });
+  // L'état « masqué par aperçu » est une propriété visible des commandes Dual.
+  v3DualRender();
   return true;
 }
 
