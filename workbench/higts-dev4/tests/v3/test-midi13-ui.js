@@ -19,6 +19,19 @@ const json = U.serialize(P), loaded = U.hydrate(json);
 ok(GTS3.ProjectModel.isCanonicalProject(loaded) && loaded.v3tracks.length === 13, 'sauvegarde JSON puis rechargement strict du projet 13 pistes');
 ok(loaded.v3tracks[9].pattern.steps[3].on && loaded.v3tracks[12].pattern.steps[7].note === 72 && loaded.v3tracks[12].pattern.steps[7].notes.join(',') === '60,64,67', 'édition conservée après round-trip, y compris accord Lead');
 ok(JSON.stringify(loaded.tracks) === originalV2, 'l’enveloppe V2 reste inchangée par l’éditeur MIDI 13');
+const legacyProject = GTS3.ProjectModel.createProjectV3({ namespace: 'legacy-tom-load' });
+legacyProject.v3tracks[7].roleId = 'tom';
+legacyProject.v3tracks[7].name = 'TOM';
+legacyProject.v3tracks[7].instrument.family = 'drum';
+legacyProject.v3tracks[7].pattern.steps[4].on = true;
+legacyProject.v3tracks[7].pattern.steps[4].note = 48;
+const legacyLoaded = U.hydrate(JSON.stringify(GTS3.toProject(legacyProject)));
+ok(GTS3.ProjectModel.isCanonicalProject(legacyLoaded) &&
+  legacyLoaded.v3tracks[7].roleId === 'cymbals' && legacyLoaded.v3tracks[8].roleId === 'percussion',
+  'chargement UI : ancien rôle TOM converti vers le schéma canonique Cymbals/Percussion');
+ok(legacyLoaded.v3tracks[8].generator.params.legacyTomTrack.pattern.steps[4].on &&
+  legacyLoaded.v3tracks[8].generator.params.legacyTomTrack.pattern.steps[4].note === 48,
+  'chargement UI : ancien pattern TOM préservé dans les données legacy de Percussion');
 let refused = false; try { U.hydrate(JSON.stringify({ v: 3, genVersion: 3 })); } catch (e) { refused = true; }
 ok(refused, 'un projet V3 sans les 13 parties est refusé');
 console.log('Résumé MIDI13 UI : ' + pass + ' réussite(s), ' + fail + ' échec(s)');
