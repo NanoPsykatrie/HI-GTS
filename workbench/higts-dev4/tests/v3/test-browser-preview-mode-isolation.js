@@ -122,13 +122,19 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       const original = engine.clearPreviewParam.bind(engine);
       engine.clearPreviewParam = (...args) => { delayedClearCalls[index]++; return original(...args); };
     });
+    // v3DualCommit() a vidé pending mais laisse le RAF déjà programmé en place.
+    // On annule ce frame résiduel pour que le test contrôle exclusivement le callback ci-dessous.
+    const staleFrame = V3DUAL.frame;
+    if (staleFrame) cancelAnimationFrame(staleFrame);
+    V3DUAL.frame = 0;
+    const pendingBeforeControlledRaf = V3DUAL.pending.size;
     const rafOriginal = window.requestAnimationFrame;
     const rafCallbacks = [];
     window.requestAnimationFrame = callback => { rafCallbacks.push(callback); return rafCallbacks.length; };
     const lastBeforeDelayedFlush = JSON.stringify(V3DUAL.previewFxLast);
     const overridesBeforeDelayedFlush = JSON.stringify(Array.from(V3DUAL.previewOverrides).sort());
     v3DualUpdate(bId, 'acid.res', 0.66);
-    const rafWasScheduled = rafCallbacks.length === 1 && V3DUAL.frame !== 0;
+    const rafWasScheduled = rafCallbacks.length === 1 && V3DUAL.frame !== 0 && pendingBeforeControlledRaf === 0;
 
     // La transition GTS → V2 nettoie légitimement les overlays des deux moteurs.
     // On capture les compteurs après cette transition pour isoler le delta du callback RAF.
