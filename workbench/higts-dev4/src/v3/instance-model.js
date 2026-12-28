@@ -111,7 +111,7 @@ GTS3.InstanceModel = (() => {
         continue;
       }
       const at = 'piste ' + trackId;
-      if (track.roleId !== 'acid') return { ok: false, error: at + ' : role ' + JSON.stringify(track.roleId) + ' non pris en charge par une instance P0/P1 (acid uniquement)', bindings: [], unbound: [], notes };
+      if (!['acid', 'acid_1', 'acid_2'].includes(track.roleId)) return { ok: false, error: at + ' : role ' + JSON.stringify(track.roleId) + ' non pris en charge par une instance P0/P1 (acid_1/acid_2 uniquement)', bindings: [], unbound: [], notes };
       if (boundTracks.has(trackId)) return { ok: false, error: 'piste liee deux fois : ' + trackId, bindings: [], unbound: [], notes };
       if (boundInstances.has(inst.instanceId)) return { ok: false, error: 'instance liee a plusieurs pistes (1:1 attendu) : ' + inst.instanceId, bindings: [], unbound: [], notes };
       const tEngine = track.instrument && track.instrument.engineId;
