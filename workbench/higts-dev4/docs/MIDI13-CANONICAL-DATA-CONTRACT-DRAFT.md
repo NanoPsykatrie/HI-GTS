@@ -81,7 +81,7 @@ La sortie d'un générateur doit être déterministe pour un même seed, version
 - `ui1.js` construit la grille à partir de `S.tracks` ; ses callbacks GEN/MUT/LOCK/MUTE et Undo/Redo manipulent le modèle V2.
 - `ui2.js` construit le routage à partir de `S.tracks` ; l'événement de sortie V3 doit aussi préserver le port MIDI.
 - `TrackModel.sanitize` normalise les pas vers un ensemble fermé de champs ; la conservation de données musicales supplémentaires doit être testée explicitement.
-- `ProjectModel.createProjectV3` construit les 13 pistes V3 dans un nouvel état, sans construire les six pistes V2. Le raccordement au shell historique doit donc être explicite, non supposé.
+- `ProjectModel.createProjectV3` appelle `newState()` avant d'ajouter `v3tracks`. Or `newState()` construit les six pistes V2 (`S.tracks`), applique le style par défaut et appelle `generateAll(S)`. Le constructeur produit donc actuellement une enveloppe V2 déjà générée en plus des 13 pistes V3, dont les patterns sont initialisés vides. Ce n'est ni une projection V2 des 13 pistes ni une preuve de génération V3. Il faut décider explicitement si cet héritage V2 doit être conservé, neutralisé ou isolé, sans casser le shell historique.
 - `InstanceModel.bind` est actuellement spécialisé Acid ; il ne constitue pas un système général d'instruments 13 rôles.
 
 **Critère de sortie Lot A :** contrat validé, fonctions d'accès/mutation identifiées, invariants testables et stratégie de compatibilité définie. Aucun générateur ne doit être déclaré opérationnel sur la seule présence d'un rôle ou d'une ligne UI.
