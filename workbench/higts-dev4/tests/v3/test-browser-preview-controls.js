@@ -51,7 +51,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     'Les macros « Son de l’écoute » restent isolées de l’état FX historique V2');
 
   const dual = await page.evaluate(() => {
-    I5.snd = 'v2';
+    I5.snd = 'gts';
     S.v3instances = []; S.v3tracks = [];
     v3DualCreatePair();
     const hydrated = v3DualHydrate();

@@ -5057,14 +5057,14 @@ function i5PreviewPatch() {
   return patch;
 }
 function i5ApplyPreviewVolume() {
-  if (!ac) return;
+  if (!ac || I5.snd !== 'gts') return;
   const master = i5EnsurePreviewBus(), value = Number(I5.previewFx.vol);
   if (!Number.isFinite(value) || I5.previewVol === value) return;
   master.gain.value = value;
   I5.previewVol = value;
 }
 function i5ApplyPreviewOverlays() {
-  if (!ac || !I5.eng) return;
+  if (!ac || !I5.eng || I5.snd !== 'gts') return;
   const patch = i5PreviewPatch();
   if (typeof I5.eng.setPreviewParams === 'function') { I5.eng.setPreviewParams(patch); return; }
   I5_PREVIEW_IDS.forEach(([id]) => {
@@ -5079,10 +5079,39 @@ function i5ApplyPreviewFx() { i5ApplyPreviewVolume(); i5ApplyPreviewOverlays(); 
 const i5PreviousSyncFx = syncFx;
 syncFx = function () {
   i5PreviousSyncFx();
+  if (I5.snd !== 'gts') return;
   i5ApplyPreviewVolume();
   i5ApplyPreviewOverlays();
   if (typeof v3DualApplyPreviewFx === 'function') v3DualApplyPreviewFx();
 };
+function i5PaintFxSliders() {
+  const src = I5.snd === 'v2' ? fx : I5.previewFx;
+  ['cut', 'res', 'dly', 'vol'].forEach(key => {
+    const slider = $(key); if (!slider) return;
+    slider.value = String(Math.round(Number(src[key]) * 100));
+    const readout = $(key + 'V'); if (readout) readout.textContent = slider.value + ' %';
+  });
+}
+/* Neutralisation volatile des overlays : ne touche jamais aux paramètres persistants. */
+function i5NeutralizePreviewFx() {
+  I5.previewFx.cut = 0.5; I5.previewFx.res = 0.55; I5.previewFx.dly = 0.25; I5.previewFx.vol = 0.8;
+  if (I5.previewMaster) I5.previewMaster.gain.value = 0.8;
+  I5.previewVol = 0.8;
+  if (I5.eng) ['acid.cut', 'acid.res', 'lead.dly'].forEach(id => {
+    if (typeof I5.eng.clearPreviewParam === 'function' && I5.eng.getPreviewParam(id) !== undefined) I5.eng.clearPreviewParam(id);
+  });
+  if (typeof v3DualClearPreviewFx === 'function') v3DualClearPreviewFx();
+  i5PaintFxSliders();
+}
+/* Véritable handler du sélecteur I5.snd : bascule de mode et remet les aperçus
+   volatils au neutre sans modifier P, I5.params ni le stockage des paramètres. */
+function i5SetSoundMode(mode) {
+  I5.snd = mode === 'v2' ? 'v2' : 'gts';
+  i5NeutralizePreviewFx();
+  i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params });
+  syncFx();
+  i5PaintAcidKnob('acid.cut'); i5PaintAcidKnob('acid.res'); i5PaintAcidKnob('lead.dly');
+}
 const i5Targets = () => { const t = new Set(); if (I5.inst && I5.inst.enabled && I5.inst.takeover) Object.keys(I5.inst.map).forEach(c => { const v = I5.inst.map[c]; if (v === 'drums') ['kick', 'clap', 'hat', 'perc'].forEach(x => t.add(x)); else if (v) t.add(v); }); return t; };
 const i5_voice = voice;
 voice = function (e, when, sd) {
@@ -5130,6 +5159,7 @@ function i5FxControlChanged(key, value) {
   i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params });
 }
 function i5LinkAcidFxFromSynth(id, value) {
+  if (I5.snd !== 'gts') return;
   const key = id === 'acid.cut' ? 'cut' : id === 'acid.res' ? 'res' : id === 'lead.dly' ? 'dly' : null;
   if (!key) return;
   // A-efface : une écriture persistante gagne la priorité et efface uniquement
@@ -5179,7 +5209,7 @@ function i5Panel() {
   const tabs = h('div', { class: 'i5tabs', role: 'tablist' }, I5_GROUPS.map(g => h('button', { class: 'btn sm', type: 'button', role: 'tab', 'aria-pressed': String(I5.tab === g), 'data-tab': g, text: groups[g][0].groupName, onclick: () => { I5.tab = g; i5Panel(); } })));
   const knobs = h('div', { class: 'i5g' }, groups[I5.tab].map(i5Knob));
   const skinSel = h('select', { id: 'i5skin-sel', 'aria-label': 'Skin de l\'interface', onchange: e => i5Skin(e.target.value) }, Object.keys(I5_SKINS).map(k => h('option', { value: k, text: I5_SKINS[k].name, selected: (document.documentElement.getAttribute('data-skin') || 'atelier') === k ? '' : null })));
-  const sndSel = h('select', { id: 'i5snd', 'aria-label': 'Moteur son', onchange: e => { I5.snd = e.target.value; i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params }); } }, [['gts', 'GTS Synth (synthèse pure)'], ['v2', 'Simple (V2, comme avant)']].map(([v, t]) => h('option', { value: v, text: t, selected: I5.snd === v ? '' : null })));
+  const sndSel = h('select', { id: 'i5snd', 'aria-label': 'Moteur son', onchange: e => i5SetSoundMode(e.target.value) }, [['gts', 'GTS Synth (synthèse pure)'], ['v2', 'Simple (V2, comme avant)']].map(([v, t]) => h('option', { value: v, text: t, selected: I5.snd === v ? '' : null })));
   const pad = (txt, fn) => h('button', { class: 'btn sm', type: 'button', text: txt, onclick: () => { initAudio(); ac.resume(); const e = i5Engine(); fn(e, ac.currentTime + .02); } });
   const ev = o => Object.assign({ vel: 110, dur: 4, n: 0 }, o);
   sec.append(
@@ -5265,7 +5295,7 @@ function i5Init() {
   const st = document.createElement('style'); st.id = 'i5css'; st.textContent = I5_CSS; document.head.append(st);
   const sec = document.createElement('section'); sec.className = 'panel'; sec.id = 'i5panel';
   const after = $('v4panel') || $('v3panel'); if (after) after.after(sec); else document.body.append(sec);
-  i5Panel(); i5Resub();
+  i5Panel(); i5PaintFxSliders(); i5Resub();
   setInterval(() => { const dg = $('i5diag'); if (dg && dg.offsetParent !== null) dg.textContent = i5Diag(); }, 1000);
   setInterval(() => { const m = $('i5mon'); if (m && m.offsetParent !== null) m.textContent = I5.log.slice(-14).join('\n') || '…'; const a = I5.eng && I5.eng.analyser, bar = $('i5meter');
     if (a && bar && bar.offsetParent !== null) { const d = new Float32Array(a.fftSize); a.getFloatTimeDomainData(d); let p = 0; for (const x of d) p = Math.max(p, Math.abs(x)); bar.style.width = Math.min(100, p * 100) + '%'; } }, 100);
@@ -5326,10 +5356,7 @@ if (typeof GTS3.initGhiUI === 'function' && GTS3.ghi) GTS3.initGhiUI(GTS3.ghi);
 /* HI-GTS P0/P1 — intégration runtime Dual Acid dans le scheduler historique.
    Les pistes V3 Acid revendiquées sont jouées par leurs instances propres.
    Les autres rôles restent sur le chemin V2/GTS Synth existant. */
-const V3DUAL = { manager: null, dirty: true, ready: false, panel: null, error: null, pending: new Map(), frame: 0,
-  /* A-efface (Dual) : une écriture persistante locale efface l'overlay de CETTE instance seulement. previewSuppressed :
-     instanceId -> Set(paramId) ; levée dès que la macro globale correspondante change de valeur (dernier geste gagnant). */
-  previewSuppressed: new Map(), previewLast: {} };
+const V3DUAL = { manager: null, dirty: true, ready: false, panel: null, error: null, pending: new Map(), frame: 0, previewWinners: new Set(), previewLast: {} };
 
 function v3DualManager() {
   if (!ac) initAudio();
@@ -5380,33 +5407,98 @@ function v3DualHasAcid() {
     V3DUAL.manager.claimRoles().includes('acid'));
 }
 
+function v3DualPreviewStatus(instanceId) {
+  const host = V3DUAL.ready && V3DUAL.manager ? V3DUAL.manager.get(instanceId) : null;
+  const engine = host && host.engine;
+  const cutMasked = !!(engine && engine.getPreviewParam('acid.cut') !== undefined);
+  const resMasked = !!(engine && engine.getPreviewParam('acid.res') !== undefined);
+  return cutMasked || resMasked ? 'Aperçu FX actif — valeur persistante masquée' : 'Valeurs persistantes effectives';
+}
+
+function v3DualRefreshPreviewBadges() {
+  const box = V3DUAL.panel;
+  if (!box) return;
+  box.querySelectorAll('[data-preview-status]').forEach(el => {
+    el.textContent = v3DualPreviewStatus(el.getAttribute('data-preview-status'));
+  });
+}
+
+/* H1 : l'exception est locale à un couple (instance, paramètre). Elle reste
+   volatile et n'entre jamais dans les descripteurs persistés. */
+function v3DualMarkPreviewWinner(instanceId, key) {
+  if (key !== 'acid.cut' && key !== 'acid.res') return;
+  V3DUAL.previewWinners.add(instanceId + '|' + key);
+  const live = V3DUAL.ready && V3DUAL.manager ? V3DUAL.manager.get(instanceId) : null;
+  const engine = live && live.engine;
+  if (engine && typeof engine.getPreviewParam === 'function' && engine.getPreviewParam(key) !== undefined) {
+    engine.clearPreviewParam(key);
+  }
+}
+
+function v3DualClearPreviewFx() {
+  V3DUAL.previewWinners.clear();
+  if (V3DUAL.ready && V3DUAL.manager) {
+    V3DUAL.manager.list().forEach(host => {
+      const live = V3DUAL.manager.get(host.instanceId);
+      const engine = live && live.engine;
+      if (!engine || typeof engine.getPreviewParam !== 'function' || typeof engine.clearPreviewParam !== 'function') return;
+      ['acid.cut', 'acid.res'].forEach(id => { if (engine.getPreviewParam(id) !== undefined) engine.clearPreviewParam(id); });
+    });
+  }
+  v3DualRefreshPreviewBadges();
+  return true;
+}
+
+function v3DualPurgePreviewWinners(id) {
+  Array.from(V3DUAL.previewWinners).forEach(token => {
+    if (token.slice(-(id.length + 1)) === '|' + id) V3DUAL.previewWinners.delete(token);
+  });
+}
+
+/* Un geste explicite sur une macro FX globale réactive cette macro sur toutes
+   les instances, y compris celles ayant une exception locale pour ce paramètre. */
+function v3DualPreviewGesture(key) {
+  const id = key === 'cut' ? 'acid.cut' : key === 'res' ? 'acid.res' : null;
+  if (!id) return false;
+  v3DualPurgePreviewWinners(id);
+  return true;
+}
+
 /* Les macros d'écoute sont appliquées au runtime Dual Acid sans modifier les descripteurs persistés. */
 function v3DualApplyPreviewFx() {
+  if (typeof I5 === 'undefined' || I5.snd !== 'gts') return false;
   if (!V3DUAL.ready || !V3DUAL.manager) return false;
   const patch = {};
   const cut = Number(I5.previewFx.cut), res = Number(I5.previewFx.res);
   if (Number.isFinite(cut)) patch['acid.cut'] = Math.abs(cut - 0.5) < 1e-8 ? null : cut;
   if (Number.isFinite(res)) patch['acid.res'] = Math.abs(res - 0.55) < 1e-8 ? null : res;
-  // Un nouveau geste de macro (valeur différente de la dernière appliquée) lève les effacements locaux de ce paramètre.
+  // Retour au neutre : la macro n'a plus d'overlay ni d'exception locale.
+  // Un changement de valeur de macro (dernier geste gagnant, même hors geste
+  // explicite) lève aussi les exceptions de ce paramètre ; une simple
+  // resynchronisation à valeur inchangée les conserve.
   Object.keys(patch).forEach(id => {
-    if (V3DUAL.previewLast[id] !== patch[id]) V3DUAL.previewSuppressed.forEach(set => set.delete(id));
+    const changed = Object.prototype.hasOwnProperty.call(V3DUAL.previewLast, id) && V3DUAL.previewLast[id] !== patch[id];
+    if (patch[id] === null || changed) v3DualPurgePreviewWinners(id);
     V3DUAL.previewLast[id] = patch[id];
   });
   V3DUAL.manager.list().forEach(host => {
     const live = V3DUAL.manager.get(host.instanceId);
     const engine = live && live.engine;
     if (!engine || typeof engine.setPreviewParam !== 'function') return;
-    const local = Object.assign({}, patch), sup = V3DUAL.previewSuppressed.get(host.instanceId);
-    if (sup) sup.forEach(id => { if (id in local) local[id] = null; });
-    if (typeof engine.setPreviewParams === 'function') { engine.setPreviewParams(local); return; }
-    Object.keys(local).forEach(id => {
-      const current = engine.getPreviewParam(id), wanted = local[id];
+    const localPatch = {};
+    Object.keys(patch).forEach(id => {
+      if (!V3DUAL.previewWinners.has(host.instanceId + '|' + id)) localPatch[id] = patch[id];
+    });
+    if (!Object.keys(localPatch).length) return;
+    if (typeof engine.setPreviewParams === 'function') { engine.setPreviewParams(localPatch); return; }
+    Object.keys(localPatch).forEach(id => {
+      const current = engine.getPreviewParam(id), wanted = localPatch[id];
       if (wanted === null) { if (current !== undefined) engine.clearPreviewParam(id); }
       else if (current !== wanted) engine.setPreviewParam(id, wanted);
     });
   });
   // L'état « masqué par aperçu » est une propriété visible des commandes Dual.
-  v3DualRender();
+  v3DualRefreshPreviewBadges();
   return true;
 }
 
@@ -5483,7 +5575,7 @@ setTimeout(() => {
     const previous = adoptState;
     adoptState = function () {
       const result = previous.apply(this, arguments);
-      if (result) { V3DUAL.dirty = true; if (ac) v3DualHydrate(); v3DualRender(); }
+      if (result) { V3DUAL.previewWinners.clear(); V3DUAL.dirty = true; if (ac) v3DualHydrate(); v3DualRender(); }
       return result;
     };
   }
@@ -5491,6 +5583,7 @@ setTimeout(() => {
     const previous = restoreState;
     restoreState = function () {
       const result = previous.apply(this, arguments);
+      V3DUAL.previewWinners.clear();
       V3DUAL.dirty = true;
       if (ac) v3DualHydrate();
       v3DualRender();
@@ -5572,25 +5665,11 @@ function v3DualFlushPending() {
   batch.forEach(item => {
     if (item.kind === 'gain') V3DUAL.manager.setGain(item.instanceId, item.value);
     else {
-      V3DUAL.manager.setParam(item.instanceId, item.key, item.value);
-      // A-efface : même valeur ou non, l'écriture persistante supprime l'overlay correspondant de cette instance.
-      if (item.key === 'acid.cut' || item.key === 'acid.res') {
-        const live = V3DUAL.manager.get(item.instanceId), engine = live && live.engine;
-        if (engine && typeof engine.clearPreviewParam === 'function' && engine.getPreviewParam(item.key) !== undefined) engine.clearPreviewParam(item.key);
-      }
+      const applied = V3DUAL.manager.setParam(item.instanceId, item.key, item.value);
+      if (applied !== false) v3DualMarkPreviewWinner(item.instanceId, item.key);
     }
   });
   v3DualRefreshPreviewBadges();
-}
-/* Met à jour les pastilles « aperçu actif » sur place (sans reconstruire les curseurs en cours de glissement). */
-function v3DualPreviewStatus(instanceId) {
-  const live = V3DUAL.ready && V3DUAL.manager ? V3DUAL.manager.get(instanceId) : null, engine = live && live.engine;
-  const masked = !!(engine && (engine.getPreviewParam('acid.cut') !== undefined || engine.getPreviewParam('acid.res') !== undefined));
-  return masked ? 'Aperçu FX actif — valeur persistante masquée' : 'Valeurs persistantes effectives';
-}
-function v3DualRefreshPreviewBadges() {
-  if (!V3DUAL.panel || !V3DUAL.panel.querySelectorAll) return;
-  V3DUAL.panel.querySelectorAll('[data-v3-preview-badge]').forEach(el => { el.textContent = v3DualPreviewStatus(el.getAttribute('data-v3-preview-badge')); });
 }
 
 function v3DualUpdate(instanceId, key, value) {
@@ -5600,11 +5679,9 @@ function v3DualUpdate(instanceId, key, value) {
   if (!schema || !Number.isFinite(Number(value))) return;
   const v = Math.max(schema.min, Math.min(schema.max, Number(value)));
   instance.params = Object.assign({}, instance.params, { [key]: v });
-  if (key === 'acid.cut' || key === 'acid.res') {
-    if (!V3DUAL.previewSuppressed.has(instanceId)) V3DUAL.previewSuppressed.set(instanceId, new Set());
-    V3DUAL.previewSuppressed.get(instanceId).add(key);
-  }
+  if (key === 'acid.cut' || key === 'acid.res') v3DualMarkPreviewWinner(instanceId, key);
   v3DualQueueParam(instanceId, key, v, 'param');
+  v3DualRefreshPreviewBadges();
 }
 
 function v3DualCommit(instanceId, key, value) {
@@ -5648,11 +5725,7 @@ function v3DualRender() {
     const res = instance.params['acid.res'] === undefined ? schemaRes.def : instance.params['acid.res'];
     const gain = track.mixer && track.mixer.gain !== undefined ? track.mixer.gain : 1;
     const mute = !!(track.mixer && track.mixer.mute);
-    const host = V3DUAL.ready && V3DUAL.manager ? V3DUAL.manager.get(instance.instanceId) : null;
-    const engine = host && host.engine;
-    const cutMasked = !!(engine && engine.getPreviewParam('acid.cut') !== undefined);
-    const resMasked = !!(engine && engine.getPreviewParam('acid.res') !== undefined);
-    const previewStatus = cutMasked || resMasked ? 'Aperçu FX actif — valeur persistante masquée' : 'Valeurs persistantes effectives';
+    const previewStatus = v3DualPreviewStatus(instance.instanceId);
     const field = (label, input) => h('label', { class: 'f' }, h('span', { class: 'lbl', text: label }), input);
     const cutInput = h('input', { type: 'range', min: schemaCut.min, max: schemaCut.max, step: 'any', value: cut, 'aria-label': track.name + ' cutoff', oninput: e => v3DualUpdate(instance.instanceId, 'acid.cut', e.target.value), onchange: e => v3DualCommit(instance.instanceId, 'acid.cut', e.target.value) });
     const resInput = h('input', { type: 'range', min: schemaRes.min, max: schemaRes.max, step: 'any', value: res, 'aria-label': track.name + ' resonance', oninput: e => v3DualUpdate(instance.instanceId, 'acid.res', e.target.value), onchange: e => v3DualCommit(instance.instanceId, 'acid.res', e.target.value) });
@@ -5662,7 +5735,7 @@ function v3DualRender() {
       h('strong', { text: track.name }),
       field('Cutoff', cutInput), field('Résonance', resInput), field('Gain', gainInput),
       h('label', { class: 'chk' }, muteInput, ' Mute'),
-      h('span', { class: 'v3tag', 'data-v3-preview-badge': instance.instanceId, text: previewStatus }),
+      h('span', { class: 'v3tag', 'data-preview-status': instance.instanceId, 'data-v3-preview-badge': instance.instanceId, text: previewStatus }),
       h('span', { class: 'v3tag', text: V3DUAL.ready && V3DUAL.manager.get(instance.instanceId) ? 'READY' : 'À hydrater' })
     ));
   });
@@ -5811,7 +5884,7 @@ function bindPanels(){
   $('undo').onclick=undo;$('redo').onclick=redo;
   $('bars').onchange=updCycle;
   $('evoAmt').oninput=e=>{S.evo.amt=+e.target.value/100;$('evoAmtV').textContent=e.target.value+" %";changed();};
-  ['cut','res','dly','vol'].forEach(k=>{$(k).value=Math.round(fx[k]*100);$(k).oninput=e=>{const v=+e.target.value/100;if(typeof I5!=='undefined'&&I5.previewFx)I5.previewFx[k]=v;syncFx();};}); /*V3 preview A-efface: macros isolées de l'état FX V2, overlays volatils GTS/Dual uniquement.*/
+  ['cut','res','dly','vol'].forEach(k=>{$(k).value=Math.round(fx[k]*100);$(k).oninput=e=>{const v=+e.target.value/100;if(typeof I5==='undefined'||I5.snd==='v2')fx[k]=v;else if(I5.previewFx){I5.previewFx[k]=v;if(typeof v3DualPreviewGesture==='function')v3DualPreviewGesture(k);}syncFx();};}); /*V3 H2: en V2 les sliders pilotent fx ; en GTS ils pilotent les overlays volatils previewFx.*/
   $('expMid').onclick=async()=>{
     const bars=$('bars').value==='cycle'?cycleBars(S):+$('bars').value;
     if(bars>256){msg("Le cycle exact dépasse 256 mesures : raccourcis une longueur de piste ou mets une piste en Mute.");return;}

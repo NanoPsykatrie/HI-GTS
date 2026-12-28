@@ -110,14 +110,14 @@ function i5PreviewPatch() {
   return patch;
 }
 function i5ApplyPreviewVolume() {
-  if (!ac) return;
+  if (!ac || I5.snd !== 'gts') return;
   const master = i5EnsurePreviewBus(), value = Number(I5.previewFx.vol);
   if (!Number.isFinite(value) || I5.previewVol === value) return;
   master.gain.value = value;
   I5.previewVol = value;
 }
 function i5ApplyPreviewOverlays() {
-  if (!ac || !I5.eng) return;
+  if (!ac || !I5.eng || I5.snd !== 'gts') return;
   const patch = i5PreviewPatch();
   if (typeof I5.eng.setPreviewParams === 'function') { I5.eng.setPreviewParams(patch); return; }
   I5_PREVIEW_IDS.forEach(([id]) => {
@@ -132,10 +132,39 @@ function i5ApplyPreviewFx() { i5ApplyPreviewVolume(); i5ApplyPreviewOverlays(); 
 const i5PreviousSyncFx = syncFx;
 syncFx = function () {
   i5PreviousSyncFx();
+  if (I5.snd !== 'gts') return;
   i5ApplyPreviewVolume();
   i5ApplyPreviewOverlays();
   if (typeof v3DualApplyPreviewFx === 'function') v3DualApplyPreviewFx();
 };
+function i5PaintFxSliders() {
+  const src = I5.snd === 'v2' ? fx : I5.previewFx;
+  ['cut', 'res', 'dly', 'vol'].forEach(key => {
+    const slider = $(key); if (!slider) return;
+    slider.value = String(Math.round(Number(src[key]) * 100));
+    const readout = $(key + 'V'); if (readout) readout.textContent = slider.value + ' %';
+  });
+}
+/* Neutralisation volatile des overlays : ne touche jamais aux paramètres persistants. */
+function i5NeutralizePreviewFx() {
+  I5.previewFx.cut = 0.5; I5.previewFx.res = 0.55; I5.previewFx.dly = 0.25; I5.previewFx.vol = 0.8;
+  if (I5.previewMaster) I5.previewMaster.gain.value = 0.8;
+  I5.previewVol = 0.8;
+  if (I5.eng) ['acid.cut', 'acid.res', 'lead.dly'].forEach(id => {
+    if (typeof I5.eng.clearPreviewParam === 'function' && I5.eng.getPreviewParam(id) !== undefined) I5.eng.clearPreviewParam(id);
+  });
+  if (typeof v3DualClearPreviewFx === 'function') v3DualClearPreviewFx();
+  i5PaintFxSliders();
+}
+/* Véritable handler du sélecteur I5.snd : bascule de mode et remet les aperçus
+   volatils au neutre sans modifier P, I5.params ni le stockage des paramètres. */
+function i5SetSoundMode(mode) {
+  I5.snd = mode === 'v2' ? 'v2' : 'gts';
+  i5NeutralizePreviewFx();
+  i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params });
+  syncFx();
+  i5PaintAcidKnob('acid.cut'); i5PaintAcidKnob('acid.res'); i5PaintAcidKnob('lead.dly');
+}
 const i5Targets = () => { const t = new Set(); if (I5.inst && I5.inst.enabled && I5.inst.takeover) Object.keys(I5.inst.map).forEach(c => { const v = I5.inst.map[c]; if (v === 'drums') ['kick', 'clap', 'hat', 'perc'].forEach(x => t.add(x)); else if (v) t.add(v); }); return t; };
 const i5_voice = voice;
 voice = function (e, when, sd) {
@@ -183,6 +212,7 @@ function i5FxControlChanged(key, value) {
   i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params });
 }
 function i5LinkAcidFxFromSynth(id, value) {
+  if (I5.snd !== 'gts') return;
   const key = id === 'acid.cut' ? 'cut' : id === 'acid.res' ? 'res' : id === 'lead.dly' ? 'dly' : null;
   if (!key) return;
   // A-efface : une écriture persistante gagne la priorité et efface uniquement
@@ -232,7 +262,7 @@ function i5Panel() {
   const tabs = h('div', { class: 'i5tabs', role: 'tablist' }, I5_GROUPS.map(g => h('button', { class: 'btn sm', type: 'button', role: 'tab', 'aria-pressed': String(I5.tab === g), 'data-tab': g, text: groups[g][0].groupName, onclick: () => { I5.tab = g; i5Panel(); } })));
   const knobs = h('div', { class: 'i5g' }, groups[I5.tab].map(i5Knob));
   const skinSel = h('select', { id: 'i5skin-sel', 'aria-label': 'Skin de l\'interface', onchange: e => i5Skin(e.target.value) }, Object.keys(I5_SKINS).map(k => h('option', { value: k, text: I5_SKINS[k].name, selected: (document.documentElement.getAttribute('data-skin') || 'atelier') === k ? '' : null })));
-  const sndSel = h('select', { id: 'i5snd', 'aria-label': 'Moteur son', onchange: e => { I5.snd = e.target.value; i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params }); } }, [['gts', 'GTS Synth (synthèse pure)'], ['v2', 'Simple (V2, comme avant)']].map(([v, t]) => h('option', { value: v, text: t, selected: I5.snd === v ? '' : null })));
+  const sndSel = h('select', { id: 'i5snd', 'aria-label': 'Moteur son', onchange: e => i5SetSoundMode(e.target.value) }, [['gts', 'GTS Synth (synthèse pure)'], ['v2', 'Simple (V2, comme avant)']].map(([v, t]) => h('option', { value: v, text: t, selected: I5.snd === v ? '' : null })));
   const pad = (txt, fn) => h('button', { class: 'btn sm', type: 'button', text: txt, onclick: () => { initAudio(); ac.resume(); const e = i5Engine(); fn(e, ac.currentTime + .02); } });
   const ev = o => Object.assign({ vel: 110, dur: 4, n: 0 }, o);
   sec.append(
@@ -318,7 +348,7 @@ function i5Init() {
   const st = document.createElement('style'); st.id = 'i5css'; st.textContent = I5_CSS; document.head.append(st);
   const sec = document.createElement('section'); sec.className = 'panel'; sec.id = 'i5panel';
   const after = $('v4panel') || $('v3panel'); if (after) after.after(sec); else document.body.append(sec);
-  i5Panel(); i5Resub();
+  i5Panel(); i5PaintFxSliders(); i5Resub();
   setInterval(() => { const dg = $('i5diag'); if (dg && dg.offsetParent !== null) dg.textContent = i5Diag(); }, 1000);
   setInterval(() => { const m = $('i5mon'); if (m && m.offsetParent !== null) m.textContent = I5.log.slice(-14).join('\n') || '…'; const a = I5.eng && I5.eng.analyser, bar = $('i5meter');
     if (a && bar && bar.offsetParent !== null) { const d = new Float32Array(a.fftSize); a.getFloatTimeDomainData(d); let p = 0; for (const x of d) p = Math.max(p, Math.abs(x)); bar.style.width = Math.min(100, p * 100) + '%'; } }, 100);
