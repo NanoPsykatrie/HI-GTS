@@ -1,4 +1,5 @@
 /* HI-GTS M2 — scheduler MIDI live pour le projet canonique à 13 parties.
+   Adaptateur d'environnement Web MIDI : volontairement hors src/v3/ portable.
    Horloge indépendante du transport V2.2. L'output est un adaptateur Web MIDI (send(bytes, timestamp)).
    Les tests fake-output ne prouvent pas la réception Ableton/matériel. */
 GTS3.Midi13Live = (() => {
@@ -56,11 +57,10 @@ GTS3.Midi13Live = (() => {
         const offset = clamp(Number(step.offset) || 0, -0.5, 0.5) * this.stepMs;
         const baseAt = this.nextAt + offset;
         const ratchets = Math.round(clamp(Number(step.ratchet) || 1, 1, 16));
-        const duration = clamp(Number(step.duration) || 1, 0.01, 4096) * this.stepMs / ratchets;
+        const interval = this.stepMs / ratchets;
+        const duration = Math.min(clamp(Number(step.duration) || 1, 0.01, 4096) * interval, Math.max(1, interval - 1));
         for (let r = 0; r < ratchets; r++) {
-          const at = baseAt + r * this.stepMs / ratchets;
-          // Ne pas rabattre les événements en retard sur now+1 : cela ferait jouer
-          // plusieurs pas simultanément après un blocage du thread principal.
+          const at = baseAt + r * interval;
           if (at <= now + 1) continue;
           for (const note of notes) {
             this._send([0x90 | channel, note, velocity], at);
@@ -79,9 +79,6 @@ GTS3.Midi13Live = (() => {
       try { this.output.clear(); cleared = true; }
       catch (error) { this.errors.push('output.clear: ' + String(error && error.message || error)); }
     }
-    // clear() annule les messages horodatés encore en attente. Sans clear(), attendre le
-    // dernier Note-On déjà confié au port (pas le dernier Note-Off, qui peut être très loin).
-    // Les Note-Off futurs déjà en file restent inoffensifs après le flush/panic.
     const flushAt = cleared ? this.now() + 2 : Math.max(this.now() + 2, this.lastNoteOnAt + 2);
     let noteOffs = 0, panic = 0;
     const notes = Array.from(this.knownNotes);

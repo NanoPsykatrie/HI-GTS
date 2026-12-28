@@ -66,13 +66,13 @@ function midi13Init() {
     if (!midiAccess) return;
     const select = $('m13output'), previous = select.value;
     select.textContent = '';
-    const outputs = Array.from(midiAccess.outputs.values());
+    const outputs = Array.from(midiAccess.outputs.values()).filter(o => o.state !== 'disconnected');
     select.append(h('option', { value: '', text: 'Choisir une sortie MIDI…' }));
     outputs.forEach(o => select.append(h('option', { value: o.id, text: o.name || o.manufacturer || o.id })));
     if (outputs.some(o => o.id === previous)) select.value = previous;
     select.disabled = !outputs.length;
     $('m13play').disabled = !select.value;
-    if (player.running && !outputs.some(o => o.id === previous)) stopLive('Sortie MIDI déconnectée : arrêt de sécurité.');
+    if (player.running && (!player.output || player.output.state === 'disconnected' || !outputs.some(o => o.id === player.output.id && o.state !== 'disconnected'))) { stopLive('Sortie MIDI déconnectée : arrêt de sécurité.'); return; }
     if (!outputs.length) status('Aucune sortie MIDI détectée.');
   }
   const render = () => {
@@ -108,7 +108,7 @@ function midi13Init() {
   root.textContent = '';
   root.append(
     h('h2', {}, 'Projet MIDI-first ', h('span', { class: 'v3tag', text: 'V3 · 13 parties' })),
-    h('p', { class: 'hint', text: 'Éditeur séparé du séquenceur V2.2. Lecture MIDI V3 autonome sur 13 canaux, avec Note-Off et arrêt de sécurité. LEAD 1/2 acceptent des accords multi-notes.' }),
+    h('p', { class: 'hint', text: 'Éditeur séparé du séquenceur V2.2. Lecture MIDI V3 autonome sur 13 canaux, avec Note-Off et arrêt de sécurité. LEAD 1/2 acceptent des accords multi-notes. Export SMF type 1 sur 13 pistes séparées (4 mesures).' }),
     h('div', { class: 'row' },
       h('button', { id:'m13connect', class:'btn', type:'button', text:'Connecter MIDI', onclick:async()=>{
         if (!navigator.requestMIDIAccess) { status('Web MIDI indisponible : utilise Chrome ou Edge sur localhost/HTTPS.'); return; }
@@ -127,6 +127,14 @@ function midi13Init() {
       h('div', { class: 'f' }, h('label', { class: 'lbl', for: 'm13bpm', text: 'Tempo' }), h('input', { id: 'm13bpm', type: 'number', min: 100, max: 220, value: 147, style: 'width:90px', onchange: e => { if(player.running)stopLive('Tempo modifié : lecture arrêtée.'); try { GTS3.Midi13UI.setBpm(project, e.target.value); status('Tempo réglé à ' + project.bpm + ' BPM.'); } catch (x) { status(x.message); } } })),
       h('span', { id: 'm13count', class: 'hint' }),
       h('button', { class: 'btn', type: 'button', text: 'Nouveau projet 13 pistes', onclick: () => { if(player.running)stopLive('Nouveau projet : lecture arrêtée.'); project = GTS3.Midi13UI.create({ namespace: 'studio-midi13-' + Date.now().toString(36) }); render(); status('Nouveau projet MIDI 13 créé.'); } }),
+      h('button', { class:'btn', type:'button', text:'Exporter MIDI (.mid)', onclick:()=>{
+        try {
+          const data=GTS3.Midi13SMF.exportSMF(project,{bars:4});
+          const blob=new Blob([data],{type:'audio/midi'}), url=URL.createObjectURL(blob), a=document.createElement('a');
+          a.href=url; a.download='hi-gts-midi13.mid'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+          status('Export MIDI type 1 · 13 pistes · 4 mesures.');
+        } catch(x) { status('Export MIDI refusé : '+x.message); }
+      }}),
       h('button', { class: 'btn pri', type: 'button', text: 'Sauver projet JSON', onclick: () => { try { saveFile('hi-gts-midi13.json', GTS3.Midi13UI.serialize(project), 'projet V3 MIDI-first 13 parties'); } catch (x) { status(x.message); } } }),
       h('label', { class: 'btn', style: 'display:inline-flex;align-items:center;cursor:pointer' }, 'Charger JSON ', h('input', { type: 'file', accept: '.json,application/json', style: 'display:none', onchange: e => { const f = e.target.files && e.target.files[0]; if (!f) return; const reader = new FileReader(); reader.onload = () => { try { if(player.running)stopLive('Chargement : lecture arrêtée.'); project = GTS3.Midi13UI.hydrate(String(reader.result)); render(); status('Projet MIDI 13 chargé et validé.'); } catch (x) { status('Chargement refusé : ' + x.message); } }; reader.readAsText(f); e.target.value = ''; } }))
     ),
@@ -134,7 +142,7 @@ function midi13Init() {
     h('div', { id: 'm13tracks', class: 'm13tracks' }),
     h('p', { id: 'm13status', class: 'msg', 'aria-live': 'polite' })
   );
-  $('m13output').addEventListener('change',()=>{ $('m13play').disabled=!$('m13output').value; });
+  $('m13output').addEventListener('change',()=>{ if(player.running && player.output && $('m13output').value !== player.output.id) stopLive('Sortie modifiée : lecture arrêtée par sécurité.'); $('m13play').disabled=!$('m13output').value; });
   render();
 }
 if (typeof v3Init === 'function') {

@@ -38,6 +38,7 @@ run v3-track-model node tests/v3/test-track-model.js
 run v3-project-model node tests/v3/test-project-model.js
 run v3-midi13-ui node tests/v3/test-midi13-ui.js
 run v3-midi13-live node tests/v3/test-midi13-live.js
+run v3-midi13-smf node tests/v3/test-midi13-smf.js
 run v3-instance-model node tests/v3/test-instance-model.js
 run v3-dual-acid-runtime node tests/v3/test-dual-acid-runtime.js
 run v3-acid-disposal node tests/v3/test-acid-disposal.js
@@ -76,6 +77,7 @@ if node -e "require('playwright')" 2>/dev/null; then
   run test-browser-b2  node tests/test-browser-b2.js
   run v3-browser       node tests/v3/test-browser-v3.js
   run v3-browser-midi  node tests/v3/test-browser-midi.js
+  run v3-browser-midi13 node tests/v3/test-browser-midi13.js
   run v3-browser-synth node tests/v3/test-browser-synth.js
   run v3-browser-dual-acid node tests/v3/test-browser-dual-acid.js
   run v3-browser-dual-grid node tests/v3/test-browser-dual-acid-grid-sync.js

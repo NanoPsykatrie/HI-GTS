@@ -47,4 +47,12 @@ ok(lateSent.length===2 && lateSent.every(x=>x.t>lateNow+1),'pump tardif ignore l
 const Plong=GTS3.ProjectModel.createProjectV3({namespace:'m2-long-note-stop'}); Plong.v3tracks[0].pattern.steps[0].on=true; Plong.v3tracks[0].pattern.steps[0].duration=4096;
 const longSent=[]; const longPlayer=new GTS3.Midi13Live.Player({now:()=>8000,lookaheadMs:30}); longPlayer.start(Plong,{send:(b,t)=>longSent.push({b,t})},8020); longPlayer.pump(8000); const longStop=longPlayer.stop();
 ok(longSent.some(x=>x.b[0]===0x90) && longStop.flushAt<=8022,'Stop sans clear attend le dernier Note-On, pas le Note-Off très éloigné d’une note longue');
+const Poverlap=GTS3.ProjectModel.createProjectV3({namespace:'m2-overlap'}); Poverlap.bpm=147;
+Poverlap.v3tracks[0].pattern.steps[0].on=true; Poverlap.v3tracks[0].pattern.steps[0].note=60; Poverlap.v3tracks[0].pattern.steps[0].duration=4;
+Poverlap.v3tracks[0].pattern.steps[1].on=true; Poverlap.v3tracks[0].pattern.steps[1].note=60;
+const overlapSent=[], overlapPlayer=new GTS3.Midi13Live.Player({now:()=>9000,lookaheadMs:150});
+overlapPlayer.start(Poverlap,{send:(b,t)=>overlapSent.push({b,t})},9020); overlapPlayer.pump(9000);
+const overlapOns=overlapSent.filter(x=>x.b[0]===0x90&&x.b[1]===60), overlapOffs=overlapSent.filter(x=>x.b[0]===0x80&&x.b[1]===60);
+ok(overlapOns.length===2 && overlapOffs[0].t<overlapOns[1].t,'une note longue répétée sur le pas suivant est raccourcie avant le nouveau Note-On (pas de chevauchement même pitch)');
+overlapPlayer.stop();
 console.log('Résumé M2 live MIDI : PASS');
