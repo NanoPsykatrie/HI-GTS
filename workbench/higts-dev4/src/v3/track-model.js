@@ -64,6 +64,7 @@ GTS3.TrackModel = (() => {
           on: boolean(s.on, false),
           velocity: Math.round(number(s.velocity, 100, 1, 127, notes, at + '.pattern.steps[' + step + '].velocity')),
           note: Math.round(number(s.note, 60, 0, 127, notes, at + '.pattern.steps[' + step + '].note')),
+          ...((x.roleId === 'lead_1' || x.roleId === 'lead_2') && Array.isArray(s.notes) ? { notes: [...new Set(s.notes.slice(0, 8).map(n => Math.round(number(n, 60, 0, 127, notes, at + '.pattern.steps[' + step + '].notes'))))] } : {}),
           duration: number(s.duration, 1, .01, 4096, notes, at + '.pattern.steps[' + step + '].duration'),
           accent: boolean(s.accent, false),
           slide: boolean(s.slide, false),
