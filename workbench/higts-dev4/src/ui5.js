@@ -2,7 +2,7 @@
    Fichier NOUVEAU. Le moteur V2 (audio.js) n'est pas modifié : `voice` est ENVELOPPÉE (comme ui4.js enveloppe scheduleTick). Les réglages de son, d'instrument et de skin
    sont des préférences d'ordinateur (localStorage, jamais le projet) : le format de projet V3 est inchangé.
    STATUT : synthé mesuré en rendu hors-ligne ; mode instrument testé avec un FAUX Web MIDI. Rien n'a été écouté ni essayé avec un vrai DAW (niveaux S/mesure, pas C/M). */
-const I5 = { snd: 'gts', eng: null, registry: null, runtime: null, params: {}, inst: null, learn: null, log: [], tab: 'kick', meterOk: false };
+const I5 = { snd: 'gts', eng: null, registry: null, runtime: null, params: {}, previewFx: { cut: 0.5, res: 0.55, dly: 0.25, vol: 0.8 }, previewMaster: null, previewVol: null, inst: null, learn: null, log: [], tab: 'kick', meterOk: false };
 const I5_SKIN_KEY = 'gts3-skin', I5_SND_KEY = 'gts3-sound', I5_INST_KEY = 'gts3-inst';
 const i5Load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
 const i5Store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
@@ -25,6 +25,44 @@ function i5Skin(id) {
   i5Store(I5_SKIN_KEY, id);
 }
 
+/* Réconcilie toute mutation persistante du moteur GTS (potard, CC, appel externe,
+   reset ou import) avec les préférences locales. Le wrapper n'est posé que sur I5.eng,
+   jamais sur les moteurs Dual Acid indépendants. */
+function i5ReconcileGtsMutation(before, after) {
+  let changedAny = false;
+  Object.keys(after).forEach(id => {
+    if (before[id] === after[id]) return;
+    I5.params[id] = after[id]; changedAny = true; i5PaintAcidKnob(id);
+  });
+  if (changedAny) i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params });
+}
+function i5ObserveGtsEngine(engine) {
+  if (!engine || engine.__i5Observed) return;
+  const setParam = engine.setParam.bind(engine), cc = engine.cc.bind(engine);
+  engine.setParam = (id, value, when) => {
+    const before = engine.getParams(), result = setParam(id, value, when);
+    if (result) {
+      i5ReconcileGtsMutation(before, engine.getParams());
+      if (id === 'acid.cut' || id === 'acid.res' || id === 'lead.dly') i5LinkAcidFxFromSynth(id, engine.getParam(id));
+    }
+    return result;
+  };
+  engine.cc = (target, num, value) => {
+    const before = engine.getParams(), result = cc(target, num, value);
+    if (result) {
+      i5ReconcileGtsMutation(before, engine.getParams());
+      if (num !== 1) {
+        let key = Object.keys(engine.ccMap || {}).find(k => engine.ccMap[k] === num);
+        if (target === 'drums') { target = 'master'; if (key === 'level') key = 'vol'; }
+        const id = key ? target + '.' + key : '';
+        if (id === 'acid.cut' || id === 'acid.res' || id === 'lead.dly') i5LinkAcidFxFromSynth(id, engine.getParam(id));
+      }
+    }
+    return result;
+  };
+  Object.defineProperty(engine, '__i5Observed', { value: true });
+}
+
 /* ---------------- moteur son : création paresseuse, enveloppe de `voice` ---------------- */
 const I5D = { late: 0, maxLateMs: 0, events: 0, cpuAvg: null, cpuPeak: null, underrun: null };
 function i5Diag() {                                                                      // diagnostic réel de la machine : charge CPU audio (renderCapacity, Chrome 126+), retard d'ordonnancement, latences
@@ -34,9 +72,19 @@ function i5Diag() {                                                             
   r.push('notes envoyées en retard : ' + I5D.late + ' / ' + I5D.events + (I5D.late ? ' (retard max ' + I5D.maxLateMs.toFixed(0) + ' ms)' : ''));
   return r.join('  |  ');
 }
+function i5EnsurePreviewBus() {
+  if (!ac) initAudio();
+  if (!I5.previewMaster) {
+    I5.previewMaster = ac.createGain();
+    I5.previewMaster.gain.value = I5.previewFx.vol;
+    I5.previewVol = Number(I5.previewFx.vol);
+    I5.previewMaster.connect(ac.destination);
+  }
+  return I5.previewMaster;
+}
 function i5Engine() {
   if (!ac) initAudio();
-  if (!I5.eng) { I5.eng = GTS3.synth.create(ac, { params: I5.params, ccMap: I5.inst.ccMap }); I5.eng.out.connect(ac.destination);
+  if (!I5.eng) { I5.eng = GTS3.synth.create(ac, { params: I5.params, ccMap: I5.inst.ccMap }); i5ObserveGtsEngine(I5.eng); I5.eng.out.connect(i5EnsurePreviewBus()); i5ApplyPreviewVolume(); i5ApplyPreviewOverlays();
     try { if (ac.renderCapacity) { ac.renderCapacity.addEventListener('update', e => { I5D.cpuAvg = e.averageLoad; I5D.cpuPeak = e.peakLoad; I5D.underrun = e.underrunRatio; }); ac.renderCapacity.start({ updateInterval: 1 }); } } catch (e) { } }
   if (!I5.registry || !I5.runtime) {
     I5.registry = GTS3.createInstrumentRegistry();
@@ -50,6 +98,44 @@ function i5Engine() {
   }
   return I5.eng;
 }
+/* Macros « Son de l'écoute » : volume global et overlays instrumentaux appliqués séparément. */
+const I5_PREVIEW_IDS = [['acid.cut', 'cut', 0.5], ['acid.res', 'res', 0.55], ['lead.dly', 'dly', 0.25]];
+function i5PreviewPatch() {
+  const patch = {};
+  I5_PREVIEW_IDS.forEach(([id, key, neutral]) => {
+    const value = Number(I5.previewFx[key]);
+    if (!Number.isFinite(value)) return;
+    patch[id] = Math.abs(value - neutral) < 1e-8 ? null : value;
+  });
+  return patch;
+}
+function i5ApplyPreviewVolume() {
+  if (!ac) return;
+  const master = i5EnsurePreviewBus(), value = Number(I5.previewFx.vol);
+  if (!Number.isFinite(value) || I5.previewVol === value) return;
+  master.gain.value = value;
+  I5.previewVol = value;
+}
+function i5ApplyPreviewOverlays() {
+  if (!ac || !I5.eng) return;
+  const patch = i5PreviewPatch();
+  if (typeof I5.eng.setPreviewParams === 'function') { I5.eng.setPreviewParams(patch); return; }
+  I5_PREVIEW_IDS.forEach(([id]) => {
+    if (!(id in patch)) return;
+    const current = I5.eng.getPreviewParam(id), wanted = patch[id];
+    if (wanted === null) { if (current !== undefined) I5.eng.clearPreviewParam(id); }
+    else if (current !== wanted) I5.eng.setPreviewParam(id, wanted);
+  });
+}
+// Compatibilité pour les éventuels outils externes qui appelaient l'ancien nom.
+function i5ApplyPreviewFx() { i5ApplyPreviewVolume(); i5ApplyPreviewOverlays(); }
+const i5PreviousSyncFx = syncFx;
+syncFx = function () {
+  i5PreviousSyncFx();
+  i5ApplyPreviewVolume();
+  i5ApplyPreviewOverlays();
+  if (typeof v3DualApplyPreviewFx === 'function') v3DualApplyPreviewFx();
+};
 const i5Targets = () => { const t = new Set(); if (I5.inst && I5.inst.enabled && I5.inst.takeover) Object.keys(I5.inst.map).forEach(c => { const v = I5.inst.map[c]; if (v === 'drums') ['kick', 'clap', 'hat', 'perc'].forEach(x => t.add(x)); else if (v) t.add(v); }); return t; };
 const i5_voice = voice;
 voice = function (e, when, sd) {
@@ -83,6 +169,33 @@ scheduleTick = function (tk, t0) {
   if (typeof v4WithBpm === 'function') v4WithBpm(runTick); else runTick();
 };
 
+/* Les deux façades pilotent les mêmes paramètres Acid : Synthé GTS et Son de l'écoute. */
+function i5PaintAcidKnob(id) {
+  const el = document.querySelector('#i5panel [data-id="' + id + '"]');
+  if (el && typeof el._paint === 'function') el._paint();
+}
+function i5FxControlChanged(key, value) {
+  const id = key === 'cut' ? 'acid.cut' : key === 'res' ? 'acid.res' : null;
+  if (!id || !Number.isFinite(value)) return;
+  I5.params[id] = value;
+  if (I5.eng) I5.eng.setParam(id, value);
+  i5PaintAcidKnob(id);
+  i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params });
+}
+function i5LinkAcidFxFromSynth(id, value) {
+  const key = id === 'acid.cut' ? 'cut' : id === 'acid.res' ? 'res' : id === 'lead.dly' ? 'dly' : null;
+  if (!key) return;
+  // A-efface : une écriture persistante gagne la priorité et efface uniquement
+  // l'overlay du paramètre concerné ; elle ne transforme jamais le potard en FX.
+  const neutral = key === 'cut' ? 0.5 : key === 'res' ? 0.55 : 0.25;
+  I5.previewFx[key] = neutral;
+  if (I5.eng && typeof I5.eng.clearPreviewParam === 'function') I5.eng.clearPreviewParam(id);
+  const slider = $(key), readout = $(key + 'V');
+  if (slider) slider.value = String(Math.round(neutral * 100));
+  if (readout) readout.textContent = Math.round(neutral * 100) + ' %';
+  syncFx();
+}
+
 /* ---------------- potards ---------------- */
 function i5Fmt(s, v) { const a = Math.abs(v), d = s.unit === 'Hz' || s.unit === 'ct' || s.unit === 'ms' || s.unit === 'pas' ? (s.unit === 'pas' ? 0 : a < 100 ? 1 : 0) : a >= 10 ? 1 : 2; return v.toFixed(d) + (s.unit ? ' ' + s.unit : ''); }
 function i5Knob(s) {
@@ -91,7 +204,7 @@ function i5Knob(s) {
   const dial = h('div', { class: 'i5d' }), out = h('output', { class: 'i5v' }), lab = h('span', { class: 'i5l', text: s.label });
   el.append(dial, lab, out);
   const paint = () => { const v = val(); el.style.setProperty('--p', GTS3.synth.toNorm(s, v)); el.setAttribute('aria-valuenow', v); out.textContent = i5Fmt(s, v); };
-  const set = v => { v = Math.max(s.min, Math.min(s.max, v)); I5.params[s.id] = v; if (I5.eng) I5.eng.setParam(s.id, v); i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params }); paint(); };
+  const set = v => { v = Math.max(s.min, Math.min(s.max, v)); I5.params[s.id] = v; if (I5.eng) I5.eng.setParam(s.id, v); else { i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params }); if (s.id === 'acid.cut' || s.id === 'acid.res' || s.id === 'lead.dly') i5LinkAcidFxFromSynth(s.id, v); } paint(); };
   const nudge = d => set(GTS3.synth.fromNorm(s, GTS3.synth.toNorm(s, val()) + d));
   let y0 = null, n0 = 0;
   el.addEventListener('pointerdown', e => { y0 = e.clientY; n0 = GTS3.synth.toNorm(s, val()); el.setPointerCapture(e.pointerId); e.preventDefault(); });
@@ -132,7 +245,7 @@ function i5Panel() {
       pad('Lead La3', (e, t) => e.trigger(ev({ id: 'lead', note: 57, dur: 6 }), t, stepSec(S.bpm)))),
     tabs, knobs,
     h('div', { class: 'row' },
-      h('button', { class: 'btn sm', type: 'button', text: 'Réinitialiser ce groupe', onclick: () => { groups[I5.tab].forEach(s => { I5.params[s.id] = s.def; if (I5.eng) I5.eng.setParam(s.id, s.def); }); i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params }); i5Panel(); } }),
+      h('button', { class: 'btn sm', type: 'button', text: 'Réinitialiser ce groupe', onclick: () => { groups[I5.tab].forEach(s => { I5.params[s.id] = s.def; if (I5.eng) I5.eng.setParam(s.id, s.def); else if (s.id === 'acid.cut' || s.id === 'acid.res' || s.id === 'lead.dly') i5LinkAcidFxFromSynth(s.id, s.def); }); i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params }); i5Panel(); } }),
       h('button', { class: 'btn sm', type: 'button', text: 'Exporter le preset', onclick: () => saveFile('preset-gts-synth.json', JSON.stringify({ gtsSynth: 1, params: Object.assign({}, I5.eng ? I5.eng.getParams() : I5.params), ccMap: I5.inst.ccMap }, null, 1), 'preset du synthé') }),
       h('div', { class: 'f' }, h('span', { class: 'lbl', text: 'Importer un preset (.json)' }), h('input', { type: 'file', accept: '.json,application/json', id: 'i5impre', onchange: e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { const n = i5Import(r.result); msg(n < 0 ? 'Preset refusé (JSON invalide).' : 'Preset importé : ' + n + ' paramètre(s) valide(s).'); i5Panel(); }; r.readAsText(f); e.target.value = ''; } }))),
     h('p', { class: 'hint', text: 'Glisser un potard (Maj = précis), molette, flèches, double-clic = valeur par défaut. Les valeurs par défaut sont des hypothèses à régler à l\'oreille : aucune écoute n\'a été faite pour les valider.' }),
@@ -141,7 +254,7 @@ function i5Panel() {
 function i5Import(text) {
   let o; try { o = JSON.parse(text); } catch (e) { return -1; }
   if (!o || typeof o !== 'object' || !o.params || typeof o.params !== 'object' || Array.isArray(o.params)) return -1;
-  let n = 0; Object.keys(o.params).forEach(k => { if (Object.prototype.hasOwnProperty.call(GTS3.synth.BYID, k) && Number.isFinite(+o.params[k])) { const s = GTS3.synth.BYID[k], v = Math.max(s.min, Math.min(s.max, +o.params[k])); I5.params[k] = v; if (I5.eng) I5.eng.setParam(k, v); n++; } });
+  let n = 0; Object.keys(o.params).forEach(k => { if (Object.prototype.hasOwnProperty.call(GTS3.synth.BYID, k) && Number.isFinite(+o.params[k])) { const s = GTS3.synth.BYID[k], v = Math.max(s.min, Math.min(s.max, +o.params[k])); I5.params[k] = v; if (I5.eng) I5.eng.setParam(k, v); else if (k === 'acid.cut' || k === 'acid.res' || k === 'lead.dly') i5LinkAcidFxFromSynth(k, v); n++; } });
   if (o.ccMap && typeof o.ccMap === 'object') Object.keys(o.ccMap).forEach(k => { if (Object.prototype.hasOwnProperty.call(GTS3.synth.DEFAULT_CCMAP, k) && Number.isInteger(+o.ccMap[k]) && +o.ccMap[k] >= 0 && +o.ccMap[k] <= 127) { I5.inst.ccMap[k] = +o.ccMap[k]; if (I5.eng) I5.eng.ccMap[k] = +o.ccMap[k]; } });
   i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params }); i5Store(I5_INST_KEY, I5.inst); return n;
 }

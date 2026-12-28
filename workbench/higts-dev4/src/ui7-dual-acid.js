@@ -1,7 +1,10 @@
 /* HI-GTS P0/P1 — intégration runtime Dual Acid dans le scheduler historique.
    Les pistes V3 Acid revendiquées sont jouées par leurs instances propres.
    Les autres rôles restent sur le chemin V2/GTS Synth existant. */
-const V3DUAL = { manager: null, dirty: true, ready: false, panel: null, error: null, pending: new Map(), frame: 0 };
+const V3DUAL = { manager: null, dirty: true, ready: false, panel: null, error: null, pending: new Map(), frame: 0,
+  /* A-efface (Dual) : une écriture persistante locale efface l'overlay de CETTE instance seulement. previewSuppressed :
+     instanceId -> Set(paramId) ; levée dès que la macro globale correspondante change de valeur (dernier geste gagnant). */
+  previewSuppressed: new Map(), previewLast: {} };
 
 function v3DualManager() {
   if (!ac) initAudio();
@@ -10,7 +13,7 @@ function v3DualManager() {
       ac,
       createEngine: (ctx) => GTS3.synth.create(ctx),
       paramSchema: GTS3.synth.BYID,
-      destination: ac.destination
+      destination: i5EnsurePreviewBus()
     });
   }
   return V3DUAL.manager;
@@ -35,6 +38,7 @@ function v3DualHydrate() {
     V3DUAL.dirty = !result.ok;
     V3DUAL.ready = !!result.ok && !!m.current && m.current.hostCount > 0;
     V3DUAL.error = result.ok ? null : result.error;
+    if (result.ok) { v3DualApplyPreviewFx(); v3DualRender(); }
     if (!result.ok && typeof msg === 'function') msg('Dual Acid : hydratation refusée — ' + result.error + '. Le runtime précédent est préservé ; le chemin historique reste disponible.');
     if (result.ok && result.notes && result.notes.length && typeof msg === 'function') msg('Dual Acid prêt.' + noteSummary(result.notes));
     return !!result.ok;
@@ -49,6 +53,36 @@ function v3DualHydrate() {
 function v3DualHasAcid() {
   return !!(V3DUAL.ready && V3DUAL.manager && V3DUAL.manager.current &&
     V3DUAL.manager.claimRoles().includes('acid'));
+}
+
+/* Les macros d'écoute sont appliquées au runtime Dual Acid sans modifier les descripteurs persistés. */
+function v3DualApplyPreviewFx() {
+  if (!V3DUAL.ready || !V3DUAL.manager) return false;
+  const patch = {};
+  const cut = Number(I5.previewFx.cut), res = Number(I5.previewFx.res);
+  if (Number.isFinite(cut)) patch['acid.cut'] = Math.abs(cut - 0.5) < 1e-8 ? null : cut;
+  if (Number.isFinite(res)) patch['acid.res'] = Math.abs(res - 0.55) < 1e-8 ? null : res;
+  // Un nouveau geste de macro (valeur différente de la dernière appliquée) lève les effacements locaux de ce paramètre.
+  Object.keys(patch).forEach(id => {
+    if (V3DUAL.previewLast[id] !== patch[id]) V3DUAL.previewSuppressed.forEach(set => set.delete(id));
+    V3DUAL.previewLast[id] = patch[id];
+  });
+  V3DUAL.manager.list().forEach(host => {
+    const live = V3DUAL.manager.get(host.instanceId);
+    const engine = live && live.engine;
+    if (!engine || typeof engine.setPreviewParam !== 'function') return;
+    const local = Object.assign({}, patch), sup = V3DUAL.previewSuppressed.get(host.instanceId);
+    if (sup) sup.forEach(id => { if (id in local) local[id] = null; });
+    if (typeof engine.setPreviewParams === 'function') { engine.setPreviewParams(local); return; }
+    Object.keys(local).forEach(id => {
+      const current = engine.getPreviewParam(id), wanted = local[id];
+      if (wanted === null) { if (current !== undefined) engine.clearPreviewParam(id); }
+      else if (current !== wanted) engine.setPreviewParam(id, wanted);
+    });
+  });
+  // L'état « masqué par aperçu » est une propriété visible des commandes Dual.
+  v3DualRender();
+  return true;
 }
 
 /* Installé après ui5 : on garde son chemin V2 pour les rôles non revendiqués.
@@ -212,8 +246,26 @@ function v3DualFlushPending() {
   if (!V3DUAL.ready || !V3DUAL.manager) return;
   batch.forEach(item => {
     if (item.kind === 'gain') V3DUAL.manager.setGain(item.instanceId, item.value);
-    else V3DUAL.manager.setParam(item.instanceId, item.key, item.value);
+    else {
+      V3DUAL.manager.setParam(item.instanceId, item.key, item.value);
+      // A-efface : même valeur ou non, l'écriture persistante supprime l'overlay correspondant de cette instance.
+      if (item.key === 'acid.cut' || item.key === 'acid.res') {
+        const live = V3DUAL.manager.get(item.instanceId), engine = live && live.engine;
+        if (engine && typeof engine.clearPreviewParam === 'function' && engine.getPreviewParam(item.key) !== undefined) engine.clearPreviewParam(item.key);
+      }
+    }
   });
+  v3DualRefreshPreviewBadges();
+}
+/* Met à jour les pastilles « aperçu actif » sur place (sans reconstruire les curseurs en cours de glissement). */
+function v3DualPreviewStatus(instanceId) {
+  const live = V3DUAL.ready && V3DUAL.manager ? V3DUAL.manager.get(instanceId) : null, engine = live && live.engine;
+  const masked = !!(engine && (engine.getPreviewParam('acid.cut') !== undefined || engine.getPreviewParam('acid.res') !== undefined));
+  return masked ? 'Aperçu FX actif — valeur persistante masquée' : 'Valeurs persistantes effectives';
+}
+function v3DualRefreshPreviewBadges() {
+  if (!V3DUAL.panel || !V3DUAL.panel.querySelectorAll) return;
+  V3DUAL.panel.querySelectorAll('[data-v3-preview-badge]').forEach(el => { el.textContent = v3DualPreviewStatus(el.getAttribute('data-v3-preview-badge')); });
 }
 
 function v3DualUpdate(instanceId, key, value) {
@@ -223,6 +275,10 @@ function v3DualUpdate(instanceId, key, value) {
   if (!schema || !Number.isFinite(Number(value))) return;
   const v = Math.max(schema.min, Math.min(schema.max, Number(value)));
   instance.params = Object.assign({}, instance.params, { [key]: v });
+  if (key === 'acid.cut' || key === 'acid.res') {
+    if (!V3DUAL.previewSuppressed.has(instanceId)) V3DUAL.previewSuppressed.set(instanceId, new Set());
+    V3DUAL.previewSuppressed.get(instanceId).add(key);
+  }
   v3DualQueueParam(instanceId, key, v, 'param');
 }
 
@@ -267,6 +323,11 @@ function v3DualRender() {
     const res = instance.params['acid.res'] === undefined ? schemaRes.def : instance.params['acid.res'];
     const gain = track.mixer && track.mixer.gain !== undefined ? track.mixer.gain : 1;
     const mute = !!(track.mixer && track.mixer.mute);
+    const host = V3DUAL.ready && V3DUAL.manager ? V3DUAL.manager.get(instance.instanceId) : null;
+    const engine = host && host.engine;
+    const cutMasked = !!(engine && engine.getPreviewParam('acid.cut') !== undefined);
+    const resMasked = !!(engine && engine.getPreviewParam('acid.res') !== undefined);
+    const previewStatus = cutMasked || resMasked ? 'Aperçu FX actif — valeur persistante masquée' : 'Valeurs persistantes effectives';
     const field = (label, input) => h('label', { class: 'f' }, h('span', { class: 'lbl', text: label }), input);
     const cutInput = h('input', { type: 'range', min: schemaCut.min, max: schemaCut.max, step: 'any', value: cut, 'aria-label': track.name + ' cutoff', oninput: e => v3DualUpdate(instance.instanceId, 'acid.cut', e.target.value), onchange: e => v3DualCommit(instance.instanceId, 'acid.cut', e.target.value) });
     const resInput = h('input', { type: 'range', min: schemaRes.min, max: schemaRes.max, step: 'any', value: res, 'aria-label': track.name + ' resonance', oninput: e => v3DualUpdate(instance.instanceId, 'acid.res', e.target.value), onchange: e => v3DualCommit(instance.instanceId, 'acid.res', e.target.value) });
@@ -276,6 +337,7 @@ function v3DualRender() {
       h('strong', { text: track.name }),
       field('Cutoff', cutInput), field('Résonance', resInput), field('Gain', gainInput),
       h('label', { class: 'chk' }, muteInput, ' Mute'),
+      h('span', { class: 'v3tag', 'data-v3-preview-badge': instance.instanceId, text: previewStatus }),
       h('span', { class: 'v3tag', text: V3DUAL.ready && V3DUAL.manager.get(instance.instanceId) ? 'READY' : 'À hydrater' })
     ));
   });
