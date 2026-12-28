@@ -263,7 +263,8 @@ function i5Panel() {
   const knobs = h('div', { class: 'i5g' }, groups[I5.tab].map(i5Knob));
   const skinSel = h('select', { id: 'i5skin-sel', 'aria-label': 'Skin de l\'interface', onchange: e => i5Skin(e.target.value) }, Object.keys(I5_SKINS).map(k => h('option', { value: k, text: I5_SKINS[k].name, selected: (document.documentElement.getAttribute('data-skin') || 'atelier') === k ? '' : null })));
   const sndSel = h('select', { id: 'i5snd', 'aria-label': 'Moteur son', onchange: e => i5SetSoundMode(e.target.value) }, [['gts', 'GTS Synth (synthèse pure)'], ['v2', 'Simple (V2, comme avant)']].map(([v, t]) => h('option', { value: v, text: t, selected: I5.snd === v ? '' : null })));
-  const pad = (txt, fn) => h('button', { class: 'btn sm', type: 'button', text: txt, onclick: () => { initAudio(); ac.resume(); const e = i5Engine(); fn(e, ac.currentTime + .02); } });
+  /* F1/H2 : en mode V2, les pads GTS ne créent ni ne déclenchent de moteur GTS. */
+  const pad = (txt, fn) => h('button', { class: 'btn sm', type: 'button', text: txt, onclick: () => { if (I5.snd !== 'gts') return; initAudio(); ac.resume(); const e = i5Engine(); fn(e, ac.currentTime + .02); } });
   const ev = o => Object.assign({ vel: 110, dur: 4, n: 0 }, o);
   sec.append(
     h('h2', {}, 'Synthé GTS ', h('span', { class: 'v3tag', text: 'dev.3 · synthèse pure · mesuré hors-ligne, pas écouté' })),
@@ -308,6 +309,10 @@ function i5Msg(b) {
   I5.log.push(b.map(x => x.toString(16).toUpperCase().padStart(2, '0')).join(' ') + '  ch' + ch + ' → ' + (tg || '—')); if (I5.log.length > 40) I5.log.shift();
   if (I5.learn && st === 0xB0) { const k = I5.learn; I5.learn = null; I.ccMap[k] = b[1]; if (I5.eng) I5.eng.ccMap[k] = b[1]; i5Store(I5_INST_KEY, I); i5Panel(); return; }
   if (!tg) return;
+  /* F1/H2 : en mode V2, seuls les CC de réglage GTS (potards persistants autorisés par H2)
+     restent actifs ; Note-On, Note-Off, pitch bend et tout autre message de voix sont ignorés
+     sans créer ni solliciter le moteur GTS. */
+  if (I5.snd !== 'gts' && st !== 0xB0) return;
   if (!ac) initAudio(); if (ac.state === 'suspended') ac.resume();
   const e = i5Engine();
   if (st === 0x90 && b[2] > 0) e.noteOn(tg, b[1], b[2], undefined, { accentVel: I.accentVel });
