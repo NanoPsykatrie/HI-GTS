@@ -192,7 +192,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
   ok(result.ccWithOverlay > 0 && result.clearCut === 0 && result.clearEnv === 0,
     'CC persistant efface l’overlay ciblé et révèle le cutoff sans détruire l’enveloppe');
   ok(result.previewAfterClear === undefined && result.storedCutAfterCC > 0.7 && result.i5ParamAfterCC === result.storedCutAfterCC,
-    'Le CC met à jour P, I5.params et le stockage local ; l’overlay est effacé selon A-efface');
+    'Le CC met à jour P/I5 et efface l’overlay selon A-efface (P=' + result.storedCutAfterCC + ', I5=' + result.i5ParamAfterCC + ', preview=' + result.previewAfterClear + ')');
   ok(result.projectParamsUnchanged, 'Les overlays de preview ne modifient pas les paramètres sérialisables du moteur');
   ok(result.disposedSources.every(n => n > 0) && result.disposedNodesGone,
     'dispose arrête et déconnecte les deux sources Acid');
