@@ -25,4 +25,10 @@ ok(!player.running && stop.panic===5 && stop.noteOffs>=7,'Stop ferme les notes p
 ok(sent.every(x=>Number.isFinite(x.ts)),'tous les messages portent un horodatage MIDI');
 let refused=false;try{player.start({v:3},output,2000);}catch(e){refused=true;}
 ok(refused,'projet non canonique refusé');
+const broken={send:()=>{throw new Error('port disparu');}};
+const p2=new GTS3.Midi13Live.Player({now:()=>2000});
+p2.start(P,broken,2000); p2.pump(2000); const failedStop=p2.stop();
+ok(failedStop.errors.length>0 && !p2.running,'les erreurs send sont capturées sans bloquer Stop');
+const p3=new GTS3.Midi13Live.Player({now:()=>3000});
+p3.start(P,output,3000); ok(p3.running,'redémarrage possible après Stop'); p3.stop();
 console.log('Résumé M2 live MIDI : PASS');
