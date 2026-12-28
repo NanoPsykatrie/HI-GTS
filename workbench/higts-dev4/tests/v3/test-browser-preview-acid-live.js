@@ -265,7 +265,8 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     const dualAId = S.v3instances[0].instanceId, dualBId = S.v3instances[1].instanceId;
     v3DualCommit(dualAId, 'acid.cut', 0.91);
     v3DualRender();
-    const s11Rows = Array.from(V3DUAL.panel.querySelectorAll('.row')).map(row => row.textContent);
+    // Le premier .row est l'en-tête (« Créer deux Acid indépendants ») : seules les lignes d'instance comptent.
+    const s11Rows = Array.from(V3DUAL.panel.querySelectorAll('.row')).map(row => row.textContent).filter(t => /^Acid [AB]/.test(t));
     o.s11 = {
       overlayBefore: s11OverlayBefore,
       descriptorA: S.v3instances.find(x => x.instanceId === dualAId).params['acid.cut'],
@@ -280,6 +281,21 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       globalPreview: I5.previewFx.cut,
       rows: s11Rows
     };
+
+    // S11b — le geste de macro suivant (valeur différente) l'emporte de nouveau sur l'écriture locale précédente.
+    I5.previewFx.cut = 0.41; syncFx();
+    o.s11b = { previewA: eng[0].getPreviewParam('acid.cut'), previewB: eng[1].getPreviewParam('acid.cut'), stored: eng[0].getParam('acid.cut') };
+    // S11c — écriture locale de MÊME valeur persistante : l'overlay est effacé quand même, la valeur ne bouge pas.
+    const sameA = eng[0].getParam('acid.cut');
+    v3DualCommit(dualAId, 'acid.cut', sameA);
+    syncFx(); syncFx();   // resynchronisations sans nouveau geste de macro (BPM, hydrate, rendu…) : A ne doit pas être re-masqué
+    o.s11c = { previewA: eng[0].getPreviewParam('acid.cut'), previewB: eng[1].getPreviewParam('acid.cut'), stored: eng[0].getParam('acid.cut') === sameA };
+    // S11d — le badge se met à jour sur place pendant un glissement (aucune reconstruction du curseur).
+    const slider = V3DUAL.panel.querySelector('input[aria-label$="cutoff"]');
+    o.s11d = { sameNode: false, badge: '' };
+    if (slider) { I5.previewFx.cut = 0.77; syncFx(); const keep = V3DUAL.panel.querySelector('input[aria-label$="cutoff"]'); v3DualCommit(dualBId, 'acid.cut', 0.5);
+      const again = V3DUAL.panel.querySelector('input[aria-label$="cutoff"]');
+      o.s11d = { sameNode: keep === again, badge: [...V3DUAL.panel.querySelectorAll('[data-v3-preview-badge]')].map(x => x.textContent) }; }
     return o;
   });
   const near = (a, b) => Math.abs(a - b) < 1e-6;
@@ -305,6 +321,12 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       sc.s11.rows.some(row => row.includes('Valeurs persistantes effectives')) &&
       sc.s11.rows.some(row => row.includes('Aperçu FX actif')),
     'S11 : écriture persistante A efface seulement son overlay ; B et GTS restent sous aperçu, descripteurs et badges cohérents');
+  ok(near(sc.s11b.previewA, 0.41) && near(sc.s11b.previewB, 0.41) && near(sc.s11b.stored, 0.91),
+    'S11b : un nouveau geste de macro réapplique l’aperçu à A (dernier geste gagnant) sans toucher aux valeurs persistantes');
+  ok(sc.s11c.previewA === undefined && sc.s11c.previewB === 0.41 && sc.s11c.stored,
+    'S11c : écriture locale de même valeur sur A efface son overlay seulement, sans changer la valeur persistante');
+  ok(sc.s11d.sameNode && sc.s11d.badge.length === 2 && /Valeurs persistantes effectives/.test(sc.s11d.badge[1]) && /Aperçu FX actif/.test(sc.s11d.badge[0]),
+    'S11d : les pastilles Dual se mettent à jour sur place, sans reconstruire les curseurs');
   ok(errors.length === 0, 'aucune erreur JavaScript' + (errors.length ? ' : ' + errors.join(' | ') : ''));
   await browser.close();
   console.log(fail ? fail + ' échec(s) sur ' + (pass + fail) : 'tout est vert (' + pass + ')');
