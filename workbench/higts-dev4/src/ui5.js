@@ -147,11 +147,15 @@ function i5FxControlChanged(key, value) {
 function i5LinkAcidFxFromSynth(id, value) {
   const key = id === 'acid.cut' ? 'cut' : id === 'acid.res' ? 'res' : null;
   if (!key) return;
-  fx[key] = value;
+  // A-efface : une écriture persistante gagne la priorité et efface uniquement
+  // l'overlay du paramètre concerné ; elle ne transforme jamais le potard en FX.
+  const neutral = key === 'cut' ? 0.5 : 0.55;
+  fx[key] = neutral;
+  if (I5.eng && typeof I5.eng.clearPreviewParam === 'function') I5.eng.clearPreviewParam(id);
   const slider = $(key), readout = $(key + 'V');
-  if (slider) slider.value = String(Math.round(value * 100));
-  if (readout) readout.textContent = Math.round(value * 100) + ' %';
-  syncFx(); // répercute la valeur commune sur le bus de preview et Dual Acid
+  if (slider) slider.value = String(Math.round(neutral * 100));
+  if (readout) readout.textContent = Math.round(neutral * 100) + ' %';
+  syncFx();
 }
 
 /* ---------------- potards ---------------- */

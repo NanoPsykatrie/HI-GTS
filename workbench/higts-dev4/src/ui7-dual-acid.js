@@ -35,7 +35,7 @@ function v3DualHydrate() {
     V3DUAL.dirty = !result.ok;
     V3DUAL.ready = !!result.ok && !!m.current && m.current.hostCount > 0;
     V3DUAL.error = result.ok ? null : result.error;
-    if (result.ok) v3DualApplyPreviewFx();
+    if (result.ok) { v3DualApplyPreviewFx(); v3DualRender(); }
     if (!result.ok && typeof msg === 'function') msg('Dual Acid : hydratation refusée — ' + result.error + '. Le runtime précédent est préservé ; le chemin historique reste disponible.');
     if (result.ok && result.notes && result.notes.length && typeof msg === 'function') msg('Dual Acid prêt.' + noteSummary(result.notes));
     return !!result.ok;
@@ -289,6 +289,11 @@ function v3DualRender() {
     const res = instance.params['acid.res'] === undefined ? schemaRes.def : instance.params['acid.res'];
     const gain = track.mixer && track.mixer.gain !== undefined ? track.mixer.gain : 1;
     const mute = !!(track.mixer && track.mixer.mute);
+    const host = V3DUAL.ready && V3DUAL.manager ? V3DUAL.manager.get(instance.instanceId) : null;
+    const engine = host && host.engine;
+    const cutMasked = !!(engine && engine.getPreviewParam('acid.cut') !== undefined);
+    const resMasked = !!(engine && engine.getPreviewParam('acid.res') !== undefined);
+    const previewStatus = cutMasked || resMasked ? 'Aperçu FX actif — valeur persistante masquée' : 'Valeurs persistantes effectives';
     const field = (label, input) => h('label', { class: 'f' }, h('span', { class: 'lbl', text: label }), input);
     const cutInput = h('input', { type: 'range', min: schemaCut.min, max: schemaCut.max, step: 'any', value: cut, 'aria-label': track.name + ' cutoff', oninput: e => v3DualUpdate(instance.instanceId, 'acid.cut', e.target.value), onchange: e => v3DualCommit(instance.instanceId, 'acid.cut', e.target.value) });
     const resInput = h('input', { type: 'range', min: schemaRes.min, max: schemaRes.max, step: 'any', value: res, 'aria-label': track.name + ' resonance', oninput: e => v3DualUpdate(instance.instanceId, 'acid.res', e.target.value), onchange: e => v3DualCommit(instance.instanceId, 'acid.res', e.target.value) });
@@ -298,6 +303,7 @@ function v3DualRender() {
       h('strong', { text: track.name }),
       field('Cutoff', cutInput), field('Résonance', resInput), field('Gain', gainInput),
       h('label', { class: 'chk' }, muteInput, ' Mute'),
+      h('span', { class: 'v3tag', text: previewStatus }),
       h('span', { class: 'v3tag', text: V3DUAL.ready && V3DUAL.manager.get(instance.instanceId) ? 'READY' : 'À hydrater' })
     ));
   });

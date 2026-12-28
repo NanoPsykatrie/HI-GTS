@@ -96,13 +96,13 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     I5.tab = 'acid'; i5Panel();
     const linkedCutKnob = document.querySelector('#i5panel [data-id="acid.cut"]');
     linkedCutKnob._set(0.71);
-    const synthToFx = fx.cut === 0.71 && $('cut').value === '71' &&
-      engine.getParam('acid.cut') === 0.71 && engine.getPreviewParam('acid.cut') === 0.71;
+    const synthToFx = fx.cut === 0.5 && $('cut').value === '50' &&
+      engine.getParam('acid.cut') === 0.71 && engine.getPreviewParam('acid.cut') === undefined;
     $('cut').value = '42';
     $('cut').dispatchEvent(new Event('input', { bubbles: true }));
-    const fxToSynth = fx.cut === 0.42 && engine.getParam('acid.cut') === 0.42 &&
+    const fxToSynth = fx.cut === 0.42 && engine.getParam('acid.cut') === 0.71 &&
       engine.getPreviewParam('acid.cut') === 0.42 &&
-      Number(linkedCutKnob.getAttribute('aria-valuenow')) === 0.42;
+      Number(linkedCutKnob.getAttribute('aria-valuenow')) === 0.71;
     const a = nodes.cutSrc, b = nodes.envSrc;
     let aStop = 0, aDisconnect = 0, bStop = 0, bDisconnect = 0;
     const stopA = a.stop.bind(a), discA = a.disconnect.bind(a);
