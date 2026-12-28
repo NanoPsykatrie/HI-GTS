@@ -250,6 +250,36 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     const dualBefore = eng.map(x => x.getParam('acid.cut'));
     I5.snd = 'gts'; i5Engine().cc('acid', 74, 10);
     o.c7 = { dualBefore, dualAfter: eng.map(x => x.getParam('acid.cut')), gts: i5Engine().getParam('acid.cut') };
+
+    // S11 — écriture persistante locale sur A pendant qu'un overlay global
+    // masque GTS, A et B : seul l'overlay de A doit être effacé.
+    S.v3instances[0].params['acid.cut'] = 0.68;
+    S.v3instances[1].params['acid.cut'] = 0.32;
+    eng[0].setParam('acid.cut', 0.68);
+    eng[1].setParam('acid.cut', 0.32);
+    I5.previewFx.cut = 0.73;
+    syncFx();
+    const gtsEngine = i5Engine();
+    const s11OverlayBefore = [gtsEngine.getPreviewParam('acid.cut'), ...eng.map(x => x.getPreviewParam('acid.cut'))];
+    const gtsStoredBeforeS11 = gtsEngine.getParam('acid.cut');
+    const dualAId = S.v3instances[0].instanceId, dualBId = S.v3instances[1].instanceId;
+    v3DualCommit(dualAId, 'acid.cut', 0.91);
+    v3DualRender();
+    const s11Rows = Array.from(V3DUAL.panel.querySelectorAll('.row')).map(row => row.textContent);
+    o.s11 = {
+      overlayBefore: s11OverlayBefore,
+      descriptorA: S.v3instances.find(x => x.instanceId === dualAId).params['acid.cut'],
+      descriptorB: S.v3instances.find(x => x.instanceId === dualBId).params['acid.cut'],
+      engineA: V3DUAL.manager.get(dualAId).engine.getParam('acid.cut'),
+      engineB: V3DUAL.manager.get(dualBId).engine.getParam('acid.cut'),
+      previewGts: gtsEngine.getPreviewParam('acid.cut'),
+      previewA: V3DUAL.manager.get(dualAId).engine.getPreviewParam('acid.cut'),
+      previewB: V3DUAL.manager.get(dualBId).engine.getPreviewParam('acid.cut'),
+      gtsStoredBefore: gtsStoredBeforeS11,
+      gtsStoredAfter: gtsEngine.getParam('acid.cut'),
+      globalPreview: I5.previewFx.cut,
+      rows: s11Rows
+    };
     return o;
   });
   const near = (a, b) => Math.abs(a - b) < 1e-6;
@@ -266,6 +296,15 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
   ok(sc.c6.n === 1 && sc.c6.prev === undefined && sc.c6.fx === 0.55 && near(sc.c6.res, 0.4) && near(sc.c6.i5, 0.4), 'S-IMPORT : import de preset avec moteur instancié efface l’overlay ciblé');
   ok(near(sc.c7.dualBefore[0], 0.21) && near(sc.c7.dualBefore[1], 0.84) && near(sc.c7.dualAfter[0], 0.21) && near(sc.c7.dualAfter[1], 0.84) && sc.c7.gts < 0.2,
     'S-DUAL : un CC sur le moteur GTS ne modifie pas les deux Acid Dual (A/B indépendants)');
+  ok(sc.s11.overlayBefore.every(v => near(v, 0.73)) &&
+      near(sc.s11.descriptorA, 0.91) && near(sc.s11.engineA, 0.91) &&
+      near(sc.s11.descriptorB, 0.32) && near(sc.s11.engineB, 0.32) &&
+      sc.s11.previewGts === 0.73 && sc.s11.previewA === undefined && sc.s11.previewB === 0.73 &&
+      sc.s11.gtsStoredAfter === sc.s11.gtsStoredBefore && sc.s11.globalPreview === 0.73 &&
+      sc.s11.rows.length === 2 &&
+      sc.s11.rows.some(row => row.includes('Valeurs persistantes effectives')) &&
+      sc.s11.rows.some(row => row.includes('Aperçu FX actif')),
+    'S11 : écriture persistante A efface seulement son overlay ; B et GTS restent sous aperçu, descripteurs et badges cohérents');
   ok(errors.length === 0, 'aucune erreur JavaScript' + (errors.length ? ' : ' + errors.join(' | ') : ''));
   await browser.close();
   console.log(fail ? fail + ' échec(s) sur ' + (pass + fail) : 'tout est vert (' + pass + ')');
