@@ -4,7 +4,8 @@ GTS3.Midi13SMF = (() => {
   const PPQ = 480, TICKS_PER_STEP = PPQ / 4;
   const encoder = new TextEncoder();
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
-  const bytes = (...parts) => Uint8Array.from(parts.flat());
+  function flatten(parts, out) { for (const part of parts) { if (part instanceof Uint8Array) out.push(...part); else if (Array.isArray(part)) flatten(part, out); else out.push(part); } }
+  const bytes = (...parts) => { const out = []; flatten(parts, out); return Uint8Array.from(out); };
   function vlq(value) {
     let n = Math.max(0, Math.floor(value)), buffer = n & 0x7f;
     const out = [];
