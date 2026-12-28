@@ -35,10 +35,14 @@ for(const style of styles){
 }
 for(const style of styles){
   const scale=M.STYLES[style].scale;
-  const melodic=['bass','acid_1','acid_2','lead_1','lead_2'];
-  const outputs=melodic.flatMap(role=>make(role,style).steps.filter(s=>s.on).map(s=>s.note%12));
-  ok(outputs.length>0&&outputs.every(pc=>scale.includes(pc)),
-    'les notes mélodiques de '+style+' respectent sa gamme configurée');
+  const transposition={bass:0,acid_1:0,acid_2:5,lead_1:0,lead_2:2};
+  const melodic=Object.keys(transposition);
+  const valid=melodic.every(role=>{
+    const allowed=new Set(scale.map(pc=>(pc+transposition[role])%12));
+    const notes=make(role,style).steps.filter(s=>s.on).map(s=>s.note%12);
+    return notes.length>0&&notes.every(pc=>allowed.has(pc));
+  });
+  ok(valid,'les notes mélodiques de '+style+' respectent la gamme et les transpositions de rôle');
 }
 const styleKickSignatures=styles.map(style=>attacks(make('kick',style)).join(','));
 ok(new Set(styleKickSignatures).size===4,
