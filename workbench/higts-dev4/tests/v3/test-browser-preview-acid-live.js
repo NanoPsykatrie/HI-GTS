@@ -97,7 +97,10 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     const clearEnv = events.filter(e => e.name === 'env').length;
 
     const storedCutAfterCC = engine.getParam('acid.cut');
-    const i5ParamAfterCC = I5.params['acid.cut']; // Capturé immédiatement : les gestes suivants modifient volontairement P/I5.
+    // Lecture IMMÉDIATE (avant toute écriture ultérieure du test, p. ex. linkedCutKnob._set) : la réconciliation
+    // I5.params / stockage local se juge au moment du CC, pas en fin de scénario.
+    const i5ParamAfterCC = I5.params['acid.cut'];
+    const lsCutAfterCC = (JSON.parse(localStorage.getItem(I5_SND_KEY) || '{}').params || {})['acid.cut'];
     const previewAfterClear = engine.getPreviewParam('acid.cut');
     const saved = JSON.stringify(engine.getParams());
     engine.setPreviewParam('acid.cut', 0.22);
@@ -163,7 +166,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       cutoffOnlyNames: [...new Set(cutoffOnly.map(e => e.name))],
       resonanceOnlyNames: [...new Set(resonanceOnly.map(e => e.name))],
       volumeBpmCount, lookaheadEnvEvents, lookaheadCutEvents, ccWithOverlay,
-      clearCut, clearEnv, storedCutAfterCC, previewAfterClear, i5ParamAfterCC,
+      clearCut, clearEnv, storedCutAfterCC, previewAfterClear, i5ParamAfterCC, lsCutAfterCC,
       projectParamsUnchanged: saved === savedAfterPreview,
       disposedSources: [aStop, aDisconnect, bStop, bDisconnect],
       disposedNodesGone: engine._acidNodes() === null,
@@ -192,8 +195,8 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
   ok(result.lookaheadEnvEvents === 0 && result.lookaheadCutEvents > 0, 'Un changement live préserve l’enveloppe d’une note déjà planifiée');
   ok(result.ccWithOverlay > 0 && result.clearCut === 0 && result.clearEnv === 0,
     'CC persistant efface l’overlay ciblé et révèle le cutoff sans détruire l’enveloppe');
-  ok(result.previewAfterClear === undefined && result.storedCutAfterCC > 0.7 && result.i5ParamAfterCC === result.storedCutAfterCC,
-    'Le CC met à jour P/I5 et efface l’overlay selon A-efface (P=' + result.storedCutAfterCC + ', I5=' + result.i5ParamAfterCC + ', preview=' + result.previewAfterClear + ')');
+  ok(result.previewAfterClear === undefined && result.storedCutAfterCC > 0.7 && result.i5ParamAfterCC === result.storedCutAfterCC && result.lsCutAfterCC === result.storedCutAfterCC,
+    'Le CC met à jour P, I5.params et le stockage local, et efface l’overlay selon A-efface (P=' + result.storedCutAfterCC + ', I5=' + result.i5ParamAfterCC + ', LS=' + result.lsCutAfterCC + ', preview=' + result.previewAfterClear + ')');
   ok(result.projectParamsUnchanged, 'Les overlays de preview ne modifient pas les paramètres sérialisables du moteur');
   ok(result.disposedSources.every(n => n > 0) && result.disposedNodesGone,
     'dispose arrête et déconnecte les deux sources Acid');
@@ -203,6 +206,66 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     'Le changement de macros applique cutoff/Q aux deux moteurs Dual sans toucher à leurs enveloppes');
   ok(result.dualIdempotent.every(n => n === 0) && result.dualStored[0] === 0.68 && result.dualStored[1] === 0.32,
     '10 syncs Dual sans changement sont idempotents et préservent les paramètres A/B');
+  /* ---- Scénarios CC / neutralité / reset / Dual (page rechargée, état propre) ---- */
+  await page.evaluate(() => localStorage.clear());
+  await page.reload(); await page.waitForSelector('#i5panel');
+  const sc = await page.evaluate(() => {
+    I5.snd = 'gts'; if (!ac) initAudio(); I5.tab = 'acid'; i5Panel();
+    const e = i5Engine(), o = {};
+    const ls = () => (JSON.parse(localStorage.getItem(I5_SND_KEY) || '{}').params || {});
+    // C1 : CC, valeur différente, overlay actif sur cut ET res : seul le paramètre ciblé est effacé
+    e.setPreviewParam('acid.cut', 0.2); e.setPreviewParam('acid.res', 0.9); I5.previewFx.cut = 0.2; I5.previewFx.res = 0.9; syncFx();
+    e.cc('acid', 74, 100);
+    o.c1 = { cutPrev: e.getPreviewParam('acid.cut'), resPrev: e.getPreviewParam('acid.res'), fxCut: I5.previewFx.cut, fxRes: I5.previewFx.res,
+      i5: I5.params['acid.cut'], eng: e.getParam('acid.cut'), ls: ls()['acid.cut'] };
+    // C2 : CC de MÊME valeur persistante, overlay actif : l'overlay est quand même effacé, rien de persistant ne change
+    const v = e.getParam('acid.cut'); e.setPreviewParam('acid.cut', 0.15); I5.previewFx.cut = 0.15; syncFx();
+    e.cc('acid', 74, 100);
+    o.c2 = { prev: e.getPreviewParam('acid.cut'), fx: I5.previewFx.cut, same: e.getParam('acid.cut') === v, i5: I5.params['acid.cut'] === v, ls: ls()['acid.cut'] === v, resKept: e.getPreviewParam('acid.res') === undefined };
+    // C3 : CC résonance (71) n'efface que res
+    e.setPreviewParam('acid.cut', 0.3); e.setPreviewParam('acid.res', 0.8); I5.previewFx.cut = 0.3; I5.previewFx.res = 0.8; syncFx();
+    e.cc('acid', 71, 40);
+    o.c3 = { cutKept: e.getPreviewParam('acid.cut') === 0.3, resCleared: e.getPreviewParam('acid.res') === undefined, fxCutKept: I5.previewFx.cut === 0.3, fxResNeutral: I5.previewFx.res === 0.55 };
+    // C4 : NEUTRALITÉ — déplacer un slider FX puis le remettre à la valeur neutre n'écrit AUCUN paramètre persistant
+    I5.previewFx.cut = 0.5; e.clearPreviewParam('acid.cut'); e.clearPreviewParam('acid.res'); I5.previewFx.res = 0.55; syncFx();
+    const before = JSON.stringify(e.getParams()), i5Before = JSON.stringify(I5.params), lsBefore = localStorage.getItem(I5_SND_KEY);
+    $('cut').value = '73'; $('cut').dispatchEvent(new Event('input', { bubbles: true }));
+    $('cut').value = '50'; $('cut').dispatchEvent(new Event('input', { bubbles: true }));
+    $('res').value = '80'; $('res').dispatchEvent(new Event('input', { bubbles: true }));
+    $('res').value = '55'; $('res').dispatchEvent(new Event('input', { bubbles: true }));
+    o.c4 = { params: JSON.stringify(e.getParams()) === before, i5: JSON.stringify(I5.params) === i5Before, ls: localStorage.getItem(I5_SND_KEY) === lsBefore,
+      prevCut: e.getPreviewParam('acid.cut'), prevRes: e.getPreviewParam('acid.res') };
+    // C5 : « Réinitialiser ce groupe » avec overlay actif : overlay effacé, valeurs par défaut persistantes
+    e.setPreviewParam('acid.cut', 0.9); I5.previewFx.cut = 0.9; syncFx();
+    [...document.querySelectorAll('#i5panel button')].find(b => /Réinitialiser ce groupe/.test(b.textContent)).click();
+    o.c5 = { prev: e.getPreviewParam('acid.cut'), fx: I5.previewFx.cut, cut: e.getParam('acid.cut') === GTS3.synth.BYID['acid.cut'].def, i5: I5.params['acid.cut'] === GTS3.synth.BYID['acid.cut'].def };
+    // C6 : import de preset avec moteur instancié et overlay actif
+    e.setPreviewParam('acid.res', 0.95); I5.previewFx.res = 0.95; syncFx();
+    const n = i5Import(JSON.stringify({ params: { 'acid.res': 0.4 } }));
+    o.c6 = { n, prev: e.getPreviewParam('acid.res'), fx: I5.previewFx.res, res: e.getParam('acid.res'), i5: I5.params['acid.res'] };
+    // C7 : un CC sur le moteur GTS ne touche ni les paramètres des deux Acid Dual ni leurs overlays
+    S.v3instances = []; S.v3tracks = []; v3DualCreatePair(); v3DualHydrate();
+    const eng = S.v3instances.map(i => V3DUAL.manager.get(i.instanceId).engine);
+    eng[0].setParam('acid.cut', 0.21); eng[1].setParam('acid.cut', 0.84);
+    const dualBefore = eng.map(x => x.getParam('acid.cut'));
+    I5.snd = 'gts'; i5Engine().cc('acid', 74, 10);
+    o.c7 = { dualBefore, dualAfter: eng.map(x => x.getParam('acid.cut')), gts: i5Engine().getParam('acid.cut') };
+    return o;
+  });
+  const near = (a, b) => Math.abs(a - b) < 1e-6;
+  ok(sc.c1.cutPrev === undefined && sc.c1.resPrev === 0.9 && sc.c1.fxCut === 0.5 && sc.c1.fxRes === 0.9 && sc.c1.i5 === sc.c1.eng && sc.c1.ls === sc.c1.eng,
+    'S-CC1 : un CC efface uniquement l’overlay de son paramètre (cut), conserve celui de res, et persiste (I5 + stockage)');
+  ok(sc.c2.prev === undefined && sc.c2.fx === 0.5 && sc.c2.same && sc.c2.i5 && sc.c2.ls,
+    'S-CC2 : un CC de même valeur persistante efface quand même l’overlay sans réécrire de valeur persistante différente');
+  ok(sc.c3.cutKept && sc.c3.resCleared && sc.c3.fxCutKept && sc.c3.fxResNeutral,
+    'S-CC3 : un CC de résonance n’efface que l’overlay de résonance');
+  ok(sc.c4.params && sc.c4.i5 && sc.c4.ls,
+    'S-NEUTRE : aller-retour d’un slider FX jusqu’à sa valeur neutre ne produit aucune écriture persistante (moteur, I5, stockage)');
+  ok(sc.c4.prevCut === undefined && sc.c4.prevRes === undefined, 'S-NEUTRE : à la valeur neutre aucun overlay ne reste actif');
+  ok(sc.c5.prev === undefined && sc.c5.fx === 0.5 && sc.c5.cut && sc.c5.i5, 'S-RESET : « Réinitialiser ce groupe » efface l’overlay et restaure la valeur par défaut persistante');
+  ok(sc.c6.n === 1 && sc.c6.prev === undefined && sc.c6.fx === 0.55 && near(sc.c6.res, 0.4) && near(sc.c6.i5, 0.4), 'S-IMPORT : import de preset avec moteur instancié efface l’overlay ciblé');
+  ok(near(sc.c7.dualBefore[0], 0.21) && near(sc.c7.dualBefore[1], 0.84) && near(sc.c7.dualAfter[0], 0.21) && near(sc.c7.dualAfter[1], 0.84) && sc.c7.gts < 0.2,
+    'S-DUAL : un CC sur le moteur GTS ne modifie pas les deux Acid Dual (A/B indépendants)');
   ok(errors.length === 0, 'aucune erreur JavaScript' + (errors.length ? ' : ' + errors.join(' | ') : ''));
   await browser.close();
   console.log(fail ? fail + ' échec(s) sur ' + (pass + fail) : 'tout est vert (' + pass + ')');
