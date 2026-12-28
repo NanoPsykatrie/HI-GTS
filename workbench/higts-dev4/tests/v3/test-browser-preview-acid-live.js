@@ -133,8 +133,8 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     b.disconnect = (...args) => { bDisconnect++; return discB(...args); };
     engine.dispose();
 
-    // Même contrat sur les deux moteurs réels du runtime Dual Acid.
-    S.v3instances = []; S.v3tracks = []; I5.snd = 'v2';
+    // Même contrat sur les deux moteurs réels du runtime Dual Acid, en mode GTS actif.
+    S.v3instances = []; S.v3tracks = []; I5.snd = 'gts';
     v3DualCreatePair();
     const dualHydrated = v3DualHydrate();
     const dualEngines = V3DUAL.manager.list().map(host => V3DUAL.manager.get(host.instanceId).engine);
@@ -265,10 +265,15 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     const dualAId = S.v3instances[0].instanceId, dualBId = S.v3instances[1].instanceId;
     v3DualCommit(dualAId, 'acid.cut', 0.91);
     v3DualRender();
-    // Le premier .row est l'en-tête (« Créer deux Acid indépendants ») : seules les lignes d'instance comptent.
-    const s11Rows = Array.from(V3DUAL.panel.querySelectorAll('.row')).map(row => row.textContent).filter(t => /^Acid [AB]/.test(t));
-    o.s11 = {
-      overlayBefore: s11OverlayBefore,
+    const s11Badges = () => {
+      const out = {};
+      S.v3instances.forEach(inst => {
+        const el = V3DUAL.panel.querySelector('[data-preview-status="' + inst.instanceId + '"]');
+        out[inst.instanceId === dualAId ? 'A' : 'B'] = el ? el.textContent : null;
+      });
+      return out;
+    };
+    const s11State = () => ({
       descriptorA: S.v3instances.find(x => x.instanceId === dualAId).params['acid.cut'],
       descriptorB: S.v3instances.find(x => x.instanceId === dualBId).params['acid.cut'],
       engineA: V3DUAL.manager.get(dualAId).engine.getParam('acid.cut'),
@@ -276,29 +281,90 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       previewGts: gtsEngine.getPreviewParam('acid.cut'),
       previewA: V3DUAL.manager.get(dualAId).engine.getPreviewParam('acid.cut'),
       previewB: V3DUAL.manager.get(dualBId).engine.getPreviewParam('acid.cut'),
-      gtsStoredBefore: gtsStoredBeforeS11,
-      gtsStoredAfter: gtsEngine.getParam('acid.cut'),
+      gtsStored: gtsEngine.getParam('acid.cut'),
       globalPreview: I5.previewFx.cut,
-      rows: s11Rows
-    };
+      badges: s11Badges(),
+      rows: Array.from(V3DUAL.panel.querySelectorAll('.row'))
+        .filter(row => row.querySelector('[data-preview-status]')).map(row => row.textContent)
+    });
+    o.s11 = Object.assign(s11State(), {
+      overlayBefore: s11OverlayBefore,
+      gtsStoredBefore: gtsStoredBeforeS11
+    });
+    // H1 : un syncFx() puis un rendu seuls ne doivent jamais réactiver l'overlay effacé localement.
+    syncFx(); syncFx(); v3DualRender();
+    o.s11AfterSync = s11State();
+    // H1 : un nouveau geste explicite sur la macro FX globale réactive A.
+    $('cut').value = '77'; $('cut').dispatchEvent(new Event('input', { bubbles: true }));
+    o.s11AfterGesture = s11State();
+    // H1 : le retour au neutre retire overlays et exceptions locales.
+    $('cut').value = '50'; $('cut').dispatchEvent(new Event('input', { bubbles: true }));
+    o.s11AfterNeutral = s11State();
+    // H1 : après le neutre, un nouveau geste global s'applique de nouveau à A.
+    $('cut').value = '65'; $('cut').dispatchEvent(new Event('input', { bubbles: true }));
+    o.s11AfterRegesture = s11State();
+    $('cut').value = '50'; $('cut').dispatchEvent(new Event('input', { bubbles: true }));
 
-    // S11b — le geste de macro suivant (valeur différente) l'emporte de nouveau sur l'écriture locale précédente.
+    // H1 : indépendance par paramètre et par instance, sans contamination de la sérialisation.
+    $('cut').value = '73'; $('cut').dispatchEvent(new Event('input', { bubbles: true }));
+    $('res').value = '57'; $('res').dispatchEvent(new Event('input', { bubbles: true }));
+    const descriptorsBeforeLocal = JSON.stringify(S.v3instances);
+    const projectBeforeLocal = JSON.stringify(GTS3.toProject(S));
+    const overlaysBoth = {
+      aCut: eng[0].getPreviewParam('acid.cut'), aRes: eng[0].getPreviewParam('acid.res'),
+      bCut: eng[1].getPreviewParam('acid.cut'), bRes: eng[1].getPreviewParam('acid.res'),
+      gCut: gtsEngine.getPreviewParam('acid.cut'), gRes: gtsEngine.getPreviewParam('acid.res')
+    };
+    const overlaysDoNotSerialize = JSON.stringify(S.v3instances) === descriptorsBeforeLocal &&
+      JSON.stringify(GTS3.toProject(S)) === projectBeforeLocal;
+    v3DualCommit(dualAId, 'acid.cut', 0.88);
+    const afterLocalCut = {
+      aCut: eng[0].getPreviewParam('acid.cut'), aRes: eng[0].getPreviewParam('acid.res'),
+      bCut: eng[1].getPreviewParam('acid.cut'), bRes: eng[1].getPreviewParam('acid.res'),
+      gCut: gtsEngine.getPreviewParam('acid.cut'), gRes: gtsEngine.getPreviewParam('acid.res'),
+      badges: s11Badges()
+    };
+    v3DualCommit(dualAId, 'acid.res', 0.44);
+    const projectAfterLocal = GTS3.toProject(S);
+    const serializedInstances = JSON.stringify(projectAfterLocal.v3instances || []);
+    const stateA = (projectAfterLocal.v3instances || []).find(x => x.instanceId === dualAId);
+    const stateB = (projectAfterLocal.v3instances || []).find(x => x.instanceId === dualBId);
+    o.s11Independence = {
+      overlaysBoth, overlaysDoNotSerialize, afterLocalCut,
+      aRes: eng[0].getPreviewParam('acid.res'),
+      bCut: eng[1].getPreviewParam('acid.cut'), bRes: eng[1].getPreviewParam('acid.res'),
+      gtsCut: gtsEngine.getPreviewParam('acid.cut'), gtsRes: gtsEngine.getPreviewParam('acid.res'),
+      badges: s11Badges(),
+      stateA: stateA && stateA.params, stateB: stateB && stateB.params,
+      serializedHasPreviewKeys: /previewWinners|previewFx|\|acid\.(cut|res)/.test(serializedInstances),
+      winners: Array.from(V3DUAL.previewWinners)
+    };
+    $('cut').value = '50'; $('cut').dispatchEvent(new Event('input', { bubbles: true }));
+    $('res').value = '55'; $('res').dispatchEvent(new Event('input', { bubbles: true }));
+
+    // S11b/c/d (repris du test amont 1a33567) : geste de macro par changement de valeur,
+    // écriture locale de même valeur, et mise à jour des pastilles sans reconstruction.
+    v3DualCommit(dualAId, 'acid.cut', 0.91);
     I5.previewFx.cut = 0.41; syncFx();
     o.s11b = { previewA: eng[0].getPreviewParam('acid.cut'), previewB: eng[1].getPreviewParam('acid.cut'), stored: eng[0].getParam('acid.cut') };
-    // S11c — écriture locale de MÊME valeur persistante : l'overlay est effacé quand même, la valeur ne bouge pas.
     const sameA = eng[0].getParam('acid.cut');
     v3DualCommit(dualAId, 'acid.cut', sameA);
-    syncFx(); syncFx();   // resynchronisations sans nouveau geste de macro (BPM, hydrate, rendu…) : A ne doit pas être re-masqué
+    syncFx(); syncFx();
     o.s11c = { previewA: eng[0].getPreviewParam('acid.cut'), previewB: eng[1].getPreviewParam('acid.cut'), stored: eng[0].getParam('acid.cut') === sameA };
-    // S11d — le badge se met à jour sur place pendant un glissement (aucune reconstruction du curseur).
     const slider = V3DUAL.panel.querySelector('input[aria-label$="cutoff"]');
     o.s11d = { sameNode: false, badge: '' };
-    if (slider) { I5.previewFx.cut = 0.77; syncFx(); const keep = V3DUAL.panel.querySelector('input[aria-label$="cutoff"]'); v3DualCommit(dualBId, 'acid.cut', 0.5);
+    if (slider) {
+      I5.previewFx.cut = 0.77; syncFx();
+      const keep = V3DUAL.panel.querySelector('input[aria-label$="cutoff"]');
+      v3DualCommit(dualBId, 'acid.cut', 0.5);
       const again = V3DUAL.panel.querySelector('input[aria-label$="cutoff"]');
-      o.s11d = { sameNode: keep === again, badge: [...V3DUAL.panel.querySelectorAll('[data-v3-preview-badge]')].map(x => x.textContent) }; }
+      o.s11d = { sameNode: keep === again, badge: [...V3DUAL.panel.querySelectorAll('[data-v3-preview-badge]')].map(x => x.textContent) };
+    }
+    $('cut').value = '50'; $('cut').dispatchEvent(new Event('input', { bubbles: true }));
     return o;
   });
   const near = (a, b) => Math.abs(a - b) < 1e-6;
+  const EFFECTIVE = 'Valeurs persistantes effectives', MASKED = 'Aperçu FX actif — valeur persistante masquée';
   ok(sc.c1.cutPrev === undefined && sc.c1.resPrev === 0.9 && sc.c1.fxCut === 0.5 && sc.c1.fxRes === 0.9 && sc.c1.i5 === sc.c1.eng && sc.c1.ls === sc.c1.eng,
     'S-CC1 : un CC efface uniquement l’overlay de son paramètre (cut), conserve celui de res, et persiste (I5 + stockage)');
   ok(sc.c2.prev === undefined && sc.c2.fx === 0.5 && sc.c2.same && sc.c2.i5 && sc.c2.ls,
@@ -316,14 +382,48 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       near(sc.s11.descriptorA, 0.91) && near(sc.s11.engineA, 0.91) &&
       near(sc.s11.descriptorB, 0.32) && near(sc.s11.engineB, 0.32) &&
       sc.s11.previewGts === 0.73 && sc.s11.previewA === undefined && sc.s11.previewB === 0.73 &&
-      sc.s11.gtsStoredAfter === sc.s11.gtsStoredBefore && sc.s11.globalPreview === 0.73 &&
-      sc.s11.rows.length === 2 &&
-      sc.s11.rows.some(row => row.includes('Valeurs persistantes effectives')) &&
-      sc.s11.rows.some(row => row.includes('Aperçu FX actif')),
+      sc.s11.gtsStored === sc.s11.gtsStoredBefore && sc.s11.globalPreview === 0.73 &&
+      sc.s11.rows.length === 2 && sc.s11.badges.A === EFFECTIVE && sc.s11.badges.B === MASKED,
     'S11 : écriture persistante A efface seulement son overlay ; B et GTS restent sous aperçu, descripteurs et badges cohérents');
+  const stableS11 = s => near(s.descriptorA, 0.91) && near(s.engineA, 0.91) &&
+    near(s.descriptorB, 0.32) && near(s.engineB, 0.32) && s.gtsStored === sc.s11.gtsStoredBefore;
+  ok(stableS11(sc.s11AfterSync) && sc.s11AfterSync.previewA === undefined && near(sc.s11AfterSync.previewB, 0.73) &&
+      near(sc.s11AfterSync.previewGts, 0.73) && near(sc.s11AfterSync.globalPreview, 0.73) &&
+      sc.s11AfterSync.badges.A === EFFECTIVE && sc.s11AfterSync.badges.B === MASKED,
+    'S11-H1 : syncFx() et rendu seuls ne réactivent pas l’overlay effacé localement sur A et ne modifient aucune valeur persistante');
+  ok(stableS11(sc.s11AfterGesture) && near(sc.s11AfterGesture.previewA, 0.77) &&
+      near(sc.s11AfterGesture.previewB, 0.77) && near(sc.s11AfterGesture.previewGts, 0.77) &&
+      near(sc.s11AfterGesture.globalPreview, 0.77) &&
+      sc.s11AfterGesture.badges.A === MASKED && sc.s11AfterGesture.badges.B === MASKED,
+    'S11-H1 : un nouveau geste explicite sur la macro FX globale réactive l’overlay sur A, B et GTS');
+  ok(stableS11(sc.s11AfterNeutral) && sc.s11AfterNeutral.previewA === undefined && sc.s11AfterNeutral.previewB === undefined &&
+      sc.s11AfterNeutral.previewGts === undefined && near(sc.s11AfterNeutral.globalPreview, 0.5) &&
+      sc.s11AfterNeutral.badges.A === EFFECTIVE && sc.s11AfterNeutral.badges.B === EFFECTIVE,
+    'S11-H1 : le retour au neutre retire les overlays et les exceptions locales sans toucher aux valeurs persistantes');
+  ok(stableS11(sc.s11AfterRegesture) && near(sc.s11AfterRegesture.previewA, 0.65) &&
+      near(sc.s11AfterRegesture.previewB, 0.65) && near(sc.s11AfterRegesture.previewGts, 0.65) &&
+      sc.s11AfterRegesture.badges.A === MASKED && sc.s11AfterRegesture.badges.B === MASKED,
+    'S11-H1 : après le neutre, un nouveau geste global s’applique de nouveau à A (aucune exception résiduelle)');
+  const ind = sc.s11Independence;
+  ok(near(ind.overlaysBoth.aCut, 0.73) && near(ind.overlaysBoth.aRes, 0.57) &&
+      near(ind.overlaysBoth.bCut, 0.73) && near(ind.overlaysBoth.bRes, 0.57) &&
+      near(ind.overlaysBoth.gCut, 0.73) && near(ind.overlaysBoth.gRes, 0.57) &&
+      ind.overlaysDoNotSerialize,
+    'S11-H1 : les overlays cut/res actifs ne contaminent ni les descripteurs ni la sérialisation du projet');
+  ok(ind.afterLocalCut.aCut === undefined && near(ind.afterLocalCut.aRes, 0.57) &&
+      near(ind.afterLocalCut.bCut, 0.73) && near(ind.afterLocalCut.bRes, 0.57) &&
+      near(ind.afterLocalCut.gCut, 0.73) && near(ind.afterLocalCut.gRes, 0.57) &&
+      ind.afterLocalCut.badges.A === MASKED && ind.afterLocalCut.badges.B === MASKED &&
+      ind.aRes === undefined && near(ind.bCut, 0.73) && near(ind.bRes, 0.57) &&
+      near(ind.gtsCut, 0.73) && near(ind.gtsRes, 0.57) &&
+      ind.badges.A === EFFECTIVE && ind.badges.B === MASKED &&
+      near(ind.stateA['acid.cut'], 0.88) && near(ind.stateA['acid.res'], 0.44) &&
+      near(ind.stateB['acid.cut'], 0.32) && ind.stateB['acid.res'] === undefined &&
+      ind.winners.length === 2 && !ind.serializedHasPreviewKeys,
+    'S11-H1 : exception indépendante par instance et paramètre ; la sérialisation ne contient que les valeurs persistantes');
   ok(near(sc.s11b.previewA, 0.41) && near(sc.s11b.previewB, 0.41) && near(sc.s11b.stored, 0.91),
     'S11b : un nouveau geste de macro réapplique l’aperçu à A (dernier geste gagnant) sans toucher aux valeurs persistantes');
-  ok(sc.s11c.previewA === undefined && sc.s11c.previewB === 0.41 && sc.s11c.stored,
+  ok(sc.s11c.previewA === undefined && near(sc.s11c.previewB, 0.41) && sc.s11c.stored,
     'S11c : écriture locale de même valeur sur A efface son overlay seulement, sans changer la valeur persistante');
   ok(sc.s11d.sameNode && sc.s11d.badge.length === 2 && /Valeurs persistantes effectives/.test(sc.s11d.badge[1]) && /Aperçu FX actif/.test(sc.s11d.badge[0]),
     'S11d : les pastilles Dual se mettent à jour sur place, sans reconstruire les curseurs');
