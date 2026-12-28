@@ -11,7 +11,7 @@ P.v3tracks[10].pattern.steps[0].on=true; P.v3tracks[10].pattern.steps[0].note=55
 P.v3tracks[11].pattern.steps[0].on=true; P.v3tracks[11].pattern.steps[0].notes=[60,64,67];
 P.v3tracks[12].pattern.steps[0].on=true; P.v3tracks[12].pattern.steps[0].notes=[62,65,69,72];
 let now=1000; const player=new GTS3.Midi13Live.Player({now:()=>now,lookaheadMs:30});
-const started=player.start(P,output,1000); ok(started.tracks===13 && started.bpm===147,'démarrage validé sur projet canonique 13 parties');
+const started=player.start(P,output,1020); ok(started.tracks===13 && started.bpm===147,'démarrage validé sur projet canonique 13 parties');
 ok(player.pump(1000)===1,'un pas programmé dans la fenêtre lookahead');
 const ons=sent.filter(x=>(x.bytes[0]&0xF0)===0x90);
 ok(ons.some(x=>x.bytes[0]===0x90&&x.bytes[1]===36),'KICK envoyé sur canal 1');
@@ -27,14 +27,14 @@ let refused=false;try{player.start({v:3},output,2000);}catch(e){refused=true;}
 ok(refused,'projet non canonique refusé');
 const broken={send:()=>{throw new Error('port disparu');}};
 const p2=new GTS3.Midi13Live.Player({now:()=>2000});
-p2.start(P,broken,2000); p2.pump(2000); const failedStop=p2.stop();
+p2.start(P,broken,2020); p2.pump(2000); const failedStop=p2.stop();
 ok(failedStop.errors.length>0 && !p2.running,'les erreurs send sont capturées sans bloquer Stop');
 const p3=new GTS3.Midi13Live.Player({now:()=>3000});
-p3.start(P,output,3000); ok(p3.running,'redémarrage possible après Stop'); p3.stop();
+p3.start(P,output,3020); ok(p3.running,'redémarrage possible après Stop'); p3.stop();
 let cleared=0; const clearOutput={send:(bytes,ts)=>sent.push({bytes:bytes.slice(),ts}),clear:()=>{cleared++;}};
-const p4=new GTS3.Midi13Live.Player({now:()=>4000}); p4.start(P,clearOutput,4000); p4.pump(4000);
+const p4=new GTS3.Midi13Live.Player({now:()=>4000}); p4.start(P,clearOutput,4020); p4.pump(4000);
 const immediate=p4.stop();
-ok(cleared===1 && immediate.pendingQueueCleared===true,'Stop vide la file Web MIDI horodatée quand clear() est disponible');
+ok(sent.length>0 && cleared===1 && immediate.pendingQueueCleared===true,'Stop vide la file Web MIDI horodatée quand clear() est disponible');
 ok(immediate.flushAt===4002,'Stop avec clear() programme les Note-Off immédiatement après vidage de file');
 const Pprob=GTS3.ProjectModel.createProjectV3({namespace:'m2-probability'}); Pprob.v3tracks[0].pattern.steps[0].on=true; Pprob.v3tracks[0].pattern.steps[0].probability=50; Pprob.v3tracks[0].pattern.steps[0].accent=true;
 const probSent=[]; const p5=new GTS3.Midi13Live.Player({now:()=>5000,random:()=>0.1}); p5.start(Pprob,{send:(b,t)=>probSent.push({b,t})},5020); p5.pump(5000);
