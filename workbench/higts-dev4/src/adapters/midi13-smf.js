@@ -22,7 +22,7 @@ GTS3.Midi13SMF = (() => {
   function encodeTrack(events, endTick) {
     events.sort((a,b) => a.tick-b.tick || a.priority-b.priority || a.order-b.order);
     const out = [], name = events.nameBytes || [];
-    if (name.length) out.push(...meta(0x03, name));
+    if (name.length) out.push(0x00, ...meta(0x03, name));
     let last = 0;
     for (const e of events) {
       const tick = Math.max(last, Math.round(e.tick));
