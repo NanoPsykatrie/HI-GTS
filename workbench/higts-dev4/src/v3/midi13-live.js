@@ -15,7 +15,7 @@ GTS3.Midi13Live = (() => {
     this.lookaheadMs = clamp(Number(options.lookaheadMs) || 100, 20, 250);
     this.maxStepsPerPump = clamp(Math.round(Number(options.maxStepsPerPump) || 64), 1, 512);
     this.output = null; this.project = null; this.running = false; this.nextStep = 0;
-    this.nextAt = 0; this.stepMs = 0; this.scheduledUntil = 0; this.sent = 0; this.errors = [];
+    this.nextAt = 0; this.stepMs = 0; this.scheduledUntil = 0; this.sent = 0; this.errors = []; this.activeChannels = new Set();
   }
   Player.prototype.start = function (project, output, startAt) {
     if (this.running) this.stop();
@@ -24,11 +24,11 @@ GTS3.Midi13Live = (() => {
     const bpm = clamp(Number(project.bpm) || 147, 100, 220);
     this.project = project; this.output = output; this.stepMs = 60000 / bpm / 4;
     this.nextAt = Number.isFinite(startAt) ? startAt : this.now() + 30;
-    this.scheduledUntil = this.nextAt; this.nextStep = 0; this.sent = 0; this.errors = []; this.running = true;
+    this.scheduledUntil = this.nextAt; this.nextStep = 0; this.sent = 0; this.errors = []; this.activeChannels = new Set(); this.running = true;
     return { bpm, stepMs: this.stepMs, startAt: this.nextAt, tracks: project.v3tracks.length };
   };
   Player.prototype._send = function (bytes, ts) {
-    try { this.output.send(bytes, ts); this.sent++; this.scheduledUntil = Math.max(this.scheduledUntil, ts); return true; }
+    try { this.output.send(bytes, ts); this.sent++; this.scheduledUntil = Math.max(this.scheduledUntil, ts); if ((bytes[0] & 0xF0) === 0x90 && bytes[2] > 0) this.activeChannels.add(bytes[0] & 15); return true; }
     catch (error) { this.errors.push(String(error && error.message || error)); return false; }
   };
   Player.prototype.pump = function (now) {
@@ -68,9 +68,11 @@ GTS3.Midi13Live = (() => {
       pattern.steps.forEach(step => { if (step.on) notesFor(track, step).forEach(n => notes.add(n)); });
       notes.forEach(note => { if (this._send([0x80 | channel, note, 0], flushAt)) noteOffs++; });
     }
-    for (let channel = 0; channel < 16; channel++) {
+    // CC123 uniquement sur les canaux effectivement utilisés par cette instance : ne pas couper 14–16 ni des canaux inutilisés.
+    for (const channel of this.activeChannels) {
       if (this._send([0xB0 | channel, 123, 0], flushAt + 1)) panic++;
     }
+    this.activeChannels.clear();
     this.running = false; this.project = null; this.output = null;
     return { noteOffs, panic, errors: this.errors.slice(), flushAt };
   };
