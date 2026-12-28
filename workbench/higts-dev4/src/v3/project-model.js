@@ -48,6 +48,13 @@ GTS3.ProjectModel = (() => {
   }
 
   function assertCanonical13(input) {
+    if (Array.isArray(input)) {
+      for (let i = 0; i < input.length; i++) for (let j = i + 1; j < input.length; j++) {
+        const a = input[i] && input[i].pattern, b = input[j] && input[j].pattern;
+        if (a && b && (a === b || a.steps === b.steps))
+          return { ok: false, error: 'patterns partagés entre les entrées ' + i + ' et ' + j };
+      }
+    }
     const clean = GTS3.TrackModel.sanitize(input);
     if (!clean.ok) return { ok: false, error: clean.error };
     const tracks = clean.tracks;
