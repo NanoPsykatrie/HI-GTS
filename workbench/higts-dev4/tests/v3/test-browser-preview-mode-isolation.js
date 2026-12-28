@@ -110,9 +110,30 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       last: V3DUAL.previewFxLast['acid.cut'],
       overrides: Array.from(V3DUAL.previewOverrides)
     };
+
+    // Cas différé : mise en file en GTS, puis passage V2 avant le flush RAF.
+    const delayedEngine = V3DUAL.manager.get(bId).engine;
+    let delayedClearCalls = 0;
+    const delayedOriginalClear = delayedEngine.clearPreviewParam.bind(delayedEngine);
+    delayedEngine.clearPreviewParam = (...args) => { delayedClearCalls++; return delayedOriginalClear(...args); };
+    v3DualUpdate(bId, 'acid.res', 0.66);
+    $('i5snd').value = 'v2';
+    $('i5snd').dispatchEvent(new Event('change', { bubbles: true }));
+    v3DualFlushPending();
+    const delayedV2 = {
+      stored: S.v3instances.find(x => x.instanceId === bId).params['acid.res'],
+      runtime: delayedEngine.getParam('acid.res'),
+      hasOverride: V3DUAL.previewOverrides.has(bId + '|acid.res'),
+      clearCalls: delayedClearCalls
+    };
+    $('i5snd').value = 'gts';
+    $('i5snd').dispatchEvent(new Event('change', { bubbles: true }));
+    const delayedBack = { preview: delayedEngine.getPreviewParam('acid.res') };
+
     return {
       hydrated, ids, gtsBefore, dualBefore, lastBefore, overridesBefore,
       afterSwitch, gtsCreatedInV2Preview, hydratedInV2, v2DualPreviews, v2Slider, v2DualEdit, returned,
+      delayedV2, delayedBack,
       fxProjectField: Object.prototype.hasOwnProperty.call(GTS3.toProject(S), 'fx')
     };
   });
@@ -135,6 +156,9 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
   ok(r.v2DualEdit.stored === 0.84 && r.v2DualEdit.runtime === 0.84 &&
      r.v2DualEdit.clearCalls === 0 && !r.v2DualEdit.hasBOverride && r.v2DualEdit.overridesUnchanged,
      'Une écriture persistante Dual en V2 met à jour S et le moteur sans effacer de preview ni muter S11');
+  ok(r.delayedV2.stored === 0.66 && r.delayedV2.runtime === 0.66 &&
+     !r.delayedV2.hasOverride && r.delayedV2.clearCalls === 0 && r.delayedBack.preview === 0.76,
+     'Un flush différé après GTS → V2 applique la valeur persistante sans toucher S11, puis la macro latente revient en GTS');
   ok(r.returned.mode === 'gts' && r.returned.slider === 73 && r.returned.gtsCut === 0.73 &&
      r.returned.originalA === undefined && r.returned.originalB === 0.73,
      'V2 → GTS réapplique la macro globale même après une écriture Dual en V2, tout en conservant la priorité locale de A');
