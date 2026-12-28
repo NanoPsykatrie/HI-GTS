@@ -41,8 +41,8 @@ for(let i=1;i<14;i++){
   const ev=parsed.tracks[i].filter(e=>e.kind===0x90||e.kind===0x80);
   assert(ev.filter(e=>e.kind===0x90&&e.b>0).length===ev.filter(e=>e.kind===0x80).length,'Note-Off appariés piste '+i);
 }
-const Q=GTS3.ProjectModel.createProjectV3({namespace:'smf-loop'});Q.v3tracks[0].pattern.length=4;Q.v3tracks[0].pattern.steps[0].on=true;
-Q.v3tracks[1].pattern.length=8;Q.v3tracks[1].pattern.steps[0].on=true;
+const Q=GTS3.ProjectModel.createProjectV3({namespace:'smf-loop'});Q.v3tracks[0].pattern.length=4;Q.v3tracks[0].pattern.steps=Q.v3tracks[0].pattern.steps.slice(0,4);Q.v3tracks[0].pattern.steps[0].on=true;
+Q.v3tracks[1].pattern.length=8;Q.v3tracks[1].pattern.steps=Q.v3tracks[1].pattern.steps.slice(0,8);Q.v3tracks[1].pattern.steps[0].on=true;
 const loops=parseSMF(GTS3.Midi13SMF.exportSMF(Q,{bars:4}));
 const k=loops.tracks[1].filter(e=>e.kind===0x90&&e.b>0).length;
 const b=loops.tracks[2].filter(e=>e.kind===0x90&&e.b>0).length;
