@@ -76,8 +76,8 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     const lookaheadCutEvents = events.filter(e => e.name === 'cut').length;
     events.length = 0;
 
-    // CC sous overlay modifie le paramètre stocké mais ne doit pas toucher le
-    // cutoff effectif ; le clear révèle ensuite le paramètre stocké.
+    // A-efface : un CC est une écriture persistante ; il efface l'overlay ciblé
+    // et révèle immédiatement la nouvelle valeur persistante.
     engine.cc('acid', 74, 91);
     const ccWithOverlay = events.length;
     events.length = 0;
@@ -164,10 +164,10 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     'Un changement réel de Résonance ne touche que les deux Q');
   ok(result.volumeBpmCount === 0, 'Volume et BPM n’écrivent aucun AudioParam Acid');
   ok(result.lookaheadEnvEvents === 0 && result.lookaheadCutEvents > 0, 'Un changement live préserve l’enveloppe d’une note déjà planifiée');
-  ok(result.ccWithOverlay === 0 && result.clearCut > 0 && result.clearEnv === 0,
-    'CC sous overlay reste masqué, puis clear révèle le cutoff sans détruire l’enveloppe');
-  ok(result.previewAfterClear === undefined && result.storedCutAfterCC > 0.7,
-    'Le CC met à jour le paramètre persistant et le clear supprime seulement l’overlay');
+  ok(result.ccWithOverlay > 0 && result.clearCut === 0 && result.clearEnv === 0,
+    'CC persistant efface l’overlay ciblé et révèle le cutoff sans détruire l’enveloppe');
+  ok(result.previewAfterClear === undefined && result.storedCutAfterCC > 0.7 && I5.params['acid.cut'] === result.storedCutAfterCC,
+    'Le CC met à jour P, I5.params et le stockage local ; l’overlay est effacé selon A-efface');
   ok(result.projectParamsUnchanged, 'Les overlays de preview ne modifient pas les paramètres sérialisables du moteur');
   ok(result.disposedSources.every(n => n > 0) && result.disposedNodesGone,
     'dispose arrête et déconnecte les deux sources Acid');
