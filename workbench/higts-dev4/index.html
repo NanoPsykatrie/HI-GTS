@@ -5659,7 +5659,11 @@ function v3DualFlushPending() {
   batch.forEach(item => {
     if (item.kind === 'gain') V3DUAL.manager.setGain(item.instanceId, item.value);
     else {
-      if (item.key === 'acid.cut' || item.key === 'acid.res') {
+      /* Une écriture persistante reste applicable en V2, mais ne doit pas toucher
+         aux priorités/overlays latents qui appartiennent exclusivement au mode GTS.
+         Le mode est vérifié au flush (pas à la mise en file) pour couvrir les RAF différés. */
+      if ((typeof I5 === 'undefined' || I5.snd === 'gts') &&
+          (item.key === 'acid.cut' || item.key === 'acid.res')) {
         const token = item.instanceId + '|' + item.key;
         V3DUAL.previewOverrides.add(token);
         const live = V3DUAL.manager.get(item.instanceId);
