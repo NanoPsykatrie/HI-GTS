@@ -19,7 +19,8 @@ ok(sig(make('acid_1','acid',123))!==sig(make('acid_1','acid',124)),'une graine d
 ok(sig(make('acid_1'))!==sig(make('acid_2')),'Acid 1 et Acid 2 ont des phrases distinctes');
 ok(sig(make('lead_1'))!==sig(make('lead_2')),'Lead 1 et Lead 2 ont des phrases distinctes');
 ok(sig(make('bass'))!==sig(make('acid_1')),'Bass et Acid ont des phrases distinctes');
-ok(attacks(make('snare')).join()!==attacks(make('clap')).join(),'Snare et Clap ont des placements distincts');
+const snare=make('snare'), clap=make('clap');
+ok(sig(snare)!==sig(clap)&&snare.steps.some((s,i)=>s.on&&clap.steps[i].on&&s.note!==clap.steps[i].note),'Snare et Clap conservent des phrases et notes propres à leur rôle');
 ok(attacks(make('closed_hat')).join()!==attacks(make('open_hat')).join(),'Closed Hat et Open Hat ont des placements distincts');
 const styles=['acid','hardtek','tribe','core'];
 for(const role of roles){
