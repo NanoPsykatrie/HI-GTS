@@ -12,6 +12,7 @@ on:
       - fix/preview-controls-routing-2026-12-27
       - fix/acid-preview-contract-a-efface-2026-12-28
       - fix/dual-acid-preview-local-priority-2026-12-28b
+      - fix/dual-acid-v2-pending-flush-isolation-2026-12-28
       - test/dual-acid-preview-resonance-rehydrate-2026-12-28
     paths:
       - 'workbench/higts-dev4/**'
@@ -26,6 +27,7 @@ on:
       - fix/preview-controls-routing-2026-12-27
       - fix/acid-preview-contract-a-efface-2026-12-28
       - fix/dual-acid-preview-local-priority-2026-12-28b
+      - test/s12-f-dual-acid-v2-isolation-2026-12-28
       - test/dual-acid-preview-resonance-rehydrate-2026-12-28
       - feat/drum-engines-mobile-efficiency-2026-12-25
     paths:
