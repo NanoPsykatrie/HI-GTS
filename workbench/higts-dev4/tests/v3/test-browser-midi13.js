@@ -22,7 +22,7 @@ const ok=(v,m)=>{if(v){pass++;console.log('ok     '+m);}else{fail++;console.erro
  });
  try{
    await page.goto(URL);
-   await page.waitForFunction(()=>{const e=document.getElementById('midi13panel');return e&&!e.hidden&&e.dataset.ready==='1';},{timeout:10000});
+   await page.waitForFunction(()=>{const e=document.getElementById('midi13panel');return e&&!e.hidden&&e.dataset.ready==='1';},null,{timeout:10000});
    const rows=await page.locator('#midi13tracks .m13track').count();
    ok(rows===13,'l’éditeur visible affiche 13 pistes réelles dans le DOM (13 lignes distinctes)');
    const roles=await page.locator('#midi13tracks .m13track').evaluateAll(es=>es.map(e=>e.dataset.role));
@@ -32,7 +32,7 @@ const ok=(v,m)=>{if(v){pass++;console.log('ok     '+m);}else{fail++;console.erro
    await page.locator('[data-role="lead_1"] .m13chord button').click();
    await page.locator('[data-role="lead_2"] .m13chord input').fill('62,65,69,72');
    await page.locator('[data-role="lead_2"] .m13chord button').click();
-   await page.locator('#midi13tracks .m13track .m13step:first-child').evaluateAll(es=>es.forEach(e=>e.click()));
+   await page.evaluate(()=>{const roles=Array.from(document.querySelectorAll('#midi13tracks .m13track')).map(e=>e.dataset.role);for(const role of roles){const button=document.querySelector('#midi13tracks [data-role="'+role+'"] .m13step:first-child');if(button)button.click();}});
    await page.locator('#m13connect').click();
    await page.locator('#m13output').selectOption('midi13-test');
    await page.locator('#m13play').click();
