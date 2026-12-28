@@ -12,12 +12,12 @@ ok(U.toggleStep(P, 'acid_1', 3) === true && P.v3tracks[9].pattern.steps[3].on, '
 ok(P.v3tracks[10].pattern.steps[3].on === false, 'édition Acid 1 sans altérer Acid 2');
 U.toggleStep(P, 'lead_2', 7);
 ok(P.v3tracks[11].pattern.steps[7].on === false && P.v3tracks[12].pattern.steps[7].on === true, 'édition Lead 2 sans altérer Lead 1');
-U.setStep(P, 'lead_2', 7, { note: 72, velocity: 111, duration: 2 });
+U.setStep(P, 'lead_2', 7, { note: 72, velocity: 111, duration: 2, notes: [60,64,67] });
 ok(P.v3tracks[12].pattern.steps[7].note === 72 && P.v3tracks[12].pattern.steps[7].velocity === 111, 'édition note et vélocité d’un pas');
 ok(U.setBpm(P, 167) === 167 && U.setBpm(P, 999) === 220, 'tempo réglable et borné à 100–220 BPM');
 const json = U.serialize(P), loaded = U.hydrate(json);
 ok(GTS3.ProjectModel.isCanonicalProject(loaded) && loaded.v3tracks.length === 13, 'sauvegarde JSON puis rechargement strict du projet 13 pistes');
-ok(loaded.v3tracks[9].pattern.steps[3].on && loaded.v3tracks[12].pattern.steps[7].note === 72, 'édition conservée après round-trip');
+ok(loaded.v3tracks[9].pattern.steps[3].on && loaded.v3tracks[12].pattern.steps[7].note === 72 && loaded.v3tracks[12].pattern.steps[7].notes.join(',') === '60,64,67', 'édition conservée après round-trip, y compris accord Lead');
 ok(JSON.stringify(loaded.tracks) === originalV2, 'l’enveloppe V2 reste inchangée par l’éditeur MIDI 13');
 let refused = false; try { U.hydrate(JSON.stringify({ v: 3, genVersion: 3 })); } catch (e) { refused = true; }
 ok(refused, 'un projet V3 sans les 13 parties est refusé');
