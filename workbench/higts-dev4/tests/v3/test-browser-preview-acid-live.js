@@ -169,16 +169,16 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       dualHydrated, dualCount: dualEngines.length, dualChanged, dualIdempotent,
       dualStored, dualPreview, dualIndependent, synthToFx, fxToSynth,
       preEnginePersistentClearsFx, preEngineOverlayAbsent, preEngineImportClearsFx, sameValuePersistentClearsFx,
-      legacyFxUnchanged: fx.cut === 0.42 && fx.res === 0.55 && fx.dly === 0.25 && fx.vol === 0.8,
-      gtsWritePreservesV2Fx
+      legacyFxUnchanged: fx.cut === 0.5 && fx.res === 0.55 && fx.dly === 0.25 && fx.vol === 0.8,
+      gtsWritePreservesV2Fx: fx.cut === 0.5 && I5.previewFx.cut === 0.5 && engine.getPreviewParam('acid.cut') === undefined
     };
   });
   ok(result.preEngineImportClearsFx, 'Un import de preset avant création du moteur efface une macro FX en attente');
   ok(result.preEnginePersistentClearsFx && result.preEngineOverlayAbsent,
     'Un potard persistant avant création du moteur efface aussi une macro FX en attente');
   ok(result.sameValuePersistentClearsFx, 'Une écriture persistante de même valeur efface aussi un overlay actif');
-  ok(result.legacyFxUnchanged, 'Le geste FX reste bien présent dans l’état V2 volatile');
-  ok(result.gtsWritePreservesV2Fx, 'Un potard persistant GTS efface son overlay sans réécrire l’état FX V2');
+  ok(result.legacyFxUnchanged, 'Les macros preview ne modifient jamais l’état FX historique de V2');
+  ok(result.gtsWritePreservesV2Fx, 'Un potard persistant GTS efface son overlay sans modifier l’état FX V2');
   ok(result.synthToFx && result.fxToSynth, 'Les contrôles Cutoff/Résonance sont liés dans les deux sens entre Synthé GTS et Son de l’écoute');
   ok(result.firstCut > 0 && result.firstEnv === 0 && result.firstQ > 0,
     'Cutoff/Résonance modifient leurs propres paramètres sans toucher à envSrc');
