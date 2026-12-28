@@ -24,7 +24,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       if (destination === I5.previewMaster) window.__previewBusConnections.push(this);
       return originalConnect.call(this, destination, ...args);
     };
-    fx.cut = 0.83; fx.res = 0.71; fx.dly = 0.62; fx.vol = 0.43;
+    I5.previewFx.cut = 0.83; I5.previewFx.res = 0.71; I5.previewFx.dly = 0.62; I5.previewFx.vol = 0.43;
     syncFx();
     const engine = i5Engine();
     return {
@@ -35,7 +35,8 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       storedRes: engine.getParam('acid.res'),
       storedLeadDelay: engine.getParam('lead.dly'),
       previewVolume: I5.previewMaster.gain.value,
-      outputUsesPreviewBus: window.__previewBusConnections.includes(engine.out)
+      outputUsesPreviewBus: window.__previewBusConnections.includes(engine.out),
+      legacyFx: { cut: fx.cut, res: fx.res, dly: fx.dly, vol: fx.vol }
     };
   });
   ok(Math.abs(gts.cut - 0.83) < 1e-8 && Math.abs(gts.res - 0.71) < 1e-8,
@@ -46,13 +47,15 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     'Les macros ne remplacent pas les paramètres de preset GTS Synth');
   ok(Math.abs(gts.previewVolume - 0.43) < 1e-8 && gts.outputUsesPreviewBus,
     'Le volume global pilote le master V3 sans modifier le moteur V2 (protégé par le garde-fou V2)');
+  ok(gts.legacyFx.cut === 0.5 && gts.legacyFx.res === 0.55 && gts.legacyFx.dly === 0.25 && gts.legacyFx.vol === 0.8,
+    'Les macros « Son de l’écoute » restent isolées de l’état FX historique V2');
 
   const dual = await page.evaluate(() => {
     I5.snd = 'v2';
     S.v3instances = []; S.v3tracks = [];
     v3DualCreatePair();
     const hydrated = v3DualHydrate();
-    fx.cut = 0.27; fx.res = 0.93; fx.dly = 0.47; fx.vol = 0.29;
+    I5.previewFx.cut = 0.27; I5.previewFx.res = 0.93; I5.previewFx.dly = 0.47; I5.previewFx.vol = 0.29;
     syncFx();
     const values = V3DUAL.manager.list().map(host => {
       const engine = V3DUAL.manager.get(host.instanceId).engine;
