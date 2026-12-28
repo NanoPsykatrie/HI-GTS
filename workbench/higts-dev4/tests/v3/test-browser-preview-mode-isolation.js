@@ -54,6 +54,12 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       previewVolume: I5.previewMaster.gain.value
     };
 
+    // Création paresseuse d'un nouveau moteur GTS pendant V2 : aucune preview latente.
+    if (I5.eng) I5.eng.dispose();
+    I5.eng = null; I5.registry = null; I5.runtime = null;
+    const gtsCreatedInV2 = i5Engine();
+    const gtsCreatedInV2Preview = gtsCreatedInV2.getPreviewParam('acid.cut');
+
     // Re-hydratation et création d'une paire neuve alors que V2 est actif.
     v3DualHydrate();
     v3DualCreatePair();
@@ -69,7 +75,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       legacy: fx.cut,
       preview: I5.previewFx.cut,
       master: I5.previewMaster.gain.value,
-      gtsCut: gts.getPreviewParam('acid.cut')
+      gtsCut: gtsCreatedInV2.getPreviewParam('acid.cut')
     };
 
     $('i5snd').value = 'gts';
@@ -77,7 +83,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     const returned = {
       mode: I5.snd,
       slider: Number($('cut').value),
-      gtsCut: gts.getPreviewParam('acid.cut'),
+      gtsCut: I5.eng.getPreviewParam('acid.cut'),
       originalA: V3DUAL.manager.get(aId).engine.getPreviewParam('acid.cut'),
       originalB: V3DUAL.manager.get(bId).engine.getPreviewParam('acid.cut'),
       dual: V3DUAL.manager.list().map(h => {
@@ -89,7 +95,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     };
     return {
       hydrated, ids, gtsBefore, dualBefore, lastBefore, overridesBefore,
-      afterSwitch, hydratedInV2, v2DualPreviews, v2Slider, returned,
+      afterSwitch, gtsCreatedInV2Preview, hydratedInV2, v2DualPreviews, v2Slider, returned,
       fxProjectField: Object.prototype.hasOwnProperty.call(GTS3.toProject(S), 'fx')
     };
   });
