@@ -2,7 +2,7 @@
    Fichier NOUVEAU. Le moteur V2 (audio.js) n'est pas modifié : `voice` est ENVELOPPÉE (comme ui4.js enveloppe scheduleTick). Les réglages de son, d'instrument et de skin
    sont des préférences d'ordinateur (localStorage, jamais le projet) : le format de projet V3 est inchangé.
    STATUT : synthé mesuré en rendu hors-ligne ; mode instrument testé avec un FAUX Web MIDI. Rien n'a été écouté ni essayé avec un vrai DAW (niveaux S/mesure, pas C/M). */
-const I5 = { snd: 'gts', eng: null, registry: null, runtime: null, params: {}, previewMaster: null, previewVol: null, inst: null, learn: null, log: [], tab: 'kick', meterOk: false };
+const I5 = { snd: 'gts', eng: null, registry: null, runtime: null, params: {}, previewFx: { cut: 0.5, res: 0.55, dly: 0.25, vol: 0.8 }, previewMaster: null, previewVol: null, inst: null, learn: null, log: [], tab: 'kick', meterOk: false };
 const I5_SKIN_KEY = 'gts3-skin', I5_SND_KEY = 'gts3-sound', I5_INST_KEY = 'gts3-inst';
 const i5Load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
 const i5Store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
@@ -76,8 +76,8 @@ function i5EnsurePreviewBus() {
   if (!ac) initAudio();
   if (!I5.previewMaster) {
     I5.previewMaster = ac.createGain();
-    I5.previewMaster.gain.value = fx.vol;
-    I5.previewVol = Number(fx.vol);
+    I5.previewMaster.gain.value = I5.previewFx.vol;
+    I5.previewVol = Number(I5.previewFx.vol);
     I5.previewMaster.connect(ac.destination);
   }
   return I5.previewMaster;
@@ -103,7 +103,7 @@ const I5_PREVIEW_IDS = [['acid.cut', 'cut', 0.5], ['acid.res', 'res', 0.55], ['l
 function i5PreviewPatch() {
   const patch = {};
   I5_PREVIEW_IDS.forEach(([id, key, neutral]) => {
-    const value = Number(fx[key]);
+    const value = Number(I5.previewFx[key]);
     if (!Number.isFinite(value)) return;
     patch[id] = Math.abs(value - neutral) < 1e-8 ? null : value;
   });
@@ -111,7 +111,7 @@ function i5PreviewPatch() {
 }
 function i5ApplyPreviewVolume() {
   if (!ac) return;
-  const master = i5EnsurePreviewBus(), value = Number(fx.vol);
+  const master = i5EnsurePreviewBus(), value = Number(I5.previewFx.vol);
   if (!Number.isFinite(value) || I5.previewVol === value) return;
   master.gain.value = value;
   I5.previewVol = value;
@@ -188,7 +188,7 @@ function i5LinkAcidFxFromSynth(id, value) {
   // A-efface : une écriture persistante gagne la priorité et efface uniquement
   // l'overlay du paramètre concerné ; elle ne transforme jamais le potard en FX.
   const neutral = key === 'cut' ? 0.5 : key === 'res' ? 0.55 : 0.25;
-  fx[key] = neutral;
+  I5.previewFx[key] = neutral;
   if (I5.eng && typeof I5.eng.clearPreviewParam === 'function') I5.eng.clearPreviewParam(id);
   const slider = $(key), readout = $(key + 'V');
   if (slider) slider.value = String(Math.round(neutral * 100));
