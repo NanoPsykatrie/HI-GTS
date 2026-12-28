@@ -33,7 +33,6 @@ function i5ReconcileGtsMutation(before, after) {
   Object.keys(after).forEach(id => {
     if (before[id] === after[id]) return;
     I5.params[id] = after[id]; changedAny = true; i5PaintAcidKnob(id);
-    if (id === 'acid.cut' || id === 'acid.res' || id === 'lead.dly') i5LinkAcidFxFromSynth(id, after[id]);
   });
   if (changedAny) i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params });
 }
@@ -42,12 +41,23 @@ function i5ObserveGtsEngine(engine) {
   const setParam = engine.setParam.bind(engine), cc = engine.cc.bind(engine);
   engine.setParam = (id, value, when) => {
     const before = engine.getParams(), result = setParam(id, value, when);
-    if (result) i5ReconcileGtsMutation(before, engine.getParams());
+    if (result) {
+      i5ReconcileGtsMutation(before, engine.getParams());
+      if (id === 'acid.cut' || id === 'acid.res' || id === 'lead.dly') i5LinkAcidFxFromSynth(id, engine.getParam(id));
+    }
     return result;
   };
   engine.cc = (target, num, value) => {
     const before = engine.getParams(), result = cc(target, num, value);
-    if (result) i5ReconcileGtsMutation(before, engine.getParams());
+    if (result) {
+      i5ReconcileGtsMutation(before, engine.getParams());
+      if (num !== 1) {
+        let key = Object.keys(engine.ccMap || {}).find(k => engine.ccMap[k] === num);
+        if (target === 'drums') { target = 'master'; if (key === 'level') key = 'vol'; }
+        const id = key ? target + '.' + key : '';
+        if (id === 'acid.cut' || id === 'acid.res' || id === 'lead.dly') i5LinkAcidFxFromSynth(id, engine.getParam(id));
+      }
+    }
     return result;
   };
   Object.defineProperty(engine, '__i5Observed', { value: true });
@@ -194,7 +204,7 @@ function i5Knob(s) {
   const dial = h('div', { class: 'i5d' }), out = h('output', { class: 'i5v' }), lab = h('span', { class: 'i5l', text: s.label });
   el.append(dial, lab, out);
   const paint = () => { const v = val(); el.style.setProperty('--p', GTS3.synth.toNorm(s, v)); el.setAttribute('aria-valuenow', v); out.textContent = i5Fmt(s, v); };
-  const set = v => { v = Math.max(s.min, Math.min(s.max, v)); I5.params[s.id] = v; if (I5.eng) I5.eng.setParam(s.id, v); else i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params }); if (s.id === 'acid.cut' || s.id === 'acid.res' || s.id === 'lead.dly') i5LinkAcidFxFromSynth(s.id, v); paint(); };
+  const set = v => { v = Math.max(s.min, Math.min(s.max, v)); I5.params[s.id] = v; if (I5.eng) I5.eng.setParam(s.id, v); else { i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params }); if (s.id === 'acid.cut' || s.id === 'acid.res' || s.id === 'lead.dly') i5LinkAcidFxFromSynth(s.id, v); } paint(); };
   const nudge = d => set(GTS3.synth.fromNorm(s, GTS3.synth.toNorm(s, val()) + d));
   let y0 = null, n0 = 0;
   el.addEventListener('pointerdown', e => { y0 = e.clientY; n0 = GTS3.synth.toNorm(s, val()); el.setPointerCapture(e.pointerId); e.preventDefault(); });
@@ -235,7 +245,7 @@ function i5Panel() {
       pad('Lead La3', (e, t) => e.trigger(ev({ id: 'lead', note: 57, dur: 6 }), t, stepSec(S.bpm)))),
     tabs, knobs,
     h('div', { class: 'row' },
-      h('button', { class: 'btn sm', type: 'button', text: 'Réinitialiser ce groupe', onclick: () => { groups[I5.tab].forEach(s => { I5.params[s.id] = s.def; if (I5.eng) I5.eng.setParam(s.id, s.def); }); i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params }); i5Panel(); } }),
+      h('button', { class: 'btn sm', type: 'button', text: 'Réinitialiser ce groupe', onclick: () => { groups[I5.tab].forEach(s => { I5.params[s.id] = s.def; if (I5.eng) I5.eng.setParam(s.id, s.def); else if (s.id === 'acid.cut' || s.id === 'acid.res' || s.id === 'lead.dly') i5LinkAcidFxFromSynth(s.id, s.def); }); i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params }); i5Panel(); } }),
       h('button', { class: 'btn sm', type: 'button', text: 'Exporter le preset', onclick: () => saveFile('preset-gts-synth.json', JSON.stringify({ gtsSynth: 1, params: Object.assign({}, I5.eng ? I5.eng.getParams() : I5.params), ccMap: I5.inst.ccMap }, null, 1), 'preset du synthé') }),
       h('div', { class: 'f' }, h('span', { class: 'lbl', text: 'Importer un preset (.json)' }), h('input', { type: 'file', accept: '.json,application/json', id: 'i5impre', onchange: e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { const n = i5Import(r.result); msg(n < 0 ? 'Preset refusé (JSON invalide).' : 'Preset importé : ' + n + ' paramètre(s) valide(s).'); i5Panel(); }; r.readAsText(f); e.target.value = ''; } }))),
     h('p', { class: 'hint', text: 'Glisser un potard (Maj = précis), molette, flèches, double-clic = valeur par défaut. Les valeurs par défaut sont des hypothèses à régler à l\'oreille : aucune écoute n\'a été faite pour les valider.' }),
@@ -244,7 +254,7 @@ function i5Panel() {
 function i5Import(text) {
   let o; try { o = JSON.parse(text); } catch (e) { return -1; }
   if (!o || typeof o !== 'object' || !o.params || typeof o.params !== 'object' || Array.isArray(o.params)) return -1;
-  let n = 0; Object.keys(o.params).forEach(k => { if (Object.prototype.hasOwnProperty.call(GTS3.synth.BYID, k) && Number.isFinite(+o.params[k])) { const s = GTS3.synth.BYID[k], v = Math.max(s.min, Math.min(s.max, +o.params[k])); I5.params[k] = v; if (I5.eng) I5.eng.setParam(k, v); n++; } });
+  let n = 0; Object.keys(o.params).forEach(k => { if (Object.prototype.hasOwnProperty.call(GTS3.synth.BYID, k) && Number.isFinite(+o.params[k])) { const s = GTS3.synth.BYID[k], v = Math.max(s.min, Math.min(s.max, +o.params[k])); I5.params[k] = v; if (I5.eng) I5.eng.setParam(k, v); else if (k === 'acid.cut' || k === 'acid.res' || k === 'lead.dly') i5LinkAcidFxFromSynth(k, v); n++; } });
   if (o.ccMap && typeof o.ccMap === 'object') Object.keys(o.ccMap).forEach(k => { if (Object.prototype.hasOwnProperty.call(GTS3.synth.DEFAULT_CCMAP, k) && Number.isInteger(+o.ccMap[k]) && +o.ccMap[k] >= 0 && +o.ccMap[k] <= 127) { I5.inst.ccMap[k] = +o.ccMap[k]; if (I5.eng) I5.eng.ccMap[k] = +o.ccMap[k]; } });
   i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params }); i5Store(I5_INST_KEY, I5.inst); return n;
 }
