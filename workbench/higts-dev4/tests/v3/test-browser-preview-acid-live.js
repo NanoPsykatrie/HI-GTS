@@ -18,14 +18,14 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     if (!ac) initAudio();
     // A-efface avant création moteur : import et potard persistants doivent
     // neutraliser toute macro FX en attente, y compris sans moteur instancié.
-    fx.cut = 0.83; syncFx();
+    I5.previewFx.cut = 0.83; syncFx();
     const preEngineImportCount = i5Import(JSON.stringify({ params: { 'acid.cut': 0.66 } }));
-    const preEngineImportClearsFx = preEngineImportCount === 1 && fx.cut === 0.5 && $('cut').value === '50' && I5.params['acid.cut'] === 0.66;
-    fx.cut = 0.83; syncFx();
+    const preEngineImportClearsFx = preEngineImportCount === 1 && I5.previewFx.cut === 0.5 && $('cut').value === '50' && I5.params['acid.cut'] === 0.66;
+    I5.previewFx.cut = 0.83; syncFx();
     I5.tab = 'acid'; i5Panel();
     const preEngineKnob = document.querySelector('#i5panel [data-id="acid.cut"]');
     preEngineKnob._set(0.71);
-    const preEnginePersistentClearsFx = fx.cut === 0.5 && $('cut').value === '50' && I5.params['acid.cut'] === 0.71;
+    const preEnginePersistentClearsFx = I5.previewFx.cut === 0.5 && $('cut').value === '50' && I5.params['acid.cut'] === 0.71;
     const engine = i5Engine();
     const preEngineOverlayAbsent = engine.getPreviewParam('acid.cut') === undefined;
     const now = ac.currentTime;
@@ -65,12 +65,12 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
 
     // Aligner les macros UI sur les overlays actuellement actifs avant de mesurer
     // l'isolation du Volume/BPM : syncFx ne doit alors constater aucun delta Acid.
-    fx.cut = 0.31; fx.res = 0.44; fx.dly = 0.61;
+    I5.previewFx.cut = 0.31; I5.previewFx.res = 0.44; I5.previewFx.dly = 0.61;
     syncFx();
     events.length = 0;
     // Volume et BPM appellent syncFx dans l'UI historique : aucun de ces gestes
     // ne doit écrire sur les paramètres Acid d'un moteur déjà actif.
-    fx.vol = Math.max(0.01, Number(fx.vol) - 0.07);
+    I5.previewFx.vol = Math.max(0.01, Number(I5.previewFx.vol) - 0.07);
     syncFx();
     S.bpm = Math.min(220, S.bpm + 1);
     syncFx();
@@ -103,18 +103,18 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     const savedAfterPreview = JSON.stringify(engine.getParams());
     // Même une écriture persistante de la valeur déjà stockée doit effacer l'overlay.
     engine.setParam('acid.cut', engine.getParam('acid.cut'));
-    const sameValuePersistentClearsFx = engine.getPreviewParam('acid.cut') === undefined && fx.cut === 0.5 && $('cut').value === '50';
+    const sameValuePersistentClearsFx = engine.getPreviewParam('acid.cut') === undefined && I5.previewFx.cut === 0.5 && $('cut').value === '50';
 
     // Les potards du panneau Synthé GTS et les macros « Son de l'écoute »
     // doivent piloter une valeur Acid commune, dans les deux sens.
     I5.tab = 'acid'; i5Panel();
     const linkedCutKnob = document.querySelector('#i5panel [data-id="acid.cut"]');
     linkedCutKnob._set(0.71);
-    const synthToFx = fx.cut === 0.5 && $('cut').value === '50' &&
+    const synthToFx = I5.previewFx.cut === 0.5 && $('cut').value === '50' &&
       engine.getParam('acid.cut') === 0.71 && engine.getPreviewParam('acid.cut') === undefined;
     $('cut').value = '42';
     $('cut').dispatchEvent(new Event('input', { bubbles: true }));
-    const fxToSynth = fx.cut === 0.42 && engine.getParam('acid.cut') === 0.71 &&
+    const fxToSynth = I5.previewFx.cut === 0.42 && engine.getParam('acid.cut') === 0.71 &&
       engine.getPreviewParam('acid.cut') === 0.42 &&
       Number(linkedCutKnob.getAttribute('aria-valuenow')) === 0.71;
     const a = nodes.cutSrc, b = nodes.envSrc;
@@ -143,7 +143,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       watchDual(n.f1.Q, 'q1'); watchDual(n.f2.Q, 'q2');
       return n;
     });
-    fx.cut = 0.73; fx.res = 0.56;
+    I5.previewFx.cut = 0.73; I5.previewFx.res = 0.56;
     v3DualApplyPreviewFx();
     const dualChanged = dualLogs.map(log => ({ count: log.length, env: log.filter(e => e.name === 'env').length }));
     dualLogs.forEach(log => { log.length = 0; });
@@ -166,13 +166,15 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       disposedNodesGone: engine._acidNodes() === null,
       dualHydrated, dualCount: dualEngines.length, dualChanged, dualIdempotent,
       dualStored, dualPreview, dualIndependent, synthToFx, fxToSynth,
-      preEnginePersistentClearsFx, preEngineOverlayAbsent, preEngineImportClearsFx, sameValuePersistentClearsFx
+      preEnginePersistentClearsFx, preEngineOverlayAbsent, preEngineImportClearsFx, sameValuePersistentClearsFx,
+      legacyFxUnchanged: fx.cut === 0.5 && fx.res === 0.55 && fx.dly === 0.25 && fx.vol === 0.8
     };
   });
   ok(result.preEngineImportClearsFx, 'Un import de preset avant création du moteur efface une macro FX en attente');
   ok(result.preEnginePersistentClearsFx && result.preEngineOverlayAbsent,
     'Un potard persistant avant création du moteur efface aussi une macro FX en attente');
   ok(result.sameValuePersistentClearsFx, 'Une écriture persistante de même valeur efface aussi un overlay actif');
+  ok(result.legacyFxUnchanged, 'Les macros preview ne modifient jamais l’état FX historique de V2');
   ok(result.synthToFx && result.fxToSynth, 'Les contrôles Cutoff/Résonance sont liés dans les deux sens entre Synthé GTS et Son de l’écoute');
   ok(result.firstCut > 0 && result.firstEnv === 0 && result.firstQ > 0,
     'Cutoff/Résonance modifient leurs propres paramètres sans toucher à envSrc');
