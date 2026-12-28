@@ -36,4 +36,9 @@ const p4=new GTS3.Midi13Live.Player({now:()=>4000}); p4.start(P,clearOutput,4000
 const immediate=p4.stop();
 ok(cleared===1 && immediate.pendingQueueCleared===true,'Stop vide la file Web MIDI horodatée quand clear() est disponible');
 ok(immediate.flushAt===4002,'Stop avec clear() programme les Note-Off immédiatement après vidage de file');
+const Pprob=GTS3.ProjectModel.createProjectV3({namespace:'m2-probability'}); Pprob.v3tracks[0].pattern.steps[0].on=true; Pprob.v3tracks[0].pattern.steps[0].probability=50; Pprob.v3tracks[0].pattern.steps[0].accent=true;
+const probSent=[]; const p5=new GTS3.Midi13Live.Player({now:()=>5000,random:()=>0.1}); p5.start(Pprob,{send:(b,t)=>probSent.push({b,t})},5000); p5.pump(5000);
+ok(probSent.some(x=>x.b[0]===0x90&&x.b[2]===120),'probabilité réussie et accent augmente la vélocité MIDI'); p5.stop();
+const p6=new GTS3.Midi13Live.Player({now:()=>6000,random:()=>0.9}); p6.start(Pprob,{send:(b,t)=>probSent.push({b,t})},6000); const before=probSent.length; p6.pump(6000);
+ok(probSent.length===before,'pas ignoré lorsque le tirage dépasse sa probabilité'); p6.stop();
 console.log('Résumé M2 live MIDI : PASS');
