@@ -6,14 +6,14 @@ GTS3.ProjectModel = (() => {
   const LABELS = Object.freeze({
     kick: 'KICK', bass: 'BASS', snare: 'SNARE', clap: 'CLAP',
     closed_hat: 'CLOSED HAT', open_hat: 'OPEN HAT', shaker: 'SHAKER',
-    tom: 'TOM', percussion: 'PERCUSSION', acid_1: 'ACID 1',
+    cymbals: 'CYMBALS', percussion: 'PERCUSSION', acid_1: 'ACID 1',
     acid_2: 'ACID 2', lead_1: 'LEAD 1', lead_2: 'LEAD 2'
   });
   const CHANNELS = Object.freeze(Object.fromEntries(ROLES.map((role, i) => [role, i + 1])));
   const FAMILY = Object.freeze({
     kick: 'drum', bass: 'synth', snare: 'drum', clap: 'drum',
     closed_hat: 'sample', open_hat: 'sample', shaker: 'sample',
-    tom: 'drum', percussion: 'sample', acid_1: 'synth', acid_2: 'synth',
+    cymbals: 'sample', percussion: 'sample', acid_1: 'synth', acid_2: 'synth',
     lead_1: 'synth', lead_2: 'synth'
   });
 
@@ -78,6 +78,49 @@ GTS3.ProjectModel = (() => {
     return { ok: true, tracks, roles: ROLES.slice() };
   }
 
+  /* Migration explicite des anciens projets MIDI13 (où TOM était une piste séparée).
+     Le pattern TOM complet est archivé dans generator.params.legacyTomTrack sur PERCUSSION.
+     Il n'est pas silencieusement converti en Cymbals ni fusionné dans un pattern mono-événement. */
+  function migrateLegacy13(input) {
+    const clean = GTS3.TrackModel.sanitize(input);
+    if (!clean.ok) return { ok: false, error: clean.error, tracks: [], notes: [] };
+    const tracks = clean.tracks;
+    if (tracks.length !== 13) return { ok: false, error: 'migration MIDI13 : 13 pistes attendues', tracks: [], notes: [] };
+    const legacyOrder = ['kick','bass','snare','clap','closed_hat','open_hat','shaker','tom','percussion','acid_1','acid_2','lead_1','lead_2'];
+    if (tracks.map(t => t.roleId).join(',') === ROLES.join(','))
+      return { ok: true, tracks, notes: [], migrated: false };
+    if (tracks.map(t => t.roleId).join(',') !== legacyOrder.join(','))
+      return { ok: false, error: 'migration MIDI13 : ordre/rôles legacy non reconnus', tracks: [], notes: [] };
+
+    const out = tracks.map(t => GTS3.util.deep(t));
+    const tom = out[7], percussion = out[8];
+    percussion.generator.params = Object.assign({}, percussion.generator.params, {
+      legacyTomTrack: GTS3.util.deep(tom)
+    });
+    percussion.name = LABELS.percussion;
+    percussion.midi.channel = 9;
+    const cymbals = GTS3.TrackModel.create({
+      trackId: (tom.trackId + ':cymbals').slice(0, 120),
+      instrumentId: tom.instrumentId,
+      roleId: 'cymbals',
+      name: LABELS.cymbals,
+      generator: { type: 'manual', id: 'manual', params: {} },
+      pattern: { patternId: (tom.pattern.patternId + ':cymbals').slice(0, 120), length: tom.pattern.length, steps: [] },
+      instrument: Object.assign({}, GTS3.util.deep(tom.instrument), { family: FAMILY.cymbals }),
+      mixer: GTS3.util.deep(tom.mixer),
+      midi: { enabled: true, port: tom.midi.port || '', channel: 8 }
+    });
+    out[7] = cymbals;
+    const reordered = ROLES.map(role => out.find(t => t.roleId === role));
+    if (reordered.some(t => !t)) return { ok: false, error: 'migration MIDI13 : rôle canonique manquant', tracks: [], notes: [] };
+    const check = assertCanonical13(reordered);
+    if (!check.ok) return { ok: false, error: check.error, tracks: [], notes: [] };
+    return {
+      ok: true, tracks: check.tracks, migrated: true,
+      notes: ['Ancienne piste TOM archivée intégralement dans PERCUSSION.generator.params.legacyTomTrack ; conversion musicale à traiter séparément.']
+    };
+  }
+
   function isCanonicalProject(state) {
     if (!state || state.v !== 3 || state.genVersion !== 3 || !Array.isArray(state.v3tracks)) return false;
     return assertCanonical13(state.v3tracks).ok;
@@ -86,6 +129,7 @@ GTS3.ProjectModel = (() => {
   return Object.freeze({
     ROLES, LABELS, CHANNELS, FAMILY,
     createProjectV3,
+    migrateLegacy13,
     assertCanonical13,
     isCanonicalProject
   });
