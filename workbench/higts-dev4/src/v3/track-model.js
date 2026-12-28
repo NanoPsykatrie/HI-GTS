@@ -5,13 +5,13 @@ GTS3.TrackModel = (() => {
   // Contrat canonique MIDI-first : 13 identites stables. Les anciens roles restent acceptes
   // en lecture pour ne pas invalider les projets V3 deja sauvegardes.
   const ROLES = Object.freeze([
-    'kick', 'bass', 'snare', 'clap', 'closed_hat', 'open_hat', 'shaker', 'tom', 'percussion',
+    'kick', 'bass', 'snare', 'clap', 'closed_hat', 'open_hat', 'shaker', 'cymbals', 'percussion',
     'acid_1', 'acid_2', 'lead_1', 'lead_2'
   ]);
-  const LEGACY_ROLES = Object.freeze(['hat', 'perc', 'acid', 'lead', 'bassline', 'poly-synth']);
+  const LEGACY_ROLES = Object.freeze(['hat', 'perc', 'tom', 'acid', 'lead', 'bassline', 'poly-synth']);
   const GENERATORS = Object.freeze(['manual', 'style', 'algorithm', 'ai', 'external-midi', 'imported']);
   const FAMILIES = Object.freeze(['drum', 'synth', 'sample', 'external-midi']);
-  const DRUM_ROLES = new Set(['kick', 'snare', 'clap', 'closed_hat', 'open_hat', 'shaker', 'tom', 'percussion', 'hat', 'perc']);
+  const DRUM_ROLES = new Set(['kick', 'snare', 'clap', 'closed_hat', 'open_hat', 'shaker', 'cymbals', 'tom', 'percussion', 'hat', 'perc']);
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const validId = x => typeof x === 'string' && x.trim().length > 0 && x.trim().length <= 120;
   const obj = x => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -26,7 +26,7 @@ GTS3.TrackModel = (() => {
   };
   const boolean = (x, d) => x === undefined ? d : !!x;
   const plain = (x, d) => obj(x) ? clone(x) : clone(d);
-  const familyFor = role => ['closed_hat', 'open_hat', 'shaker', 'percussion', 'hat', 'perc'].includes(role) ? 'sample' : (DRUM_ROLES.has(role) ? 'drum' : 'synth');
+  const familyFor = role => ['closed_hat', 'open_hat', 'shaker', 'cymbals', 'percussion', 'hat', 'perc'].includes(role) ? 'sample' : (DRUM_ROLES.has(role) ? 'drum' : 'synth');
 
   function create(spec) {
     const r = sanitize([spec]);
