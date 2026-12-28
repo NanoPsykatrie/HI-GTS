@@ -79,6 +79,22 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       gtsCut: gtsCreatedInV2.getPreviewParam('acid.cut')
     };
 
+    // Une écriture Dual en V2 reste persistée/appliquée au moteur, sans muter S11/GTS.
+    const v2EditEngine = V3DUAL.manager.get(bId).engine;
+    let v2ClearCalls = 0;
+    const originalClearPreview = v2EditEngine.clearPreviewParam.bind(v2EditEngine);
+    v2EditEngine.clearPreviewParam = (...args) => { v2ClearCalls++; return originalClearPreview(...args); };
+    const overridesBeforeV2Edit = Array.from(V3DUAL.previewOverrides).sort();
+    v3DualCommit(bId, 'acid.cut', 0.84);
+    const v2DualEdit = {
+      stored: S.v3instances.find(x => x.instanceId === bId).params['acid.cut'],
+      runtime: v2EditEngine.getParam('acid.cut'),
+      overrides: Array.from(V3DUAL.previewOverrides).sort(),
+      hasBOverride: V3DUAL.previewOverrides.has(bId + '|acid.cut'),
+      clearCalls: v2ClearCalls,
+      overridesUnchanged: JSON.stringify(overridesBeforeV2Edit) === JSON.stringify(Array.from(V3DUAL.previewOverrides).sort())
+    };
+
     $('i5snd').value = 'gts';
     $('i5snd').dispatchEvent(new Event('change', { bubbles: true }));
     const returned = {
@@ -96,7 +112,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     };
     return {
       hydrated, ids, gtsBefore, dualBefore, lastBefore, overridesBefore,
-      afterSwitch, gtsCreatedInV2Preview, hydratedInV2, v2DualPreviews, v2Slider, returned,
+      afterSwitch, gtsCreatedInV2Preview, hydratedInV2, v2DualPreviews, v2Slider, v2DualEdit, returned,
       fxProjectField: Object.prototype.hasOwnProperty.call(GTS3.toProject(S), 'fx')
     };
   });
@@ -116,9 +132,12 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
   ok(Math.abs(r.v2Slider.legacy - 0.61) < 1e-8 && r.v2Slider.preview === 0.73 &&
      r.v2Slider.gtsCut === undefined && Math.abs(r.v2Slider.master - 0.41) < 1e-8,
      'Le slider en V2 écrit fx.cut seulement, sans toucher previewFx ni le master preview');
+  ok(r.v2DualEdit.stored === 0.84 && r.v2DualEdit.runtime === 0.84 &&
+     r.v2DualEdit.clearCalls === 0 && !r.v2DualEdit.hasBOverride && r.v2DualEdit.overridesUnchanged,
+     'Une écriture persistante Dual en V2 met à jour S et le moteur sans effacer de preview ni muter S11');
   ok(r.returned.mode === 'gts' && r.returned.slider === 73 && r.returned.gtsCut === 0.73 &&
      r.returned.originalA === undefined && r.returned.originalB === 0.73,
-     'V2 → GTS réapplique la macro globale tout en conservant la priorité locale de A');
+     'V2 → GTS réapplique la macro globale même après une écriture Dual en V2, tout en conservant la priorité locale de A');
   ok(r.returned.last === r.lastBefore && r.returned.overrides.includes(r.ids[0] + '|acid.cut'),
      'Le retour GTS ne réinitialise ni previewFxLast ni les overrides S11');
   ok(r.fxProjectField === false, 'Le FX legacy V2 reste un état runtime non sérialisé par le contrat projet actuel');
