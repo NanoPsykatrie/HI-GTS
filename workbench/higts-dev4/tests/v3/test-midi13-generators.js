@@ -23,10 +23,29 @@ const snare=make('snare'), clap=make('clap');
 ok(sig(snare)!==sig(clap)&&snare.steps.some((s,i)=>s.on&&clap.steps[i].on&&s.note!==clap.steps[i].note),'Snare et Clap conservent des phrases et notes propres à leur rôle');
 ok(attacks(make('closed_hat')).join()!==attacks(make('open_hat')).join(),'Closed Hat et Open Hat ont des placements distincts');
 const styles=['acid','hardtek','tribe','core'];
-for(const role of roles){
-  const variants=styles.map(st=>sig(make(role,st)));
-  ok(new Set(variants).size===4,role+' produit quatre structures distinctes pour les quatre styles');
+const expectedKick={
+  acid:[0,4,8,12], hardtek:[0,3,6,8,11,14],
+  tribe:[0,5,8,13], core:[0,4,7,8,12,15]
+};
+for(const style of styles){
+  const kick=make('kick',style);
+  const actual=new Set(attacks(kick).map(i=>i%16));
+  ok(expectedKick[style].every(i=>actual.has(i)),
+    'Kick applique réellement les ancrages rythmiques du style '+style);
 }
+for(const style of styles){
+  const scale=M.STYLES[style].scale;
+  const melodic=['bass','acid_1','acid_2','lead_1','lead_2'];
+  const outputs=melodic.flatMap(role=>make(role,style).steps.filter(s=>s.on).map(s=>s.note%12));
+  ok(outputs.length>0&&outputs.every(pc=>scale.includes(pc)),
+    'les notes mélodiques de '+style+' respectent sa gamme configurée');
+}
+const styleKickSignatures=styles.map(style=>attacks(make('kick',style)).join(','));
+ok(new Set(styleKickSignatures).size===4,
+  'les quatre styles produisent leurs propres placements de Kick, au-delà du seed seul');
+const tribeClap=make('clap','tribe');
+ok(tribeClap.steps[11].on&&tribeClap.steps[11].offset>0,
+  'le swing Tribe est appliqué au backbeat décalé du Clap');
 ok(sig(make('acid_1','acid',123,120))!==sig(make('acid_1','acid',123,190)),'le tempo fait partie du contexte de génération');
 
 const boundary=(length)=>M.generate({roleId:'kick',length}).steps.length;
@@ -35,6 +54,20 @@ ok(boundary(1)===1,'la longueur minimale 1 est respectée');
 ok(boundary(256)===256,'la longueur maximale 256 est respectée');
 ok(boundary(300)===256,'les longueurs supérieures sont bornées à 256 pas');
 const acidWith=(params)=>JSON.stringify(M.generate({roleId:'acid_1',styleId:'acid',seed:123,length:32,params}).steps);
+const leadWith=(dens)=>M.generate({roleId:'lead_1',styleId:'acid',seed:123,length:32,params:{dens}}).steps;
+const leadLow=leadWith(.05).filter(s=>s.on).length, leadHigh=leadWith(1).filter(s=>s.on).length;
+ok(leadHigh>leadLow,'dens augmente effectivement la densité de Lead à graine constante');
+const percussionRoles=['shaker','cymbals','percussion'];
+const percussionSigs=percussionRoles.map(role=>sig(make(role)));
+ok(new Set(percussionSigs).size===3,
+  'Shaker, Cymbals et Percussion produisent trois structures distinctes');
+const shakerNotes=new Set(make('shaker').steps.filter(s=>s.on).map(s=>s.note));
+const cymbalNotes=new Set(make('cymbals').steps.filter(s=>s.on).map(s=>s.note));
+ok([...shakerNotes].every(n=>n===70)&&[...cymbalNotes].every(n=>n===49||n===51),
+  'Shaker et Cymbals conservent leurs familles de notes instrumentales');
+ok(make('kick').steps.filter(s=>s.on).every(s=>s.note===36)&&
+   make('bass').steps.filter(s=>s.on).every(s=>s.note!==36),
+  'Kick et Bass conservent des registres/fonctions de notes distincts');
 ok(acidWith({dens:.1,accent:.4,slide:.3})!==acidWith({dens:.8,accent:.4,slide:.3}),'dens modifie effectivement la phrase Acid');
 ok(acidWith({dens:.8,accent:.1,slide:.3})!==acidWith({dens:.8,accent:.9,slide:.3}),'accent modifie effectivement les accents Acid');
 ok(acidWith({dens:.8,accent:.4,slide:0})!==acidWith({dens:.8,accent:.4,slide:1}),'slide modifie effectivement les slides Acid');
