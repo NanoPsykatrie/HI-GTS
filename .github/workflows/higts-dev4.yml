@@ -29,6 +29,7 @@ on:
       - fix/dual-acid-preview-local-priority-2026-12-28b
       - test/s12-f-dual-acid-v2-isolation-2026-12-28
       - test/s12-f-raf-delta-and-global-res-cycle-2026-12-28
+      - test/s12-f-raf-stale-frame-cleanup-2026-12-28
       - test/dual-acid-preview-resonance-rehydrate-2026-12-28
       - feat/drum-engines-mobile-efficiency-2026-12-25
     paths:
