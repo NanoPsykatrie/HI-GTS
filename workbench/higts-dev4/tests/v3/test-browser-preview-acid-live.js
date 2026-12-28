@@ -265,7 +265,9 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     const dualAId = S.v3instances[0].instanceId, dualBId = S.v3instances[1].instanceId;
     v3DualCommit(dualAId, 'acid.cut', 0.91);
     v3DualRender();
-    const s11Rows = Array.from(V3DUAL.panel.querySelectorAll('.row')).map(row => row.textContent);
+    const s11Rows = Array.from(V3DUAL.panel.querySelectorAll('.row'))
+      .filter(row => ['Acid A', 'Acid B'].includes(row.querySelector('strong')?.textContent.trim()))
+      .map(row => row.textContent);
     o.s11 = {
       overlayBefore: s11OverlayBefore,
       descriptorA: S.v3instances.find(x => x.instanceId === dualAId).params['acid.cut'],
@@ -285,6 +287,36 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     I5.previewFx.cut = 0.74;
     syncFx();
     o.s11Reapply = [gtsEngine.getPreviewParam('acid.cut'), ...eng.map(x => x.getPreviewParam('acid.cut'))];
+    // S11c — même priorité locale pour la résonance, puis réhydratation :
+    // l'override local doit survivre au remplacement des moteurs tant que la
+    // macro globale ne change pas.
+    I5.previewFx.res = 0.76;
+    syncFx();
+    v3DualCommit(dualAId, 'acid.res', 0.88);
+    const s11ResBeforeHydrate = {
+      descriptorA: S.v3instances.find(x => x.instanceId === dualAId).params['acid.res'],
+      engineA: V3DUAL.manager.get(dualAId).engine.getParam('acid.res'),
+      previewGts: gtsEngine.getPreviewParam('acid.res'),
+      previewA: V3DUAL.manager.get(dualAId).engine.getPreviewParam('acid.res'),
+      previewB: V3DUAL.manager.get(dualBId).engine.getPreviewParam('acid.res')
+    };
+    const rehydrated = v3DualHydrate();
+    const rehydratedGts = i5Engine();
+    const rehydratedA = V3DUAL.manager.get(dualAId).engine;
+    const rehydratedB = V3DUAL.manager.get(dualBId).engine;
+    const s11ResAfterHydrate = {
+      ok: rehydrated && V3DUAL.ready,
+      descriptorA: S.v3instances.find(x => x.instanceId === dualAId).params['acid.res'],
+      engineA: rehydratedA.getParam('acid.res'),
+      previewGts: rehydratedGts.getPreviewParam('acid.res'),
+      previewA: rehydratedA.getPreviewParam('acid.res'),
+      previewB: rehydratedB.getPreviewParam('acid.res')
+    };
+    // Un nouveau geste global sur res réactive ensuite la macro sur les trois.
+    I5.previewFx.res = 0.77;
+    syncFx();
+    o.s11Res = { before: s11ResBeforeHydrate, after: s11ResAfterHydrate,
+      reapply: [rehydratedGts.getPreviewParam('acid.res'), rehydratedA.getPreviewParam('acid.res'), rehydratedB.getPreviewParam('acid.res')] };
     return o;
   });
   const near = (a, b) => Math.abs(a - b) < 1e-6;
@@ -301,17 +333,35 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
   ok(sc.c6.n === 1 && sc.c6.prev === undefined && sc.c6.fx === 0.55 && near(sc.c6.res, 0.4) && near(sc.c6.i5, 0.4), 'S-IMPORT : import de preset avec moteur instancié efface l’overlay ciblé');
   ok(near(sc.c7.dualBefore[0], 0.21) && near(sc.c7.dualBefore[1], 0.84) && near(sc.c7.dualAfter[0], 0.21) && near(sc.c7.dualAfter[1], 0.84) && sc.c7.gts < 0.2,
     'S-DUAL : un CC sur le moteur GTS ne modifie pas les deux Acid Dual (A/B indépendants)');
-  ok(sc.s11.overlayBefore.every(v => near(v, 0.73)) &&
-      near(sc.s11.descriptorA, 0.91) && near(sc.s11.engineA, 0.91) &&
-      near(sc.s11.descriptorB, 0.32) && near(sc.s11.engineB, 0.32) &&
-      sc.s11.previewGts === 0.73 && sc.s11.previewA === undefined && sc.s11.previewB === 0.73 &&
-      sc.s11.gtsStoredAfter === sc.s11.gtsStoredBefore && sc.s11.globalPreview === 0.73 &&
-      sc.s11.rows.length === 2 &&
-      sc.s11.rows.some(row => row.includes('Valeurs persistantes effectives')) &&
-      sc.s11.rows.some(row => row.includes('Aperçu FX actif')),
-    'S11 : écriture persistante A efface seulement son overlay ; B et GTS restent sous aperçu, descripteurs et badges cohérents');
+  const s11Checks = {
+    overlayBefore: sc.s11.overlayBefore.every(v => near(v, 0.73)),
+    descriptorA: near(sc.s11.descriptorA, 0.91),
+    engineA: near(sc.s11.engineA, 0.91),
+    descriptorB: near(sc.s11.descriptorB, 0.32),
+    engineB: near(sc.s11.engineB, 0.32),
+    previewGts: near(sc.s11.previewGts, 0.73),
+    previewAcleared: sc.s11.previewA === undefined,
+    previewB: near(sc.s11.previewB, 0.73),
+    gtsStoredUnchanged: sc.s11.gtsStoredAfter === sc.s11.gtsStoredBefore,
+    globalPreview: near(sc.s11.globalPreview, 0.73),
+    twoRows: sc.s11.rows.length === 2,
+    badgeA: sc.s11.rows.some(row => row.includes('Valeurs persistantes effectives')),
+    badgeB: sc.s11.rows.some(row => row.includes('Aperçu FX actif'))
+  };
+  ok(Object.values(s11Checks).every(Boolean),
+    'S11 : écriture persistante A efface seulement son overlay ; B et GTS restent sous aperçu, descripteurs et badges cohérents — ' + JSON.stringify({checks:s11Checks,state:sc.s11}));
   ok(sc.s11Reapply.every(v => near(v, 0.74)),
     'S11b : un nouveau geste global réactive la macro sur GTS, A et B après l’override local volatil');
+  ok(sc.s11Res.before.previewGts === 0.76 && sc.s11Res.before.previewA === undefined &&
+      sc.s11Res.before.previewB === 0.76 && near(sc.s11Res.before.descriptorA, 0.88) &&
+      near(sc.s11Res.before.engineA, 0.88),
+    'S11c : une écriture persistante locale sur la résonance efface uniquement le preview A');
+  ok(sc.s11Res.after.ok && near(sc.s11Res.after.descriptorA, 0.88) &&
+      near(sc.s11Res.after.engineA, 0.88) && sc.s11Res.after.previewGts === 0.76 &&
+      sc.s11Res.after.previewA === undefined && sc.s11Res.after.previewB === 0.76,
+    'S11d : la priorité locale de résonance survit à la réhydratation Dual Acid');
+  ok(sc.s11Res.reapply.every(v => near(v, 0.77)),
+    'S11e : un nouveau geste global réactive la macro de résonance sur GTS, A et B');
   ok(errors.length === 0, 'aucune erreur JavaScript' + (errors.length ? ' : ' + errors.join(' | ') : ''));
   await browser.close();
   console.log(fail ? fail + ' échec(s) sur ' + (pass + fail) : 'tout est vert (' + pass + ')');
