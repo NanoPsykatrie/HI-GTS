@@ -56,7 +56,7 @@ function v3DualHasAcid() {
 function v3DualApplyPreviewFx() {
   if (!V3DUAL.ready || !V3DUAL.manager) return false;
   const patch = {};
-  const cut = Number(fx.cut), res = Number(fx.res);
+  const cut = Number(I5.previewFx.cut), res = Number(I5.previewFx.res);
   if (Number.isFinite(cut)) patch['acid.cut'] = Math.abs(cut - 0.5) < 1e-8 ? null : cut;
   if (Number.isFinite(res)) patch['acid.res'] = Math.abs(res - 0.55) < 1e-8 ? null : res;
   V3DUAL.manager.list().forEach(host => {
