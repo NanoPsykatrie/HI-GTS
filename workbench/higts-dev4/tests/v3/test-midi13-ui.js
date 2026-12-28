@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 const { load, FILES } = require('./load.js');
-const { GTS3 } = load({ files: FILES.concat(['src/synth3.js']) });
+const { GTS3 } = load({ files: FILES.concat(['src/synth3.js', 'src/ui8-midi13.js']) });
 const U = GTS3.Midi13UI;
 let pass = 0, fail = 0;
 const ok = (v, label) => { if (v) { pass++; console.log('ok   ', label); } else { fail++; console.error('FAIL ', label); } };
