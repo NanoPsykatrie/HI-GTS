@@ -82,9 +82,12 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     // Une écriture Dual en V2 reste persistée/appliquée au moteur, sans muter S11/GTS.
     const v2EditEngine = V3DUAL.manager.get(bId).engine;
     let v2ClearCalls = 0;
-    const originalClearPreview = v2EditEngine.clearPreviewParam.bind(v2EditEngine);
-    v2EditEngine.clearPreviewParam = (...args) => { v2ClearCalls++; return originalClearPreview(...args); };
+    const v2OriginalClears = [a, v2EditEngine].map(engine => engine.clearPreviewParam.bind(engine));
+    [a, v2EditEngine].forEach((engine, index) => {
+      engine.clearPreviewParam = (...args) => { v2ClearCalls++; return v2OriginalClears[index](...args); };
+    });
     const overridesBeforeV2Edit = Array.from(V3DUAL.previewOverrides).sort();
+    const lastBeforeV2Edit = { ...V3DUAL.previewFxLast };
     v3DualCommit(bId, 'acid.cut', 0.84);
     const v2DualEdit = {
       stored: S.v3instances.find(x => x.instanceId === bId).params['acid.cut'],
@@ -92,7 +95,8 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       overrides: Array.from(V3DUAL.previewOverrides).sort(),
       hasBOverride: V3DUAL.previewOverrides.has(bId + '|acid.cut'),
       clearCalls: v2ClearCalls,
-      overridesUnchanged: JSON.stringify(overridesBeforeV2Edit) === JSON.stringify(Array.from(V3DUAL.previewOverrides).sort())
+      overridesUnchanged: JSON.stringify(overridesBeforeV2Edit) === JSON.stringify(Array.from(V3DUAL.previewOverrides).sort()),
+      previewFxLastUnchanged: JSON.stringify(lastBeforeV2Edit) === JSON.stringify(V3DUAL.previewFxLast)
     };
 
     $('i5snd').value = 'gts';
@@ -114,8 +118,12 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     // Cas différé : mise en file en GTS, puis passage V2 avant le flush RAF.
     const delayedEngine = V3DUAL.manager.get(bId).engine;
     let delayedClearCalls = 0;
-    const delayedOriginalClear = delayedEngine.clearPreviewParam.bind(delayedEngine);
-    delayedEngine.clearPreviewParam = (...args) => { delayedClearCalls++; return delayedOriginalClear(...args); };
+    const delayedOriginalClears = [a, delayedEngine].map(engine => engine.clearPreviewParam.bind(engine));
+    [a, delayedEngine].forEach((engine, index) => {
+      engine.clearPreviewParam = (...args) => { delayedClearCalls++; return delayedOriginalClears[index](...args); };
+    });
+    const delayedOverridesBefore = Array.from(V3DUAL.previewOverrides).sort();
+    const delayedLastBefore = { ...V3DUAL.previewFxLast };
     v3DualUpdate(bId, 'acid.res', 0.66);
     $('i5snd').value = 'v2';
     $('i5snd').dispatchEvent(new Event('change', { bubbles: true }));
@@ -124,16 +132,66 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       stored: S.v3instances.find(x => x.instanceId === bId).params['acid.res'],
       runtime: delayedEngine.getParam('acid.res'),
       hasOverride: V3DUAL.previewOverrides.has(bId + '|acid.res'),
-      clearCalls: delayedClearCalls
+      clearCalls: delayedClearCalls,
+      overridesUnchanged: JSON.stringify(delayedOverridesBefore) === JSON.stringify(Array.from(V3DUAL.previewOverrides).sort()),
+      previewFxLastUnchanged: JSON.stringify(delayedLastBefore) === JSON.stringify(V3DUAL.previewFxLast)
     };
     $('i5snd').value = 'gts';
     $('i5snd').dispatchEvent(new Event('change', { bubbles: true }));
     const delayedBack = { preview: delayedEngine.getPreviewParam('acid.res') };
 
+    // Trois cycles successifs GTS → V2 → GTS : les états GTS latents restent stables.
+    const cycles = [];
+    for (let cycle = 0; cycle < 3; cycle++) {
+      const cycleLast = JSON.stringify(V3DUAL.previewFxLast);
+      const cycleOverrides = JSON.stringify(Array.from(V3DUAL.previewOverrides).sort());
+      $('i5snd').value = 'v2';
+      $('i5snd').dispatchEvent(new Event('change', { bubbles: true }));
+      cycles.push({
+        v2: I5.snd === 'v2',
+        lastStable: cycleLast === JSON.stringify(V3DUAL.previewFxLast),
+        overridesStable: cycleOverrides === JSON.stringify(Array.from(V3DUAL.previewOverrides).sort())
+      });
+      $('i5snd').value = 'gts';
+      $('i5snd').dispatchEvent(new Event('change', { bubbles: true }));
+      cycles[cycles.length - 1].backToGts = I5.snd === 'gts';
+      cycles[cycles.length - 1].localPriorityA = V3DUAL.manager.get(aId).engine.getPreviewParam('acid.cut') === undefined;
+      cycles[cycles.length - 1].globalMacroB = V3DUAL.manager.get(bId).engine.getPreviewParam('acid.cut') === 0.73;
+    }
+
+    // Contrôle du véritable callback RAF : callback capturé en GTS, exécuté après passage V2.
+    await new Promise(resolve => setTimeout(resolve, 30));
+    const nativeRaf = window.requestAnimationFrame;
+    const rafCallbacks = [];
+    window.requestAnimationFrame = callback => { rafCallbacks.push(callback); return rafCallbacks.length; };
+    let rafClearCalls = 0;
+    const rafOriginalClears = [a, b].map(engine => engine.clearPreviewParam.bind(engine));
+    [a, b].forEach((engine, index) => {
+      engine.clearPreviewParam = (...args) => { rafClearCalls++; return rafOriginalClears[index](...args); };
+    });
+    const rafLastBefore = { ...V3DUAL.previewFxLast };
+    const rafOverridesBefore = Array.from(V3DUAL.previewOverrides).sort();
+    v3DualUpdate(bId, 'acid.res', 0.69);
+    const rafScheduled = rafCallbacks.length > 0;
+    $('i5snd').value = 'v2';
+    $('i5snd').dispatchEvent(new Event('change', { bubbles: true }));
+    rafCallbacks.splice(0).forEach(callback => callback(performance.now()));
+    window.requestAnimationFrame = nativeRaf;
+    const rafV2 = {
+      scheduled: rafScheduled,
+      stored: S.v3instances.find(x => x.instanceId === bId).params['acid.res'],
+      runtime: b.getParam('acid.res'),
+      clearCalls: rafClearCalls,
+      overridesUnchanged: JSON.stringify(rafOverridesBefore) === JSON.stringify(Array.from(V3DUAL.previewOverrides).sort()),
+      previewFxLastUnchanged: JSON.stringify(rafLastBefore) === JSON.stringify(V3DUAL.previewFxLast)
+    };
+    $('i5snd').value = 'gts';
+    $('i5snd').dispatchEvent(new Event('change', { bubbles: true }));
+
     return {
       hydrated, ids, gtsBefore, dualBefore, lastBefore, overridesBefore,
       afterSwitch, gtsCreatedInV2Preview, hydratedInV2, v2DualPreviews, v2Slider, v2DualEdit, returned,
-      delayedV2, delayedBack,
+      delayedV2, delayedBack, cycles, rafV2,
       fxProjectField: Object.prototype.hasOwnProperty.call(GTS3.toProject(S), 'fx')
     };
   });
@@ -154,16 +212,21 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
      r.v2Slider.gtsCut === undefined && Math.abs(r.v2Slider.master - 0.41) < 1e-8,
      'Le slider en V2 écrit fx.cut seulement, sans toucher previewFx ni le master preview');
   ok(r.v2DualEdit.stored === 0.84 && r.v2DualEdit.runtime === 0.84 &&
-     r.v2DualEdit.clearCalls === 0 && !r.v2DualEdit.hasBOverride && r.v2DualEdit.overridesUnchanged,
+     r.v2DualEdit.clearCalls === 0 && !r.v2DualEdit.hasBOverride && r.v2DualEdit.overridesUnchanged && r.v2DualEdit.previewFxLastUnchanged,
      'Une écriture persistante Dual en V2 met à jour S et le moteur sans effacer de preview ni muter S11');
   ok(r.delayedV2.stored === 0.66 && r.delayedV2.runtime === 0.66 &&
-     !r.delayedV2.hasOverride && r.delayedV2.clearCalls === 0 && r.delayedBack.preview === 0.76,
+     !r.delayedV2.hasOverride && r.delayedV2.clearCalls === 0 && r.delayedV2.overridesUnchanged && r.delayedV2.previewFxLastUnchanged && r.delayedBack.preview === 0.76,
      'Un flush différé après GTS → V2 applique la valeur persistante sans toucher S11, puis la macro latente revient en GTS');
   ok(r.returned.mode === 'gts' && r.returned.slider === 73 && r.returned.gtsCut === 0.73 &&
      r.returned.originalA === undefined && r.returned.originalB === 0.73,
      'V2 → GTS réapplique la macro globale même après une écriture Dual en V2, tout en conservant la priorité locale de A');
   ok(r.returned.last === r.lastBefore && r.returned.overrides.includes(r.ids[0] + '|acid.cut'),
      'Le retour GTS ne réinitialise ni previewFxLast ni les overrides S11');
+  ok(r.cycles.length === 3 && r.cycles.every(c => c.v2 && c.lastStable && c.overridesStable && c.backToGts && c.localPriorityA && c.globalMacroB),
+     'Trois cycles GTS → V2 → GTS conservent les états latents et la priorité locale Acid A');
+  ok(r.rafV2.scheduled && r.rafV2.stored === 0.69 && r.rafV2.runtime === 0.69 &&
+     r.rafV2.clearCalls === 0 && r.rafV2.overridesUnchanged && r.rafV2.previewFxLastUnchanged,
+     'Le callback requestAnimationFrame réellement capturé en GTS puis exécuté en V2 applique la valeur sans muter S11');
   ok(r.fxProjectField === false, 'Le FX legacy V2 reste un état runtime non sérialisé par le contrat projet actuel');
 
   ok(errors.length === 0, 'aucune erreur JavaScript' + (errors.length ? ' : ' + errors.join(' | ') : ''));
