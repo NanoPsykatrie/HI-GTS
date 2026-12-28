@@ -101,7 +101,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     return {
       sameEngine: I5.eng === engine,
       mode: I5.snd,
-      before, afterBlocked, afterLearn, learned, learnCleared: I5.learn === null,
+      before, afterBlocked, afterLearn, learned, learnedValue, learnCleared: I5.learn === null,
       v2Cut: fx.cut, previewCut: I5.previewFx.cut,
       logHasEvents: I5.log.length >= 8
     };
@@ -109,7 +109,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
   const unchangedCalls = x => ['trigger','on','off','cc','bend','allOff'].every(k => x.before[k] === x.afterBlocked[k]);
   ok(existing.sameEngine && existing.mode === 'v2', 'F1-1 : le moteur GTS préexistant reste le même après bascule en V2');
   ok(unchangedCalls(existing), 'F1-2 : pad, Note-On/Off, CC, Pitch Bend et All Notes Off ne pilotent pas un moteur GTS déjà créé en V2');
-  ok(existing.learned !== undefined && existing.learnCleared &&
+  ok(existing.learned === existing.learnedValue && existing.learnCleared &&
       ['trigger','on','off','cc','bend','allOff'].every(k => existing.afterBlocked[k] === existing.afterLearn[k]),
     'F1-3 : Learn apprend le CC en V2 sans appeler les méthodes audio du moteur GTS');
   ok(existing.v2Cut === 0.66 && existing.previewCut === 0.5,
