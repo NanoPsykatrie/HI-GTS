@@ -56,8 +56,19 @@ function v3DualHasAcid() {
 }
 
 /* Les macros d'écoute sont appliquées au runtime Dual Acid sans modifier les descripteurs persistés. */
+/* H2 : retire les overlays des instances Dual SANS toucher aux exceptions locales (previewSuppressed) ni à previewLast. */
+function v3DualClearPreviewOverlays() {
+  if (!V3DUAL.ready || !V3DUAL.manager) return false;
+  V3DUAL.manager.list().forEach(host => {
+    const live = V3DUAL.manager.get(host.instanceId), engine = live && live.engine;
+    if (engine && typeof engine.setPreviewParams === 'function') engine.setPreviewParams({ 'acid.cut': null, 'acid.res': null });
+  });
+  v3DualRefreshPreviewBadges();
+  return true;
+}
 function v3DualApplyPreviewFx() {
   if (!V3DUAL.ready || !V3DUAL.manager) return false;
+  if (typeof I5 !== 'undefined' && I5.snd !== 'gts') return false;   // H2 : en mode V2 aucun overlay GTS/Dual
   const patch = {};
   const cut = Number(I5.previewFx.cut), res = Number(I5.previewFx.res);
   if (Number.isFinite(cut)) patch['acid.cut'] = Math.abs(cut - 0.5) < 1e-8 ? null : cut;

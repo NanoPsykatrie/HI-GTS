@@ -134,7 +134,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     engine.dispose();
 
     // Même contrat sur les deux moteurs réels du runtime Dual Acid.
-    S.v3instances = []; S.v3tracks = []; I5.snd = 'v2';
+    S.v3instances = []; S.v3tracks = []; I5.snd = 'gts';   /* H2 : les overlays Dual n'existent qu'en mode GTS */
     v3DualCreatePair();
     const dualHydrated = v3DualHydrate();
     const dualEngines = V3DUAL.manager.list().map(host => V3DUAL.manager.get(host.instanceId).engine);

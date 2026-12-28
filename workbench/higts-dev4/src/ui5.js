@@ -117,7 +117,7 @@ function i5ApplyPreviewVolume() {
   I5.previewVol = value;
 }
 function i5ApplyPreviewOverlays() {
-  if (!ac || !I5.eng) return;
+  if (!ac || !I5.eng || I5.snd !== 'gts') return;   // H2 : en mode V2 aucun overlay GTS n'est appliqué
   const patch = i5PreviewPatch();
   if (typeof I5.eng.setPreviewParams === 'function') { I5.eng.setPreviewParams(patch); return; }
   I5_PREVIEW_IDS.forEach(([id]) => {
@@ -129,9 +129,31 @@ function i5ApplyPreviewOverlays() {
 }
 // Compatibilité pour les éventuels outils externes qui appelaient l'ancien nom.
 function i5ApplyPreviewFx() { i5ApplyPreviewVolume(); i5ApplyPreviewOverlays(); }
+/* H2 — isolation V2 / GTS. Le même curseur #cut/#res/#dly/#vol pilote UN seul modèle selon le mode :
+   GTS -> I5.previewFx (overlays volatils) ; V2 -> fx (état historique). Au passage GTS -> V2 les overlays actifs sont
+   retirés des moteurs (I5.previewFx, valeurs persistantes, exceptions locales Dual et previewLast sont conservés) ;
+   au retour V2 -> GTS les macros légitimes sont réappliquées (les exceptions locales continuent de les masquer). */
+function i5ClearPreviewOverlays() {
+  const patch = {}; I5_PREVIEW_IDS.forEach(([id]) => { patch[id] = null; });
+  if (I5.eng && typeof I5.eng.setPreviewParams === 'function') I5.eng.setPreviewParams(patch);
+  if (typeof v3DualClearPreviewOverlays === 'function') v3DualClearPreviewOverlays();
+}
+function i5SyncFxSliders() {
+  const src = I5.snd === 'gts' ? I5.previewFx : fx;
+  ['cut', 'res', 'dly', 'vol'].forEach(k => {
+    const el = $(k), rd = $(k + 'V'), v = Math.round(Number(src[k]) * 100);
+    if (el && Number.isFinite(v)) el.value = String(v);
+    if (rd && Number.isFinite(v)) rd.textContent = v + ' %';
+  });
+}
 const i5PreviousSyncFx = syncFx;
 syncFx = function () {
   i5PreviousSyncFx();
+  const gts = I5.snd === 'gts';
+  if (I5.fxMode !== undefined && I5.fxMode !== gts) { if (!gts) i5ClearPreviewOverlays(); i5SyncFxSliders(); }
+  else if (I5.fxMode === undefined && !gts) i5ClearPreviewOverlays();
+  I5.fxMode = gts;
+  if (!gts) return;
   i5ApplyPreviewVolume();
   i5ApplyPreviewOverlays();
   if (typeof v3DualApplyPreviewFx === 'function') v3DualApplyPreviewFx();
@@ -190,9 +212,11 @@ function i5LinkAcidFxFromSynth(id, value) {
   const neutral = key === 'cut' ? 0.5 : key === 'res' ? 0.55 : 0.25;
   I5.previewFx[key] = neutral;
   if (I5.eng && typeof I5.eng.clearPreviewParam === 'function') I5.eng.clearPreviewParam(id);
-  const slider = $(key), readout = $(key + 'V');
-  if (slider) slider.value = String(Math.round(neutral * 100));
-  if (readout) readout.textContent = Math.round(neutral * 100) + ' %';
+  if (I5.snd === 'gts') {   // H2 : en mode V2 les curseurs affichent fx, on n'y touche pas
+    const slider = $(key), readout = $(key + 'V');
+    if (slider) slider.value = String(Math.round(neutral * 100));
+    if (readout) readout.textContent = Math.round(neutral * 100) + ' %';
+  }
   syncFx();
 }
 
@@ -232,7 +256,7 @@ function i5Panel() {
   const tabs = h('div', { class: 'i5tabs', role: 'tablist' }, I5_GROUPS.map(g => h('button', { class: 'btn sm', type: 'button', role: 'tab', 'aria-pressed': String(I5.tab === g), 'data-tab': g, text: groups[g][0].groupName, onclick: () => { I5.tab = g; i5Panel(); } })));
   const knobs = h('div', { class: 'i5g' }, groups[I5.tab].map(i5Knob));
   const skinSel = h('select', { id: 'i5skin-sel', 'aria-label': 'Skin de l\'interface', onchange: e => i5Skin(e.target.value) }, Object.keys(I5_SKINS).map(k => h('option', { value: k, text: I5_SKINS[k].name, selected: (document.documentElement.getAttribute('data-skin') || 'atelier') === k ? '' : null })));
-  const sndSel = h('select', { id: 'i5snd', 'aria-label': 'Moteur son', onchange: e => { I5.snd = e.target.value; i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params }); } }, [['gts', 'GTS Synth (synthèse pure)'], ['v2', 'Simple (V2, comme avant)']].map(([v, t]) => h('option', { value: v, text: t, selected: I5.snd === v ? '' : null })));
+  const sndSel = h('select', { id: 'i5snd', 'aria-label': 'Moteur son', onchange: e => { I5.snd = e.target.value; i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params }); syncFx(); } }, [['gts', 'GTS Synth (synthèse pure)'], ['v2', 'Simple (V2, comme avant)']].map(([v, t]) => h('option', { value: v, text: t, selected: I5.snd === v ? '' : null })));
   const pad = (txt, fn) => h('button', { class: 'btn sm', type: 'button', text: txt, onclick: () => { initAudio(); ac.resume(); const e = i5Engine(); fn(e, ac.currentTime + .02); } });
   const ev = o => Object.assign({ vel: 110, dur: 4, n: 0 }, o);
   sec.append(

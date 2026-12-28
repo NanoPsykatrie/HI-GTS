@@ -51,7 +51,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     'Les macros « Son de l’écoute » restent isolées de l’état FX historique V2');
 
   const dual = await page.evaluate(() => {
-    I5.snd = 'v2';
+    I5.snd = 'gts';   // H2 : les overlays Dual n'existent qu'en mode GTS (l'ancien bloc validait à tort des overlays en mode V2)
     S.v3instances = []; S.v3tracks = [];
     v3DualCreatePair();
     const hydrated = v3DualHydrate();
@@ -76,6 +76,17 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     'Cutoff/Résonance globaux appliqués en surcouche aux deux instances Dual Acid');
   ok(Math.abs(dual.previewVolume - 0.29) < 1e-8 && dual.runtimeOutputUsesPreviewBus,
     'Volume global appliqué au master commun des instances Dual Acid');
+
+  // H2 : en mode V2 aucun overlay GTS/Dual n'est appliqué, les macros du modèle restent intactes.
+  const v2 = await page.evaluate(() => {
+    I5.snd = 'v2'; syncFx();
+    const engines = V3DUAL.manager.list().map(h => V3DUAL.manager.get(h.instanceId).engine);
+    I5.previewFx.cut = 0.61; syncFx();
+    return { prev: engines.map(e => [e.getPreviewParam('acid.cut'), e.getPreviewParam('acid.res')]), gts: ['acid.cut', 'acid.res', 'lead.dly'].map(i => i5Engine().getPreviewParam(i)),
+      model: I5.previewFx.cut, applied: v3DualApplyPreviewFx() };
+  });
+  ok(v2.prev.every(p => p[0] === undefined && p[1] === undefined) && v2.gts.every(x => x === undefined) && v2.applied === false && v2.model === 0.61,
+    'Mode V2 : aucun overlay GTS ni Dual appliqué, même si le modèle de macros change (contrat H2)');
 
   ok(errors.length === 0, 'aucune erreur JavaScript' + (errors.length ? ' : ' + errors.join(' | ') : ''));
   try { if (V3DUAL.manager) V3DUAL.manager.dispose(); } catch (e) {}
