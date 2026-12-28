@@ -5057,14 +5057,14 @@ function i5PreviewPatch() {
   return patch;
 }
 function i5ApplyPreviewVolume() {
-  if (!ac) return;
+  if (!ac || I5.snd !== 'gts') return;
   const master = i5EnsurePreviewBus(), value = Number(I5.previewFx.vol);
   if (!Number.isFinite(value) || I5.previewVol === value) return;
   master.gain.value = value;
   I5.previewVol = value;
 }
 function i5ApplyPreviewOverlays() {
-  if (!ac || !I5.eng) return;
+  if (!ac || !I5.eng || I5.snd !== 'gts') return;
   const patch = i5PreviewPatch();
   if (typeof I5.eng.setPreviewParams === 'function') { I5.eng.setPreviewParams(patch); return; }
   I5_PREVIEW_IDS.forEach(([id]) => {
@@ -5076,9 +5076,38 @@ function i5ApplyPreviewOverlays() {
 }
 // Compatibilité pour les éventuels outils externes qui appelaient l'ancien nom.
 function i5ApplyPreviewFx() { i5ApplyPreviewVolume(); i5ApplyPreviewOverlays(); }
+/* S12: retirer les overlays effectifs à l'entrée en V2 sans effacer les macros latentes,
+   previewFxLast ni les priorités locales S11. Le retour en GTS les réappliquera. */
+function i5ClearPreviewOverlays() {
+  const clear = engine => {
+    if (!engine || typeof engine.clearPreviewParam !== 'function') return;
+    I5_PREVIEW_IDS.forEach(([id]) => engine.clearPreviewParam(id));
+  };
+  clear(I5.eng);
+  if (typeof V3DUAL !== 'undefined' && V3DUAL.manager && !V3DUAL.manager.disposed) {
+    V3DUAL.manager.list().forEach(host => {
+      const live = V3DUAL.manager.get(host.instanceId);
+      clear(live && live.engine);
+    });
+  }
+}
+function i5SetSoundMode(mode) {
+  if (mode !== 'gts' && mode !== 'v2') return;
+  const previous = I5.snd;
+  I5.snd = mode;
+  if (previous === 'gts' && mode === 'v2') i5ClearPreviewOverlays();
+  i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params });
+  ['cut', 'res', 'dly', 'vol'].forEach(key => {
+    const slider = $(key);
+    const state = mode === 'gts' ? I5.previewFx : fx;
+    if (slider && Number.isFinite(Number(state[key]))) slider.value = String(Math.round(Number(state[key]) * 100));
+  });
+  syncFx();
+}
 const i5PreviousSyncFx = syncFx;
 syncFx = function () {
   i5PreviousSyncFx();
+  if (I5.snd !== 'gts') return;
   i5ApplyPreviewVolume();
   i5ApplyPreviewOverlays();
   if (typeof v3DualApplyPreviewFx === 'function') v3DualApplyPreviewFx();
@@ -5134,6 +5163,7 @@ function i5LinkAcidFxFromSynth(id, value) {
   if (!key) return;
   // A-efface : une écriture persistante gagne la priorité et efface uniquement
   // l'overlay du paramètre concerné ; elle ne transforme jamais le potard en FX.
+  if (I5.snd !== 'gts') return;
   const neutral = key === 'cut' ? 0.5 : key === 'res' ? 0.55 : 0.25;
   I5.previewFx[key] = neutral;
   if (I5.eng && typeof I5.eng.clearPreviewParam === 'function') I5.eng.clearPreviewParam(id);
@@ -5179,7 +5209,7 @@ function i5Panel() {
   const tabs = h('div', { class: 'i5tabs', role: 'tablist' }, I5_GROUPS.map(g => h('button', { class: 'btn sm', type: 'button', role: 'tab', 'aria-pressed': String(I5.tab === g), 'data-tab': g, text: groups[g][0].groupName, onclick: () => { I5.tab = g; i5Panel(); } })));
   const knobs = h('div', { class: 'i5g' }, groups[I5.tab].map(i5Knob));
   const skinSel = h('select', { id: 'i5skin-sel', 'aria-label': 'Skin de l\'interface', onchange: e => i5Skin(e.target.value) }, Object.keys(I5_SKINS).map(k => h('option', { value: k, text: I5_SKINS[k].name, selected: (document.documentElement.getAttribute('data-skin') || 'atelier') === k ? '' : null })));
-  const sndSel = h('select', { id: 'i5snd', 'aria-label': 'Moteur son', onchange: e => { I5.snd = e.target.value; i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params }); } }, [['gts', 'GTS Synth (synthèse pure)'], ['v2', 'Simple (V2, comme avant)']].map(([v, t]) => h('option', { value: v, text: t, selected: I5.snd === v ? '' : null })));
+  const sndSel = h('select', { id: 'i5snd', 'aria-label': 'Moteur son', onchange: e => i5SetSoundMode(e.target.value) }, [['gts', 'GTS Synth (synthèse pure)'], ['v2', 'Simple (V2, comme avant)']].map(([v, t]) => h('option', { value: v, text: t, selected: I5.snd === v ? '' : null })));
   const pad = (txt, fn) => h('button', { class: 'btn sm', type: 'button', text: txt, onclick: () => { initAudio(); ac.resume(); const e = i5Engine(); fn(e, ac.currentTime + .02); } });
   const ev = o => Object.assign({ vel: 110, dur: 4, n: 0 }, o);
   sec.append(
@@ -5326,7 +5356,7 @@ if (typeof GTS3.initGhiUI === 'function' && GTS3.ghi) GTS3.initGhiUI(GTS3.ghi);
 /* HI-GTS P0/P1 — intégration runtime Dual Acid dans le scheduler historique.
    Les pistes V3 Acid revendiquées sont jouées par leurs instances propres.
    Les autres rôles restent sur le chemin V2/GTS Synth existant. */
-const V3DUAL = { manager: null, dirty: true, ready: false, panel: null, error: null, pending: new Map(), frame: 0 };
+const V3DUAL = { manager: null, dirty: true, ready: false, panel: null, error: null, pending: new Map(), frame: 0, previewOverrides: new Set(), previewFxLast: Object.create(null) };
 
 function v3DualManager() {
   if (!ac) initAudio();
@@ -5379,18 +5409,40 @@ function v3DualHasAcid() {
 
 /* Les macros d'écoute sont appliquées au runtime Dual Acid sans modifier les descripteurs persistés. */
 function v3DualApplyPreviewFx() {
-  if (!V3DUAL.ready || !V3DUAL.manager) return false;
+  if (typeof I5 === 'undefined' || I5.snd !== 'gts' || !V3DUAL.ready || !V3DUAL.manager) return false;
   const patch = {};
   const cut = Number(I5.previewFx.cut), res = Number(I5.previewFx.res);
   if (Number.isFinite(cut)) patch['acid.cut'] = Math.abs(cut - 0.5) < 1e-8 ? null : cut;
   if (Number.isFinite(res)) patch['acid.res'] = Math.abs(res - 0.55) < 1e-8 ? null : res;
+
+  // Une écriture persistante locale masque la macro globale pour cette instance
+  // et ce paramètre. Un nouveau geste global (valeur différente, neutre compris)
+  // réactive la macro sur toutes les instances : l'override reste volatile.
+  Object.keys(patch).forEach(id => {
+    const previous = V3DUAL.previewFxLast[id];
+    const wanted = patch[id];
+    if (previous === undefined || previous !== wanted) {
+      for (const token of Array.from(V3DUAL.previewOverrides)) {
+        if (token.endsWith('|' + id)) V3DUAL.previewOverrides.delete(token);
+      }
+    }
+    V3DUAL.previewFxLast[id] = wanted;
+  });
+
   V3DUAL.manager.list().forEach(host => {
     const live = V3DUAL.manager.get(host.instanceId);
     const engine = live && live.engine;
     if (!engine || typeof engine.setPreviewParam !== 'function') return;
-    if (typeof engine.setPreviewParams === 'function') { engine.setPreviewParams(patch); return; }
+    const localPatch = {};
     Object.keys(patch).forEach(id => {
-      const current = engine.getPreviewParam(id), wanted = patch[id];
+      const token = host.instanceId + '|' + id;
+      if (V3DUAL.previewOverrides.has(token)) {
+        if (engine.getPreviewParam(id) !== undefined) engine.clearPreviewParam(id);
+      } else localPatch[id] = patch[id];
+    });
+    if (typeof engine.setPreviewParams === 'function') { engine.setPreviewParams(localPatch); return; }
+    Object.keys(localPatch).forEach(id => {
+      const current = engine.getPreviewParam(id), wanted = localPatch[id];
       if (wanted === null) { if (current !== undefined) engine.clearPreviewParam(id); }
       else if (current !== wanted) engine.setPreviewParam(id, wanted);
     });
@@ -5561,8 +5613,17 @@ function v3DualFlushPending() {
   if (!V3DUAL.ready || !V3DUAL.manager) return;
   batch.forEach(item => {
     if (item.kind === 'gain') V3DUAL.manager.setGain(item.instanceId, item.value);
-    else V3DUAL.manager.setParam(item.instanceId, item.key, item.value);
+    else {
+      if (item.key === 'acid.cut' || item.key === 'acid.res') {
+        const token = item.instanceId + '|' + item.key;
+        V3DUAL.previewOverrides.add(token);
+        const live = V3DUAL.manager.get(item.instanceId);
+        if (live && live.engine && typeof live.engine.clearPreviewParam === 'function') live.engine.clearPreviewParam(item.key);
+      }
+      V3DUAL.manager.setParam(item.instanceId, item.key, item.value);
+    }
   });
+  v3DualRender();
 }
 
 function v3DualUpdate(instanceId, key, value) {
@@ -5779,7 +5840,7 @@ function bindPanels(){
   $('undo').onclick=undo;$('redo').onclick=redo;
   $('bars').onchange=updCycle;
   $('evoAmt').oninput=e=>{S.evo.amt=+e.target.value/100;$('evoAmtV').textContent=e.target.value+" %";changed();};
-  ['cut','res','dly','vol'].forEach(k=>{$(k).value=Math.round(fx[k]*100);$(k).oninput=e=>{const v=+e.target.value/100;if(typeof I5!=='undefined'&&I5.previewFx)I5.previewFx[k]=v;syncFx();};}); /*V3 preview A-efface: macros isolées de l'état FX V2, overlays volatils GTS/Dual uniquement.*/
+  ['cut','res','dly','vol'].forEach(k=>{const target=typeof I5!=='undefined'&&I5.snd==='gts'?I5.previewFx:fx;$(k).value=Math.round(target[k]*100);$(k).oninput=e=>{const v=+e.target.value/100;const state=typeof I5!=='undefined'&&I5.snd==='gts'?I5.previewFx:fx;state[k]=v;syncFx();};}); /*S12: les sliders pilotent les overlays volatils en GTS, les FX legacy en V2. fx reste un état runtime non sérialisé du projet.*/
   $('expMid').onclick=async()=>{
     const bars=$('bars').value==='cycle'?cycleBars(S):+$('bars').value;
     if(bars>256){msg("Le cycle exact dépasse 256 mesures : raccourcis une longueur de piste ou mets une piste en Mute.");return;}
