@@ -8,8 +8,16 @@ const ok = (condition, label) => { if (condition) { pass++; console.log('ok   ',
 const throws = (fn, re) => { try { fn(); return false; } catch (e) { return !re || re.test(String(e && e.message)); } };
 const M = GTS3.TrackModel;
 
-ok(M.ROLES.join() === 'kick,clap,hat,perc,acid,lead,bass,bassline,poly-synth',
-  'le modèle couvre les rôles distincts, dont BASS, BASSLINE et POLY SYNTH');
+ok(M.ROLES.join() === 'kick,bass,snare,clap,closed_hat,open_hat,shaker,tom,percussion,acid_1,acid_2,lead_1,lead_2',
+  'le modèle expose exactement les 13 identités MIDI-first canoniques');
+ok(M.LEGACY_ROLES.includes('acid') && M.LEGACY_ROLES.includes('hat') &&
+  M.sanitize([{ trackId: 'legacy-hat', instrumentId: 'legacy-hat-inst', roleId: 'hat' }]).ok,
+  'les anciens rôles restent lisibles sans migration destructive');
+const roleTracks = M.sanitize(M.ROLES.map((roleId, i) => ({ trackId: 'part-' + i, instrumentId: 'part-inst-' + i, roleId })));
+ok(roleTracks.ok && roleTracks.tracks.length === 13 && roleTracks.tracks[4].instrument.family === 'sample' &&
+  roleTracks.tracks[5].instrument.family === 'sample' && roleTracks.tracks[6].instrument.family === 'sample' &&
+  roleTracks.tracks[8].instrument.family === 'sample',
+  'les 13 rôles sont adressables et hats/shaker/percussion ont la famille sample par défaut');
 
 const track = M.create({
   trackId: 'track-acid-01', instrumentId: 'instrument-acid-01', roleId: 'acid',
