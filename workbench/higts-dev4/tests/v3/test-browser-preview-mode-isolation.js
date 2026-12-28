@@ -108,6 +108,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
   ok(r.afterSwitch.previewFx.cut === 0.73 && r.afterSwitch.previewFx.res === 0.76 &&
      r.afterSwitch.last === r.lastBefore && r.afterSwitch.overrides.includes(r.ids[0] + '|acid.cut'),
      'La transition conserve previewFx latent, previewFxLast et override local S11');
+  ok(r.gtsCreatedInV2Preview === undefined, 'La création paresseuse du moteur GTS pendant V2 n’applique aucun overlay latent');
   ok(r.hydratedInV2 && r.v2DualPreviews.length === 4 &&
      r.v2DualPreviews.every(pair => pair.every(v => v === undefined)),
      'Création et hydratation Dual Acid pendant V2 ne réappliquent aucun overlay latent');
