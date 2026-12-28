@@ -280,6 +280,11 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       globalPreview: I5.previewFx.cut,
       rows: s11Rows
     };
+    // Un nouveau geste global doit lever l'override local volatil et réappliquer
+    // la macro aux trois moteurs, sans toucher aux paramètres persistants.
+    I5.previewFx.cut = 0.74;
+    syncFx();
+    o.s11Reapply = [gtsEngine.getPreviewParam('acid.cut'), ...eng.map(x => x.getPreviewParam('acid.cut'))];
     return o;
   });
   const near = (a, b) => Math.abs(a - b) < 1e-6;
@@ -305,6 +310,8 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
       sc.s11.rows.some(row => row.includes('Valeurs persistantes effectives')) &&
       sc.s11.rows.some(row => row.includes('Aperçu FX actif')),
     'S11 : écriture persistante A efface seulement son overlay ; B et GTS restent sous aperçu, descripteurs et badges cohérents');
+  ok(sc.s11Reapply.every(v => near(v, 0.74)),
+    'S11b : un nouveau geste global réactive la macro sur GTS, A et B après l’override local volatil');
   ok(errors.length === 0, 'aucune erreur JavaScript' + (errors.length ? ' : ' + errors.join(' | ') : ''));
   await browser.close();
   console.log(fail ? fail + ' échec(s) sur ' + (pass + fail) : 'tout est vert (' + pass + ')');
