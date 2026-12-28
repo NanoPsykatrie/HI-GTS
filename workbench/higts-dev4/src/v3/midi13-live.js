@@ -54,11 +54,14 @@ GTS3.Midi13Live = (() => {
         const baseVelocity = Number(step.velocity) || 100;
         const velocity = Math.round(clamp(baseVelocity + (step.accent ? 20 : 0), 1, 127));
         const offset = clamp(Number(step.offset) || 0, -0.5, 0.5) * this.stepMs;
-        const baseAt = Math.max(now + 1, this.nextAt + offset);
+        const baseAt = this.nextAt + offset;
         const ratchets = Math.round(clamp(Number(step.ratchet) || 1, 1, 16));
         const duration = clamp(Number(step.duration) || 1, 0.01, 4096) * this.stepMs / ratchets;
         for (let r = 0; r < ratchets; r++) {
           const at = baseAt + r * this.stepMs / ratchets;
+          // Ne pas rabattre les événements en retard sur now+1 : cela ferait jouer
+          // plusieurs pas simultanément après un blocage du thread principal.
+          if (at <= now + 1) continue;
           for (const note of notes) {
             this._send([0x90 | channel, note, velocity], at);
             this._send([0x80 | channel, note, 0], at + Math.max(1, duration));
