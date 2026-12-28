@@ -9,6 +9,7 @@ on:
       - feat/drum-engines-mobile-efficiency-2026-12-25
       - feat/drum-engine-808-core-2026-12-25
       - feat/plc1-acid-disposal-report-2026-12-26
+      - fix/preview-controls-routing-2026-12-27
     paths:
       - 'workbench/higts-dev4/**'
       - 'build.js'
@@ -20,6 +21,7 @@ on:
       - integration/higts-dev3-ghi
       - feat/dual-acid-p0-p1-2026-12
       - fix/preview-controls-routing-2026-12-27
+      - fix/acid-preview-contract-a-efface-2026-12-28
       - feat/drum-engines-mobile-efficiency-2026-12-25
     paths:
       - 'workbench/higts-dev4/**'
