@@ -66,13 +66,13 @@ function midi13Init() {
     if (!midiAccess) return;
     const select = $('m13output'), previous = select.value;
     select.textContent = '';
-    const outputs = Array.from(midiAccess.outputs.values());
+    const outputs = Array.from(midiAccess.outputs.values()).filter(o => o.state !== 'disconnected');
     select.append(h('option', { value: '', text: 'Choisir une sortie MIDI…' }));
     outputs.forEach(o => select.append(h('option', { value: o.id, text: o.name || o.manufacturer || o.id })));
     if (outputs.some(o => o.id === previous)) select.value = previous;
     select.disabled = !outputs.length;
     $('m13play').disabled = !select.value;
-    if (player.running && !outputs.some(o => o.id === previous)) stopLive('Sortie MIDI déconnectée : arrêt de sécurité.');
+    if (player.running && !outputs.some(o => o.id === previous && o.state !== 'disconnected')) stopLive('Sortie MIDI déconnectée : arrêt de sécurité.');
     if (!outputs.length) status('Aucune sortie MIDI détectée.');
   }
   const render = () => {
