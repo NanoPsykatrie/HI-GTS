@@ -11,6 +11,7 @@ on:
       - feat/plc1-acid-disposal-report-2026-12-26
       - fix/preview-controls-routing-2026-12-27
       - fix/acid-preview-contract-a-efface-2026-12-28
+      - fix/acid-preview-h1-h2-2026-12-28
     paths:
       - 'workbench/higts-dev4/**'
       - 'build.js'
@@ -24,6 +25,7 @@ on:
       - fix/preview-controls-routing-2026-12-27
       - fix/acid-preview-contract-a-efface-2026-12-28
       - fix/acid-preview-h1-h2-2026-12-28
+      - fix/h1-h2-f1-f3-runtime-2026-12-28
       - feat/drum-engines-mobile-efficiency-2026-12-25
     paths:
       - 'workbench/higts-dev4/**'

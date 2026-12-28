@@ -20,10 +20,26 @@ Ce document décrit uniquement le contrat implémenté par les correctifs H1 (S1
 - Le changement de mode passe par le handler réel du sélecteur `#i5snd` (`i5SetSoundMode`). Il neutralise les aperçus volatils (overlays GTS/Dual, exceptions locales, volume de monitoring, `I5.previewFx`) sans modifier `P`, `I5.params` ni le stockage des paramètres, puis repeint les sliders selon le système actif : `fx` en V2, neutre des aperçus en GTS.
 - Un moteur GTS créé après des gestes FX V2 ne reçoit aucun preview parasite.
 
+## F1 — Entrées GTS en mode V2
+
+- En mode V2 (`I5.snd !== 'gts'`), les pads GTS ne créent ni ne déclenchent de moteur GTS.
+- En mode V2, les messages MIDI destinés au moteur GTS (Note-On, Note-Off, pitch bend, aftertouch, etc.) sont ignorés sans créer ni solliciter le moteur GTS, donc sans voix ni erreur.
+- Les CC MIDI de réglage GTS restent traités en V2 comme les potards GTS (H2) : ils mettent à jour `P` GTS, `I5.params` et `gts3-sound` sans créer de voix, sans déplacer les sliders FX et sans toucher `fx` ni les moteurs Dual.
+- En mode GTS, pads, Note-On/Note-Off et CC pilotent le moteur GTS comme auparavant.
+
+## F3 — Course entre écriture locale Dual et geste global
+
+- Le traitement différé (file `V3DUAL.pending` + `requestAnimationFrame`) est conservé.
+- Un geste global (`v3DualPurgePreviewWinners`), une neutralisation (`v3DualClearPreviewFx`) ou un changement de mode marque comme obsolètes les écritures locales encore en attente.
+- Au flush, la valeur persistante différée est toujours appliquée au moteur, mais une entrée obsolète ne recrée ni exception locale (`V3DUAL.previewWinners`) ni overlay : le geste global, le neutre ou le mode V2 postérieur prévaut.
+- Un nouvel `input`/`change` local postérieur au geste global remplace l'entrée en attente et redevient gagnant sur sa seule instance. En V2, aucune exception H1 n'est mémorisée.
+
 ## Preuves automatisées associées
 
 - `tests/v3/test-browser-preview-acid-live.js` : S11 et politique de réactivation/neutre.
-- `tests/v3/test-browser-preview-v2-isolation.js` : S12 via le sélecteur réel.
+- `tests/v3/test-browser-preview-v2-isolation.js` : S12 via le sélecteur réel, y compris création/hydratation tardive d'une paire Dual en V2.
 - `tests/v3/test-browser-preview-controls.js` : overlays GTS/Dual vérifiés en mode GTS actif.
+- `tests/v3/test-browser-preview-f1-v2-inputs.js` : pads et MIDI GTS en V2 (Note-On, Note-Off, CC) et en GTS.
+- `tests/v3/test-browser-preview-f3-gesture-race.js` : curseurs Dual réels (événements DOM `input`/`change`) contre geste global, neutre et bascule V2, flush rAF contrôlé.
 
 Ces tests sont des preuves navigateur L1 (état runtime, DOM, événements AudioParam simulés). Aucune mesure de signal, écoute humaine ou validation matérielle n'est revendiquée.
