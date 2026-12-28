@@ -1,7 +1,7 @@
 /* HI-GTS P0/P1 — intégration runtime Dual Acid dans le scheduler historique.
    Les pistes V3 Acid revendiquées sont jouées par leurs instances propres.
    Les autres rôles restent sur le chemin V2/GTS Synth existant. */
-const V3DUAL = { manager: null, dirty: true, ready: false, panel: null, error: null, pending: new Map(), frame: 0 };
+const V3DUAL = { manager: null, dirty: true, ready: false, panel: null, error: null, pending: new Map(), frame: 0, previewOverrides: new Set(), previewFxLast: Object.create(null) };
 
 function v3DualManager() {
   if (!ac) initAudio();
@@ -59,13 +59,35 @@ function v3DualApplyPreviewFx() {
   const cut = Number(I5.previewFx.cut), res = Number(I5.previewFx.res);
   if (Number.isFinite(cut)) patch['acid.cut'] = Math.abs(cut - 0.5) < 1e-8 ? null : cut;
   if (Number.isFinite(res)) patch['acid.res'] = Math.abs(res - 0.55) < 1e-8 ? null : res;
+
+  // Une écriture persistante locale masque la macro globale pour cette instance
+  // et ce paramètre. Un nouveau geste global (valeur différente, neutre compris)
+  // réactive la macro sur toutes les instances : l'override reste volatile.
+  Object.keys(patch).forEach(id => {
+    const previous = V3DUAL.previewFxLast[id];
+    const wanted = patch[id];
+    if (previous === undefined || previous !== wanted) {
+      for (const token of Array.from(V3DUAL.previewOverrides)) {
+        if (token.endsWith('|' + id)) V3DUAL.previewOverrides.delete(token);
+      }
+    }
+    V3DUAL.previewFxLast[id] = wanted;
+  });
+
   V3DUAL.manager.list().forEach(host => {
     const live = V3DUAL.manager.get(host.instanceId);
     const engine = live && live.engine;
     if (!engine || typeof engine.setPreviewParam !== 'function') return;
-    if (typeof engine.setPreviewParams === 'function') { engine.setPreviewParams(patch); return; }
+    const localPatch = {};
     Object.keys(patch).forEach(id => {
-      const current = engine.getPreviewParam(id), wanted = patch[id];
+      const token = host.instanceId + '|' + id;
+      if (V3DUAL.previewOverrides.has(token)) {
+        if (engine.getPreviewParam(id) !== undefined) engine.clearPreviewParam(id);
+      } else localPatch[id] = patch[id];
+    });
+    if (typeof engine.setPreviewParams === 'function') { engine.setPreviewParams(localPatch); return; }
+    Object.keys(localPatch).forEach(id => {
+      const current = engine.getPreviewParam(id), wanted = localPatch[id];
       if (wanted === null) { if (current !== undefined) engine.clearPreviewParam(id); }
       else if (current !== wanted) engine.setPreviewParam(id, wanted);
     });
@@ -236,8 +258,17 @@ function v3DualFlushPending() {
   if (!V3DUAL.ready || !V3DUAL.manager) return;
   batch.forEach(item => {
     if (item.kind === 'gain') V3DUAL.manager.setGain(item.instanceId, item.value);
-    else V3DUAL.manager.setParam(item.instanceId, item.key, item.value);
+    else {
+      if (item.key === 'acid.cut' || item.key === 'acid.res') {
+        const token = item.instanceId + '|' + item.key;
+        V3DUAL.previewOverrides.add(token);
+        const live = V3DUAL.manager.get(item.instanceId);
+        if (live && live.engine && typeof live.engine.clearPreviewParam === 'function') live.engine.clearPreviewParam(item.key);
+      }
+      V3DUAL.manager.setParam(item.instanceId, item.key, item.value);
+    }
   });
+  v3DualRender();
 }
 
 function v3DualUpdate(instanceId, key, value) {
