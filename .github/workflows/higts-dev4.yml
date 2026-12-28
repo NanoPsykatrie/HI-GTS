@@ -22,6 +22,7 @@ on:
       - fix/preview-controls-routing-2026-12-27
       - fix/dual-acid-raf-invalidation-2026-12-27
       - fix/dual-acid-grid-sync-evo-lock-2026-12-27
+      - fix/dual-acid-evolution-sync-2026-12-28
       - feat/drum-engines-mobile-efficiency-2026-12-25
     paths:
       - 'workbench/higts-dev4/**'

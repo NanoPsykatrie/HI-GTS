@@ -5329,7 +5329,7 @@ if (typeof GTS3.initGhiUI === 'function' && GTS3.ghi) GTS3.initGhiUI(GTS3.ghi);
 /* HI-GTS P0/P1 — intégration runtime Dual Acid dans le scheduler historique.
    Les pistes V3 Acid revendiquées sont jouées par leurs instances propres.
    Les autres rôles restent sur le chemin V2/GTS Synth existant. */
-const V3DUAL = { manager: null, dirty: true, ready: false, panel: null, error: null, pending: new Map(), frame: 0, frameKind: null, generation: 0 };
+const V3DUAL = { manager: null, dirty: true, ready: false, panel: null, error: null, pending: new Map(), sig: null, frame: 0, frameKind: null, generation: 0 };
 
 function v3DualManager() {
   if (!ac) initAudio();
@@ -5365,6 +5365,7 @@ function v3DualHydrate() {
     const result = m.hydrate(instances, tracks);
     V3DUAL.dirty = !result.ok;
     V3DUAL.ready = !!result.ok && !!m.current && m.current.hostCount > 0;
+    V3DUAL.sig = null;
     V3DUAL.error = result.ok ? null : result.error;
     if (result.ok) v3DualApplyPreviewFx();
     if (!result.ok && typeof msg === 'function') msg('Dual Acid : hydratation refusée — ' + result.error + '. Le runtime précédent est préservé ; le chemin historique reste disponible.');
@@ -5441,6 +5442,7 @@ scheduleTick = function (tk, t0) {
       if (typeof msg === 'function') msg('Dual Acid suspendu : runtime audio legacy indisponible ; retour au scheduler V2.');
       return v3DualPreviousScheduleTick(tk, t0);
     }
+    v3DualSyncRuntime();
     const sd = stepSec(S.bpm);
     const when = t0 + swingOff(S, tk) * sd;
     V3DUAL.manager.current.processTick(S, tk, when, sd, S.seed);
@@ -5467,6 +5469,7 @@ const v3DualPreviousStopPlay = stopPlay;
 stopPlay = function () {
   v3DualPreviousStopPlay();
   if (typeof renderInsp === 'function') renderInsp();
+  try { v3DualSyncRuntime(); } catch (e) { V3DUAL.dirty = true; }
   if (V3DUAL.manager && V3DUAL.manager.current && V3DUAL.manager.current.registry) {
     V3DUAL.manager.current.registry.allNotesOff();
   }
@@ -5497,7 +5500,7 @@ setTimeout(() => {
 
 function v3DualSourcePattern(opts) {
   const demo = !(opts && opts.demo === false);
-  const source = S && Array.isArray(S.tracks) ? S.tracks.find(t => t.id === 'acid') : null;
+  const source = opts && opts.track ? opts.track : (S && Array.isArray(S.tracks) ? S.tracks.find(t => t.id === 'acid') : null);
   const length = source && Number.isInteger(source.len) ? source.len : 16;
   const steps = Array.from({ length }, (_, i) => {
     const s = source && source.steps && source.steps[i] ? source.steps[i] : {};
@@ -5537,15 +5540,51 @@ function v3DualSamePattern(a, b) {
   if (!a || !b || a.length !== b.length || !Array.isArray(a.steps) || a.steps.length !== b.steps.length) return false;
   return a.steps.every((x, i) => V3DUAL_STEP_KEYS.every(k => x[k] === b.steps[i][k]));
 }
+/* Source effective du pattern Acid pour les pistes liées. Cycle de vie V2 (engine.js/audio.js) :
+   PS.P = copie de S.tracks créée par playState() (startPlay, v4Seek) ; evoBar() la mute à chaque frontière de mesure,
+   DANS tickEvents(), donc dans le même scheduleTick que le tick de la mesure. Capturer l'évolué copie PS.P vers S.
+   S.v3tracks (persisté) garde toujours la projection de la BASE ; la projection de PS.P n'existe que dans la copie compilée. */
+function v3DualAcidSource() {
+  const base = S && Array.isArray(S.tracks) ? S.tracks.find(t => t.id === 'acid') : null;
+  if (!base) return null;
+  const idx = S.tracks.indexOf(base);
+  const evolved = playing && PS && PS.P && PS.P.tracks ? PS.P.tracks[idx] : null;
+  return { track: evolved || base, evolved: !!evolved, silent: !!(base.mute || (evolved && evolved.off)) };
+}
+function v3DualEffectiveTracks() {
+  const raw = Array.isArray(S.v3tracks) ? S.v3tracks : [];
+  const src = v3DualAcidSource();
+  if (!src || (!src.evolved && !src.silent)) return raw;
+  const proj = src.evolved ? v3DualSourcePattern({ demo: false, track: src.track }) : null;
+  const linked = new Set(v3DualLinkedTracks());
+  return raw.map(t => {
+    if (!linked.has(t)) return t;
+    const from = proj || t.pattern;
+    return Object.assign({}, t, { pattern: { patternId: t.pattern.patternId, length: from.length,
+      steps: from.steps.map(s => src.silent ? Object.assign({}, s, { on: false }) : s) } });
+  });
+}
+function v3DualRuntimeSig() {
+  const linked = new Set(v3DualLinkedTracks());
+  return JSON.stringify(v3DualEffectiveTracks().filter(t => linked.has(S.v3tracks.find(x => x.trackId === t.trackId)))
+    .map(t => [t.trackId, t.pattern.length, t.pattern.steps.map(s => V3DUAL_STEP_KEYS.map(k => s[k]))]));
+}
 function v3DualRecompile() {
   const m = V3DUAL.manager;
   if (!V3DUAL.ready || !m || !m.current) return false;
   try {
-    const tm = GTS3.TrackModel.sanitize(Array.isArray(S.v3tracks) ? S.v3tracks : []);
+    const tm = GTS3.TrackModel.sanitize(v3DualEffectiveTracks());
     if (!tm.ok) { V3DUAL.dirty = true; return false; }
     m.current.compileTracks(tm.tracks, m.bindings);
+    V3DUAL.sig = v3DualRuntimeSig();
     return true;
   } catch (e) { V3DUAL.dirty = true; return false; }
+}
+/* Appelé entre le tick legacy (qui a déjà appliqué evoBar) et processTick : l'état V3 du tick = l'état V2/MIDI du même tick. */
+function v3DualSyncRuntime() {
+  if (!V3DUAL.ready || !V3DUAL.manager || !V3DUAL.manager.current) return false;
+  if (V3DUAL.sig === v3DualRuntimeSig()) return false;
+  return v3DualRecompile();
 }
 function v3DualSyncGrid() {
   const linked = v3DualLinkedTracks();
