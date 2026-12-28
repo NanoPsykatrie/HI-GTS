@@ -2,7 +2,7 @@
 
 **Date :** 2026-12-28  
 **Branche :** `feat/v3-13-generative-sequencers-2026-12-28`  
-**Statut :** premier lot runtime implémenté ; exécution CI en attente.
+**Statut :** premier lot runtime implémenté ; exécution CI en attente. Le workflow d'intégration a été étendu à cette branche pour déclencher la suite sur les prochains pushs.
 
 ## Lot A1 — contrat des 13 rôles
 
@@ -53,7 +53,7 @@ Le chargement via `Midi13UI.hydrate()` exécute maintenant cette migration avant
 
 - **Code :** présent sur la branche.
 - **Tests :** ajoutés/modifiés, mais pas encore exécutés dans cet environnement.
-- **CI GitHub :** aucun run associé au HEAD actuel observé à l'instant de rédaction.
+- **CI GitHub :** le filtre push du workflow `.github/workflows/higts-dev4.yml` inclut désormais cette branche ; aucun run associé au HEAD courant n'est encore remonté par l'API au moment de la vérification.
 - **Compatibilité V2.2 :** aucun fichier moteur V2 modifié ; le garde-fou V2.2 doit néanmoins être exécuté avant de qualifier le lot de validé.
 - **Génération musicale :** non implémentée dans ce lot. Les 13 pistes MIDI restent des pistes modèle/édition, pas les 13 générateurs attendus.
 - **Audio matériel / Ableton :** aucune nouvelle preuve.
