@@ -106,7 +106,7 @@ GTS3.ProjectModel = (() => {
       name: LABELS.cymbals,
       generator: { type: 'manual', id: 'manual', params: {} },
       pattern: { patternId: (tom.pattern.patternId + ':cymbals').slice(0, 120), length: tom.pattern.length, steps: [] },
-      instrument: GTS3.util.deep(tom.instrument),
+      instrument: Object.assign({}, GTS3.util.deep(tom.instrument), { family: FAMILY.cymbals }),
       mixer: GTS3.util.deep(tom.mixer),
       midi: { enabled: true, port: tom.midi.port || '', channel: 8 }
     });
