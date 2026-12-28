@@ -33,7 +33,7 @@ function i5ReconcileGtsMutation(before, after) {
   Object.keys(after).forEach(id => {
     if (before[id] === after[id]) return;
     I5.params[id] = after[id]; changedAny = true; i5PaintAcidKnob(id);
-    if (id === 'acid.cut' || id === 'acid.res') i5LinkAcidFxFromSynth(id, after[id]);
+    if (id === 'acid.cut' || id === 'acid.res' || id === 'lead.dly') i5LinkAcidFxFromSynth(id, after[id]);
   });
   if (changedAny) i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params });
 }
@@ -173,11 +173,11 @@ function i5FxControlChanged(key, value) {
   i5Store(I5_SND_KEY, { snd: I5.snd, params: I5.params });
 }
 function i5LinkAcidFxFromSynth(id, value) {
-  const key = id === 'acid.cut' ? 'cut' : id === 'acid.res' ? 'res' : null;
+  const key = id === 'acid.cut' ? 'cut' : id === 'acid.res' ? 'res' : id === 'lead.dly' ? 'dly' : null;
   if (!key) return;
   // A-efface : une écriture persistante gagne la priorité et efface uniquement
   // l'overlay du paramètre concerné ; elle ne transforme jamais le potard en FX.
-  const neutral = key === 'cut' ? 0.5 : 0.55;
+  const neutral = key === 'cut' ? 0.5 : key === 'res' ? 0.55 : 0.25;
   fx[key] = neutral;
   if (I5.eng && typeof I5.eng.clearPreviewParam === 'function') I5.eng.clearPreviewParam(id);
   const slider = $(key), readout = $(key + 'V');
