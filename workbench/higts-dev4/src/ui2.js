@@ -123,7 +123,7 @@ function bindPanels(){
   $('undo').onclick=undo;$('redo').onclick=redo;
   $('bars').onchange=updCycle;
   $('evoAmt').oninput=e=>{S.evo.amt=+e.target.value/100;$('evoAmtV').textContent=e.target.value+" %";changed();};
-  ['cut','res','dly','vol'].forEach(k=>{$(k).value=Math.round(fx[k]*100);$(k).oninput=e=>{const v=+e.target.value/100;if(typeof I5!=='undefined'&&I5.previewFx)I5.previewFx[k]=v;syncFx();};}); /*V3 preview A-efface: macros isolées de l'état FX V2, overlays volatils GTS/Dual uniquement.*/
+  ['cut','res','dly','vol'].forEach(k=>{const target=typeof I5!=='undefined'&&I5.snd==='gts'?I5.previewFx:fx;$(k).value=Math.round(target[k]*100);$(k).oninput=e=>{const v=+e.target.value/100;const state=typeof I5!=='undefined'&&I5.snd==='gts'?I5.previewFx:fx;state[k]=v;syncFx();};}); /*S12: les sliders pilotent les overlays volatils en GTS, les FX legacy en V2. fx reste un état runtime non sérialisé du projet.*/
   $('expMid').onclick=async()=>{
     const bars=$('bars').value==='cycle'?cycleBars(S):+$('bars').value;
     if(bars>256){msg("Le cycle exact dépasse 256 mesures : raccourcis une longueur de piste ou mets une piste en Mute.");return;}
