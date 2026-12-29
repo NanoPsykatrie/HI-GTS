@@ -45,6 +45,7 @@ const ok = (v, label) => { if (v) { pass++; console.log('ok     ' + label); } el
     initAudio();
     const engine = i5Engine();
     const observed = [];
+    window.__midi13Observed = observed;
     const runtime = I5.runtime;
     const originalProcess = runtime.processEvents.bind(runtime);
     runtime.processEvents = function (state, events, tick, when, stepDuration) {
@@ -55,8 +56,9 @@ const ok = (v, label) => { if (v) { pass++; console.log('ok     ' + label); } el
     };
     let stopCalls = 0;
     const originalAllNotesOff = engine.allNotesOff.bind(engine);
-    engine.allNotesOff = function () { stopCalls++; return originalAllNotesOff(); };
-    return { roleCount: tracks.length, observed, stopCalls: () => stopCalls };
+    engine.allNotesOff = function () { stopCalls++; window.__midi13StopCalls = stopCalls; return originalAllNotesOff(); };
+    window.__midi13StopCalls = 0;
+    return { roleCount: tracks.length };
   });
 
   ok(prepared.roleCount === 13, 'action UI initialise les 13 rôles canoniques dans S.v3tracks');
@@ -70,9 +72,9 @@ const ok = (v, label) => { if (v) { pass++; console.log('ok     ' + label); } el
     v2Unchanged: JSON.stringify(S.tracks) === before,
     v3Count: S.v3tracks.filter(t => GTS3.TrackModel.CANONICAL_ROLES.includes(t.roleId)).length
   }), beforeV2);
-  const observed = prepared.observed;
+  const live = await page.evaluate(() => ({ observed: window.__midi13Observed || [], stopCalls: window.__midi13StopCalls || 0 }));
+  const observed = live.observed;
   const events = observed.flatMap(x => x.events);
-  const stopCalls = await page.evaluate(() => I5.eng && I5.eng.__midi13StopCalls || 0);
 
   ok(playingBeforeStop, 'le bouton Lecture démarre le transport réel');
   ok(observed.length > 0, 'sched() appelle le wrapper scheduleTick() puis runtime.processEvents()');
@@ -81,6 +83,7 @@ const ok = (v, label) => { if (v) { pass++; console.log('ok     ' + label); } el
   ok(new Set(events.map(e => e.instrumentId)).size === 13, 'les 13 identités instrumentId atteignent le chemin live');
   ok(new Set(events.map(e => e.roleId)).size === 13, 'les 13 rôles canoniques atteignent le chemin live');
   ok(events.every(e => e.trackId && e.instrumentId && e.roleId && Number.isInteger(e.tick)), 'les événements conservent identités et tick');
+  ok(live.stopCalls > 0, 'le bouton Stop déclenche allNotesOff() du moteur');
   ok(!after.playing, 'le bouton Stop arrête le transport');
   ok(after.v2Unchanged, 'les pistes V2 restent inchangées');
   ok(after.v3Count === 13, 'les 13 pistes restent présentes après Stop');
