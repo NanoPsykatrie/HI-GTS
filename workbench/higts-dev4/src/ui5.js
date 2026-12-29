@@ -403,7 +403,6 @@ function i5Midi13PreviewMount() {
       const styleId = Object.prototype.hasOwnProperty.call(styles, S.style) ? S.style : 'acid';
       const report = GTS3.Midi13Project.apply(S, { styleId, bpm: S.bpm, seed: S.seed, length: 32 });
       status.textContent = report.roleCount + '/13 pistes initialisées · style ' + report.styleId + ' · ' + report.bpm + ' BPM · V2 conservé';
-      if (typeof save === 'function') { try { save(); } catch (e) { } }
     } catch (error) { status.textContent = 'Erreur initialisation : ' + String(error); }
   });
   panel.querySelector('#i5midi13-start').addEventListener('click', () => { if (!Array.isArray(S.v3tracks) || !S.v3tracks.some(t => GTS3.TrackModel.CANONICAL_ROLES.includes(t.roleId))) { status.textContent = 'Initialise les 13 pistes avant la lecture.'; return; } I5.snd = 'gts'; startPlay(); update(); });
