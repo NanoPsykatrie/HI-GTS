@@ -5,7 +5,6 @@ GTS3.Midi13Project = (() => {
   const ROLES = GTS3.TrackModel.CANONICAL_ROLES;
   const DRUMS = new Set(['kick','snare','clap','closed_hat','open_hat','shaker','cymbals','percussion']);
   const DEFAULT_LENGTH = 32;
-  const own = (o,k) => Object.prototype.hasOwnProperty.call(o,k);
   const clone = o => JSON.parse(JSON.stringify(o));
 
   function paramsFor(role, supplied) {
@@ -58,6 +57,8 @@ GTS3.Midi13Project = (() => {
       base.midi = Object.assign({ enabled:false, port:'', channel:index+1 }, base.midi || {});
       return base;
     });
+    // Preserve legacy/experimental V3 tracks (notably independently created Acid instances).
+    existing.filter(t => t && !ROLES.includes(t.roleId)).forEach(t => tracks.push(clone(t)));
     const clean = GTS3.TrackModel.sanitize(tracks);
     if (!clean.ok) throw new TypeError('Midi13Project.build : '+clean.error);
     return { tracks:clean.tracks, report:{ roleCount:clean.tracks.length, styleId, bpm:generatedBpm(bpm,styleId), seed:Number(seed)||0, length, notes:clean.notes } };
@@ -84,7 +85,8 @@ GTS3.Midi13Project = (() => {
     const replacement = all.tracks.find(t=>t.roleId===roleId);
     const at = current.findIndex(t=>t.roleId===roleId);
     if (at < 0) current.push(replacement); else current[at] = replacement;
-    const ordered = ROLES.map(role=>current.find(t=>t.roleId===role)).filter(Boolean);
+    const ordered = ROLES.map(role=>current.find(t=>t.roleId===role)).filter(Boolean)
+      .concat(current.filter(t=>t && !ROLES.includes(t.roleId)));
     const clean = GTS3.TrackModel.sanitize(ordered);
     if (!clean.ok) throw new TypeError(clean.error);
     S.v3tracks = clean.tracks;
