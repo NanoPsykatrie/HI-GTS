@@ -59,7 +59,7 @@ GTS3.midi = (function (V, U) {
     const now = this.now(); let closed = 0;
     this.ledger.forEach(l => {
       if (l.off || l.owner !== owner) return;
-      try { l.adapter.send([0x80 | l.ch, l.note, 0]); l.off = true; closed++; }
+      try { if (l.on > now) l.adapter.send([0x80 | l.ch, l.note, 0], l.on); else l.adapter.send([0x80 | l.ch, l.note, 0]); l.off = true; closed++; }
       catch (err) { this.stats.sendErrors = (this.stats.sendErrors || 0) + 1; }
     });
     this.ledger = this.ledger.filter(l => !l.off);
@@ -67,10 +67,10 @@ GTS3.midi = (function (V, U) {
   };
   SendQueue.prototype.stopAll = function () {
     this.q = [];
-    let closed = 0;
+    const now = this.now(); let closed = 0;
     this.ledger.forEach(l => {
       if (l.off) return;
-      try { l.adapter.send([0x80 | l.ch, l.note, 0]); l.off = true; closed++; }
+      try { if (l.on > now) l.adapter.send([0x80 | l.ch, l.note, 0], l.on); else l.adapter.send([0x80 | l.ch, l.note, 0]); l.off = true; closed++; }
       catch (err) { this.stats.sendErrors = (this.stats.sendErrors || 0) + 1; }
     });
     this.ledger = this.ledger.filter(l => !l.off);
