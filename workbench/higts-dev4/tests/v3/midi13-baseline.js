@@ -32,7 +32,7 @@ const GENERATOR_BLOB_SHA_EXPECTED = '2c36f3444180f39b59c9ee7f3477266a4deb40fa';
 const generatorBytes = fs.readFileSync(GENERATOR_PATH);
 const generatorSha256 = crypto.createHash('sha256').update(generatorBytes).digest('hex');
 const generatorBlobSha = crypto.createHash('sha1')
-  .update(Buffer.concat([Buffer.from('blob ' + generatorBytes.length + '\\0'), generatorBytes]))
+  .update(Buffer.concat([Buffer.from('blob ' + generatorBytes.length + '\0'), generatorBytes]))
   .digest('hex');
 if (generatorBlobSha !== GENERATOR_BLOB_SHA_EXPECTED) {
   throw new Error('Source midi13-generators.js inattendue : blob ' + generatorBlobSha + ' (attendu ' + GENERATOR_BLOB_SHA_EXPECTED + ')');
