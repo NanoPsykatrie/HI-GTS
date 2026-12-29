@@ -51,6 +51,50 @@ for(const style of styles){
   });
   ok(valid,'les notes mélodiques de '+style+' respectent la gamme et les transpositions de rôle');
 }
+// Référence explicite aux gammes historiques V2 : ne pas laisser le test se valider contre ses propres données.
+const v2Scales={
+  acid:[0,1,3,5,7,8,10],
+  hardtek:[0,2,3,5,7,8,10],
+  tribe:[0,1,4,5,7,8,10],
+  core:[0,1,3,5,6,7,8,10]
+};
+for(const style of styles){
+  ok(JSON.stringify(M.STYLES[style].scale)===JSON.stringify(v2Scales[style]),
+    'la gamme '+style+' correspond exactement à la référence historique V2');
+}
+// Mesure déterministe sur 100 graines par couple rôle/style : silence et diversité.
+let statisticalPass=true;
+for(const style of styles){
+  for(const role of roles){
+    let nonSilent=0;
+    const signatures=new Set();
+    for(let seed=1;seed<=100;seed++){
+      const result=M.generate({roleId:role,trackId:role,styleId:style,
+        bpm:M.STYLES[style].bpm,seed,length:32,
+        params:{dens:.8,accent:.4,slide:.3}});
+      const count=result.steps.filter(step=>step.on).length;
+      if(count>0)nonSilent++;
+      signatures.add(sig(result));
+    }
+    const rate=nonSilent/100;
+    const okRate=rate>=.90;
+    ok(okRate,style+'/'+role+' : au moins 90 % de phrases non silencieuses sur 100 graines ('+nonSilent+'/100)');
+    if(!okRate)statisticalPass=false;
+    // Les rôles à variation déterministe fixe (ex. cymbals) sont exemptés de diversité.
+    if(['bass','closed_hat','open_hat','shaker','percussion','acid_1','acid_2','lead_1','lead_2','clap'].includes(role)){
+      const diverse=signatures.size>=2;
+      ok(diverse,style+'/'+role+' : au moins deux phrases distinctes sur 100 graines ('+signatures.size+')');
+      if(!diverse)statisticalPass=false;
+    }
+  }
+}
+ok(statisticalPass,'bilan statistique MIDI13 : aucun couple rôle/style sous les seuils');
+const acidTrackA=M.generate({roleId:'acid_1',trackId:'acid-A',instrumentId:'inst-A',styleId:'acid',seed:123,length:32,params:{dens:.8}});
+const acidTrackB=M.generate({roleId:'acid_1',trackId:'acid-B',instrumentId:'inst-A',styleId:'acid',seed:123,length:32,params:{dens:.8}});
+const acidInstrumentB=M.generate({roleId:'acid_1',trackId:'acid-A',instrumentId:'inst-B',styleId:'acid',seed:123,length:32,params:{dens:.8}});
+ok(sig(acidTrackA)!==sig(acidTrackB),'trackId distinct produit un flux de génération distinct');
+ok(sig(acidTrackA)!==sig(acidInstrumentB),'instrumentId distinct produit un flux de génération distinct');
+
 const styleKickSignatures=styles.map(style=>attacks(make('kick',style)).join(','));
 ok(new Set(styleKickSignatures).size===4,
   'les quatre styles produisent leurs propres placements de Kick, au-delà du seed seul');
