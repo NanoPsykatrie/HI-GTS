@@ -29,6 +29,19 @@ const isolated=E.newState(), beforeV2=JSON.stringify(isolated.tracks);
 const result=P.build(isolated,{styleId:'hardtek',bpm:167,seed:99});
 ok(result.tracks.length===13&&JSON.stringify(isolated.tracks)===beforeV2&&!isolated.v3tracks,'build() est pur et ne modifie aucun état');
 
+const first=E.newState();
+const firstResult=P.regenerateTrack(first,'lead_1',{styleId:'acid',seed:44,length:16});
+ok(firstResult.initialized&&first.v3tracks.length===13,'un premier GEN individuel initialise le set canonique complet');
+
+const withLegacy=E.newState();
+P.apply(withLegacy,{styleId:'acid',seed:45,length:16});
+withLegacy.v3tracks.push(GTS3.TrackModel.create({
+  trackId:'legacy-acid-preview',instrumentId:'legacy-acid-instance',roleId:'acid',
+  name:'Acid expérimentale',pattern:{length:4,steps:[{on:true,note:45,velocity:100}]}
+}));
+const total=P.build(withLegacy,{styleId:'tribe',seed:46,length:16});
+ok(total.tracks.length===14&&total.tracks.some(t=>t.trackId==='legacy-acid-preview'),'préserve les pistes V3 non canoniques/instances Acid existantes');
+
 const bad=JSON.parse(JSON.stringify(S));bad.v3tracks[0].trackId=bad.v3tracks[1].trackId;
 ok(!(()=>{try{P.build(bad);return true;}catch(e){return false;}})(),'refuse les identifiants dupliqués via TrackModel.sanitize');
 
