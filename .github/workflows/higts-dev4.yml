@@ -11,6 +11,7 @@ on:
       - feat/plc1-acid-disposal-report-2026-12-26
       - fix/preview-controls-routing-2026-12-27
       - fix/acid-preview-contract-a-efface-2026-12-28
+      - feat/midi13-canonical-track-contract-2026-12-28
     paths:
       - 'workbench/higts-dev4/**'
       - 'build.js'
@@ -26,6 +27,7 @@ on:
       - fix/acid-preview-h1-h2-2026-12-28
       - test/gts-v2-existing-engine-learn-2026-12-28
       - feat/midi13-canonical-track-contract-2026-12-28
+      - feat/midi13-generators-p0-clean-2026-12-29
       - feat/drum-engines-mobile-efficiency-2026-12-25
     paths:
       - 'workbench/higts-dev4/**'
