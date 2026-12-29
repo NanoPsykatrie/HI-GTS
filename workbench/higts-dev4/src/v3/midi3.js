@@ -41,7 +41,8 @@ GTS3.midi = (function (V, U) {
     const seen = new Set();
     for (const m of due) {
       let adapterId = 0; if (m.adapter && (typeof m.adapter === 'object' || typeof m.adapter === 'function')) { if (!this.adapterIds.has(m.adapter)) this.adapterIds.set(m.adapter, ++this.adapterSeq); adapterId = this.adapterIds.get(m.adapter); }
-      const ownerKey = m.meta && m.meta.owner !== undefined && m.meta.owner !== null ? String(m.meta.owner) : '';\n      const key = adapterId + '|' + ownerKey + '|' + m.bytes.join(',') + '|' + m.ts;
+      const ownerKey = m.meta && m.meta.owner !== undefined && m.meta.owner !== null ? String(m.meta.owner) : '';
+      const key = adapterId + '|' + ownerKey + '|' + m.bytes.join(',') + '|' + m.ts;
       if (!isRealtime(m.bytes) && seen.has(key)) { this.stats.deduped++; continue; }      // même message, même port, même instant : envoi en double évité
       seen.add(key);
       const p = m.adapter;
