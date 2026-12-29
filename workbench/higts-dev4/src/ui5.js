@@ -375,8 +375,38 @@ function i5Init() {
   const sec = document.createElement('section'); sec.className = 'panel'; sec.id = 'i5panel';
   const after = $('v4panel') || $('v3panel'); if (after) after.after(sec); else document.body.append(sec);
   i5Panel(); i5PaintFxSliders(); i5Resub();
+  i5Midi13PreviewMount();
   setInterval(() => { const dg = $('i5diag'); if (dg && dg.offsetParent !== null) dg.textContent = i5Diag(); }, 1000);
   setInterval(() => { const m = $('i5mon'); if (m && m.offsetParent !== null) m.textContent = I5.log.slice(-14).join('\n') || '…'; const a = I5.eng && I5.eng.analyser, bar = $('i5meter');
     if (a && bar && bar.offsetParent !== null) { const d = new Float32Array(a.fftSize); a.getFloatTimeDomainData(d); let p = 0; for (const x of d) p = Math.max(p, Math.abs(x)); bar.style.width = Math.min(100, p * 100) + '%'; } }, 100);
 }
 setTimeout(i5Init, 0);                                                                   // après le démarrage de l'application (ui2.js, dernière ligne) : v3panel et v4panel existent
+
+/* Preview MIDI13 strictement opt-in : absent en mode normal, V2 reste le défaut.
+   Activation : ajouter ?midi13Preview=1 à l'URL de l'application de test. */
+function i5Midi13PreviewMount() {
+  if (new URLSearchParams(location.search).get('midi13Preview') !== '1') return;
+  const panel = document.createElement('section');
+  panel.className = 'panel';
+  panel.id = 'i5midi13-preview';
+  panel.innerHTML = '<h2>Essai MIDI13 · expérimental</h2><p class="hint">Mode de test explicite. Le mode V2 reste le défaut sans ce paramètre URL. Initialiser crée ou régénère les 13 pistes canoniques dans S.v3tracks ; cela ne modifie pas S.tracks.</p><div class="row"><button id="i5midi13-init" class="btn pri" type="button">Initialiser les 13 pistes</button><button id="i5midi13-start" class="btn" type="button">Lecture</button><button id="i5midi13-stop" class="btn" type="button">Stop</button></div><p id="i5midi13-status" class="hint" aria-live="polite">V2 inchangé · MIDI13 non initialisé</p>';
+  const i5 = document.getElementById('i5panel');
+  if (i5) i5.before(panel); else document.body.append(panel);
+  const status = panel.querySelector('#i5midi13-status');
+  const update = () => {
+    const n = Array.isArray(S.v3tracks) ? S.v3tracks.filter(t => t && GTS3.TrackModel.CANONICAL_ROLES.includes(t.roleId)).length : 0;
+    status.textContent = n + '/13 pistes canoniques · ' + (playing ? 'lecture en cours' : 'transport arrêté') + ' · V2 conservé';
+  };
+  panel.querySelector('#i5midi13-init').addEventListener('click', () => {
+    try {
+      const styles = GTS3.Midi13Generators.STYLES;
+      const styleId = Object.prototype.hasOwnProperty.call(styles, S.style) ? S.style : 'acid';
+      const report = GTS3.Midi13Project.apply(S, { styleId, bpm: S.bpm, seed: S.seed, length: 32 });
+      status.textContent = report.roleCount + '/13 pistes initialisées · style ' + report.styleId + ' · ' + report.bpm + ' BPM · V2 conservé';
+      if (typeof save === 'function') { try { save(); } catch (e) { } }
+    } catch (error) { status.textContent = 'Erreur initialisation : ' + String(error); }
+  });
+  panel.querySelector('#i5midi13-start').addEventListener('click', () => { if (!Array.isArray(S.v3tracks) || !S.v3tracks.some(t => GTS3.TrackModel.CANONICAL_ROLES.includes(t.roleId))) { status.textContent = 'Initialise les 13 pistes avant la lecture.'; return; } I5.snd = 'gts'; startPlay(); update(); });
+  panel.querySelector('#i5midi13-stop').addEventListener('click', () => { stopPlay(); update(); });
+  setInterval(update, 250);
+}
