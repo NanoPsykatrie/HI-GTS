@@ -1269,12 +1269,20 @@ GTS3.createInstrumentRuntime = function (options) {
    Une piste possède son rôle, sa programmation, son générateur, son instrument, son mixer et sa route MIDI.
    Changer instrument.engineId ou instrument.params ne réécrit jamais pattern.steps. */
 GTS3.TrackModel = (() => {
-  const ROLES = Object.freeze([
-    'kick', 'clap', 'hat', 'perc', 'acid', 'lead', 'bass', 'bassline', 'poly-synth'
+  /* Contrat MIDI13 : ordre stable des 13 rôles canoniques et canaux par défaut. */
+  const CANONICAL_ROLES = Object.freeze([
+    'kick', 'bass', 'snare', 'clap', 'closed_hat', 'open_hat', 'shaker',
+    'cymbals', 'percussion', 'acid_1', 'acid_2', 'lead_1', 'lead_2'
   ]);
+  /* Compatibilité de lecture avec les anciens projets V3 ; aucune conversion implicite. */
+  const LEGACY_ROLES = Object.freeze(['hat', 'perc', 'acid', 'lead', 'bassline', 'poly-synth']);
+  const ROLES = Object.freeze(CANONICAL_ROLES.concat(LEGACY_ROLES));
   const GENERATORS = Object.freeze(['manual', 'style', 'algorithm', 'ai', 'external-midi', 'imported']);
   const FAMILIES = Object.freeze(['drum', 'synth', 'sample', 'external-midi']);
-  const DRUM_ROLES = new Set(['kick', 'clap', 'hat', 'perc']);
+  const DRUM_ROLES = new Set([
+    'kick', 'snare', 'clap', 'closed_hat', 'open_hat', 'shaker', 'cymbals', 'percussion',
+    'hat', 'perc'
+  ]);
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const validId = x => typeof x === 'string' && x.trim().length > 0 && x.trim().length <= 120;
   const obj = x => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -1381,8 +1389,10 @@ GTS3.TrackModel = (() => {
   function eventsForTracks(tracks, tick, seed) {
     if (!Number.isInteger(tick) || tick < 0) throw new TypeError('track tick must be a non-negative integer');
     const out = [], projectSeed = Number.isFinite(+seed) ? (+seed >>> 0) : 0;
+    const anySolo = tracks.some(track => track && track.mixer && track.mixer.solo);
     tracks.forEach(track => {
       if (!track.enabled || track.mixer.mute) return;
+      if (anySolo && !track.mixer.solo) return;
       const pattern = track.pattern, stepIndex = tick % pattern.length, step = pattern.steps[stepIndex];
       if (!step || !step.on) return;
       const chance = GTS3.v2.hash01('v3track:' + track.trackId, tick, projectSeed) * 100;
@@ -1394,6 +1404,7 @@ GTS3.TrackModel = (() => {
           id: track.roleId, roleId: track.roleId,
           trackId: track.trackId, instrumentId: track.instrumentId,
           eventId: track.trackId + '@' + tick + ':' + i,
+          tick,
           note: step.note, vel: step.velocity, dur: duration,
           acc: step.accent, slideIn: step.slide, n: step.n,
           ch: track.midi.channel, offset,
@@ -1432,7 +1443,7 @@ GTS3.TrackModel = (() => {
     return true;
   }
 
-  return Object.freeze({ ROLES, GENERATORS, FAMILIES, create, sanitize, assert, compile, eventsAtTick });
+  return Object.freeze({ ROLES, CANONICAL_ROLES, LEGACY_ROLES, GENERATORS, FAMILIES, create, sanitize, assert, compile, eventsAtTick });
 })();
 /* GTS V3 - contrat de donnees P0/P1 des instances d'instruments (Dual Acid).
    Ce module est PUR : aucun acces DOM / Web Audio / stockage. Il valide et normalise :
@@ -3056,6 +3067,253 @@ GTS3.anchorIndices = function (G, role, len) {
     generate: { kick, clap, hat },
   });
 })(GTS3.v2, GTS3.util);
+/* HI-GTS — générateurs MIDI13 purs.
+   Contrat : generate(input) ne lit ni ne modifie S, le DOM, l'audio ou un singleton.
+   Même entrée (rôle, style, tempo, graine, longueur, paramètres) => mêmes steps. */
+GTS3.Midi13Generators = (() => {
+  'use strict';
+  const ROLES = Object.freeze([
+    'kick','bass','snare','clap','closed_hat','open_hat','shaker','cymbals',
+    'percussion','acid_1','acid_2','lead_1','lead_2'
+  ]);
+  const STYLES = Object.freeze({
+    acid:    { bpm:147, kick:[0,4,8,12], back:[4,12], scale:[0,1,3,5,7,8,10], swing:.00, hatDiv:2, bassDiv:4, acidDiv:2, leadDiv:4 },
+    hardtek: { bpm:167, kick:[0,3,6,8,11,14], back:[4,12], scale:[0,2,3,5,7,8,10], swing:.00, hatDiv:1, bassDiv:3, acidDiv:3, leadDiv:4 },
+    tribe:   { bpm:163, kick:[0,5,8,13], back:[4,11], scale:[0,1,4,5,7,8,10], swing:.12, hatDiv:2, bassDiv:2, acidDiv:2, leadDiv:3 },
+    core:    { bpm:155, kick:[0,4,7,8,12,15], back:[4,12], scale:[0,1,3,5,6,7,8,10], swing:.04, hatDiv:1, bassDiv:2, acidDiv:2, leadDiv:4 }
+  });
+  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+  const finite=(n,d)=>Number.isFinite(Number(n))?Number(n):d;
+  function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+  function rng(seed){let a=seed>>>0;return ()=>{a=(a+0x6D2B79F5)|0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};}
+  function density(value, fallback){
+    // Tous les contrôles sont normalisés sur [0,1]. Une valeur >1 est saturée,
+    // jamais réinterprétée comme un pourcentage (1.01 ne doit pas devenir 1.01 %).
+    return clamp(finite(value,fallback),0,1);
+  }
+  function generate(input){
+    const x=input&&typeof input==='object'?input:{}, role=x.roleId;
+    const styleId=x.styleId===undefined||x.styleId===null||x.styleId===''?'acid':x.styleId;
+    if(!ROLES.includes(role)) throw new TypeError('MIDI13 roleId inconnu: '+role);
+    if(!Object.prototype.hasOwnProperty.call(STYLES,styleId)) throw new TypeError('MIDI13 styleId inconnu: '+styleId);
+    const style=STYLES[styleId], bpm=clamp(finite(x.bpm,style.bpm),60,240);
+    const length=clamp(Math.round(finite(x.length,16)),1,256);
+    const params=x.params&&typeof x.params==='object'?x.params:{};
+    // Portée des contrôles : dens pilote la probabilité des rôles qui l'emploient ;
+    // accent et slide sont des contrôles d'articulation propres aux générateurs Acid.
+    const dens=density(params.dens,.72), accent=clamp(density(params.accent,.35),0,1);
+    const slide=clamp(density(params.slide,.25),0,1);
+    const speed=clamp((bpm-120)/100,0,1);
+    const seed=hash([role,x.trackId||role,x.instrumentId||'',styleId,bpm,x.seed>>>0].join('|'));
+    const random=rng(seed);
+    const steps=Array.from({length},()=>({on:false,velocity:96,note:60,duration:1,accent:false,slide:false,probability:100,offset:0,ratchet:1,n:0}));
+    const set=(i,values)=>{if(i>=0&&i<length)steps[i]=Object.assign({},steps[i],values,{on:true});};
+    const pos=(i,a)=>a.includes(i%16);
+    const vary=(a,b)=>a+Math.floor(random()*(b-a+1));
+    const swingAt=i=>(i%2===1?style.swing:0);
+    const scaleNote=(degree,octave)=>36+12*octave+style.scale[((degree%style.scale.length)+style.scale.length)%style.scale.length]+12*Math.floor(degree/style.scale.length);
+    const kick=()=>{
+      for(let i=0;i<length;i++){
+        const anchor=pos(i,style.kick), pickup=(i%16===15&&styleId==='hardtek');
+        if(anchor)set(i,{note:36,velocity:vary(108,124),duration:1,accent:true});
+        else if(pickup&&random()<dens*.35)set(i,{note:36,velocity:vary(72,94),duration:1,probability:78});
+      }
+    };
+    const snare=()=>{
+      for(let i=0;i<length;i++)if(pos(i,style.back))set(i,{note:38,velocity:vary(100,118),duration:1,accent:true});
+      if(styleId==='tribe')for(let i=0;i<length;i++)if(i%16===14&&random()<dens*.35)set(i,{note:38,velocity:vary(62,82),duration:1,probability:65});
+    };
+    const clap=()=>{
+      for(let i=0;i<length;i++)if(pos(i,style.back)&&random()>.12)set(i,{note:39,velocity:vary(78,104),duration:1,accent:true,offset:swingAt(i)*.08});
+      for(let i=0;i<length;i++)if(i%16===15&&random()<dens*.16)set(i,{note:39,velocity:vary(55,76),duration:1,probability:72});
+    };
+    const closedHat=()=>{
+      const div=style.hatDiv;
+      for(let i=0;i<length;i++)if(i%div===0&&random()<clamp(dens*(.78+speed*.22),0,1)){
+        set(i,{note:42,velocity:vary(48,91)+(i%4===0?8:0),duration:.5,accent:i%4===0,offset:swingAt(i)*.12});
+      }
+    };
+    const openHat=()=>{
+      for(let i=0;i<length;i++)if((i%8===6||styleId==='hardtek'&&i%16===14)&&random()<.72){
+        set(i,{note:46,velocity:vary(76,104),duration:2,accent:i%16===14,offset:swingAt(i)*.08});
+      }
+    };
+    const shaker=()=>{
+      const div=styleId==='tribe'?1:2;
+      for(let i=0;i<length;i++)if(i%div===1%div&&random()<clamp(dens*(.55+speed*.35),0,1)){
+        set(i,{note:70,velocity:vary(34,72),duration:.25,offset:swingAt(i)*.16,ratchet:styleId==='tribe'&&i%4===3?2:1});
+      }
+    };
+    const cymbals=()=>{
+      for(let i=0;i<length;i++)if(i%16===0||((styleId==='core'||styleId==='tribe')&&i%16===8&&random()<.7)){
+        set(i,{note:i%16===0?49:51,velocity:i%16===0?vary(104,120):vary(72,94),duration:3,accent:i%16===0});
+      }
+    };
+    const percussion=()=>{
+      for(let i=0;i<length;i++){
+        const tribeCell=styleId==='tribe'&&(i%5===2||i%7===4);
+        const hardCell=styleId==='hardtek'&&(i%8===3||i%8===7);
+        const acidCell=styleId==='acid'&&(i%6===3);
+        const coreCell=styleId==='core'&&(i%4===3);
+        if((tribeCell||hardCell||acidCell||coreCell)&&random()<dens){
+          const note=styleId==='tribe'?vary(72,79):styleId==='core'?vary(45,50):vary(75,77);
+          set(i,{note,velocity:vary(56,96),duration:1,offset:swingAt(i)*.1});
+        }
+      }
+    };
+    const bass=()=>{
+      let degree=0;
+      for(let i=0;i<length;i++)if(i%style.bassDiv===0&&random()<dens){
+        if(random()>.55)degree=clamp(degree+(random()>.5?1:-1),0,style.scale.length-1);
+        set(i,{note:clamp(scaleNote(degree,-1),0,127),velocity:vary(88,112),duration:styleId==='tribe'?3:2,accent:i%16===0,slide:false});
+      }
+    };
+    const acid=(variant)=>{
+      let degree=variant?2:0, phrase=[];
+      const count=styleId==='hardtek'?5:styleId==='tribe'?8:7;
+      for(let j=0;j<count;j++){
+        if(j)degree=clamp(degree+(random()>.48?1:-1)*(variant?2:1),0,style.scale.length-1);
+        phrase.push(scaleNote(degree,0)+(variant?5:0));
+      }
+      for(let i=0;i<length;i++)if(i%style.acidDiv===0&&random()<clamp(dens*(.82+speed*.18),0,1)){
+        const note=phrase[Math.floor(i/style.acidDiv)%phrase.length];
+        set(i,{note:clamp(note,0,127),velocity:vary(82,116)-(variant?7:0),duration:variant?1.5:1,accent:random()<accent,slide:random()<slide*(variant?.7:1),probability:styleId==='core'?88:100,offset:swingAt(i)*.06});
+      }
+    };
+    const lead=(variant)=>{
+      let degree=variant?4:1, phrase=[];
+      const count=styleId==='tribe'?7:5;
+      for(let j=0;j<count;j++){
+        if(j)degree=clamp(degree+(random()>.5?2:-1),0,style.scale.length-1);
+        phrase.push(scaleNote(degree,1)+(variant?2:0));
+      }
+      for(let i=0;i<length;i++)if(i%style.leadDiv===0&&random()<dens*.78){
+        set(i,{note:clamp(phrase[Math.floor(i/style.leadDiv)%phrase.length],0,127),velocity:vary(68,100)-(variant?10:0),duration:variant?3:2,accent:i%16===0,offset:swingAt(i)*.05});
+      }
+    };
+    switch(role){
+      case 'kick':kick();break;
+      case 'bass':bass();break;
+      case 'snare':snare();break;
+      case 'clap':clap();break;
+      case 'closed_hat':closedHat();break;
+      case 'open_hat':openHat();break;
+      case 'shaker':shaker();break;
+      case 'cymbals':cymbals();break;
+      case 'percussion':percussion();break;
+      case 'acid_1':acid(0);break;
+      case 'acid_2':acid(1);break;
+      case 'lead_1':lead(0);break;
+      case 'lead_2':lead(1);break;
+    }
+    return {steps,meta:{generator:'midi13:'+role,seed,styleId,roleId:role,bpm,length}};
+  }
+  return Object.freeze({ROLES,STYLES,generate});
+})();/* HI-GTS Preview A — adaptateur pur générateurs MIDI13 -> pistes canoniques.
+   Ne touche jamais S.tracks (chemin historique V2). Les données produites vivent dans S.v3tracks
+   et respectent TrackModel ; aucun runtime audio ou routage externe n'est revendiqué ici. */
+GTS3.Midi13Project = (() => {
+  const ROLES = GTS3.TrackModel.CANONICAL_ROLES;
+  const DRUMS = new Set(['kick','snare','clap','closed_hat','open_hat','shaker','cymbals','percussion']);
+  const DEFAULT_LENGTH = 32;
+  const clone = o => JSON.parse(JSON.stringify(o));
+
+  function paramsFor(role, supplied) {
+    const p = supplied && typeof supplied === 'object' ? supplied : {};
+    return {
+      dens: Number.isFinite(+p.dens) ? +p.dens : .72,
+      accent: Number.isFinite(+p.accent) ? +p.accent : .35,
+      slide: Number.isFinite(+p.slide) ? +p.slide : .25
+    };
+  }
+
+  function build(S, options) {
+    options = options || {};
+    if (!S || typeof S !== 'object') throw new TypeError('Midi13Project.build : projet attendu');
+    const existing = Array.isArray(S.v3tracks) ? S.v3tracks : [];
+    const byRole = new Map(existing.filter(t => t && ROLES.includes(t.roleId)).map(t => [t.roleId,t]));
+    const styleId = options.styleId || S.style || 'acid';
+    const bpm = options.bpm === undefined ? S.bpm : options.bpm;
+    const seed = options.seed === undefined ? S.seed : options.seed;
+    const length = Math.max(1,Math.min(256,Math.round(Number(options.length) || DEFAULT_LENGTH)));
+    const tracks = ROLES.map((role,index) => {
+      const old = byRole.get(role);
+      const trackId = old ? old.trackId : 'midi13-track-' + role;
+      const instrumentId = old ? old.instrumentId : 'midi13-instrument-' + role;
+      const params = paramsFor(role, options.paramsByRole && options.paramsByRole[role] || old && old.generator && old.generator.params);
+      const generated = GTS3.Midi13Generators.generate({
+        roleId: role, trackId, instrumentId, styleId, bpm, seed, length, params
+      });
+      const base = old ? clone(old) : {
+        trackId, instrumentId, roleId: role, name: role.replace(/_/g,' ').toUpperCase(),
+        enabled: true,
+        generator: { type:'style', id:'midi13:'+role, params },
+        pattern: { patternId:trackId+':pattern', length, steps:[] },
+        instrument: { family:DRUMS.has(role)?'drum':'synth', engineId:null, presetId:null, params:{} },
+        mixer: { gain:1, pan:0, mute:false, solo:false, groupId:null, sends:{} },
+        midi: { enabled:false, port:'', channel:index+1 }
+      };
+      base.roleId = role;
+      base.generator = { type:'style', id:'midi13:'+role, params:clone(params) };
+      base.pattern = {
+        patternId: base.pattern && base.pattern.patternId || trackId+':pattern',
+        length: generated.steps.length,
+        steps: generated.steps.map(s => ({
+          on:s.on, velocity:s.velocity, note:s.note, duration:s.duration,
+          accent:s.accent, slide:s.slide, probability:s.probability,
+          offset:s.offset, ratchet:s.ratchet, n:s.n
+        }))
+      };
+      // Preserve user channel/port choices. Default channels follow the canonical MIDI13 map.
+      base.midi = Object.assign({ enabled:false, port:'', channel:index+1 }, base.midi || {});
+      return base;
+    });
+    // Preserve legacy/experimental V3 tracks (notably independently created Acid instances).
+    existing.filter(t => t && !ROLES.includes(t.roleId)).forEach(t => tracks.push(clone(t)));
+    const clean = GTS3.TrackModel.sanitize(tracks);
+    if (!clean.ok) throw new TypeError('Midi13Project.build : '+clean.error);
+    return { tracks:clean.tracks, report:{ roleCount:ROLES.length, totalTrackCount:clean.tracks.length, styleId, bpm:generatedBpm(bpm,styleId), seed:Number(seed)||0, length, notes:clean.notes } };
+  }
+
+  function generatedBpm(value, styleId) {
+    const style = GTS3.Midi13Generators.STYLES[styleId] || GTS3.Midi13Generators.STYLES.acid;
+    const n = Number(value);
+    return Math.max(60,Math.min(240,Number.isFinite(n)?n:style.bpm));
+  }
+
+  function apply(S, options) {
+    const result = build(S, options);
+    S.v3tracks = result.tracks;
+    S.genVersion = 3;
+    if (GTS3.dna && !S.dna) S.dna = GTS3.dna.sanitize(null, []);
+    return result.report;
+  }
+
+  function regenerateTrack(S, roleId, options) {
+    if (!ROLES.includes(roleId)) throw new TypeError('MIDI13 rôle inconnu : '+roleId);
+    const all = build(S, options);
+    const current = Array.isArray(S.v3tracks) ? S.v3tracks.slice() : [];
+    if (!current.some(t => t && ROLES.includes(t.roleId))) {
+      S.v3tracks = all.tracks;
+      S.genVersion = 3;
+      if (GTS3.dna && !S.dna) S.dna = GTS3.dna.sanitize(null, []);
+      return { roleId, trackCount:S.v3tracks.length, initialized:true };
+    }
+    const replacement = all.tracks.find(t=>t.roleId===roleId);
+    const at = current.findIndex(t=>t.roleId===roleId);
+    if (at < 0) current.push(replacement); else current[at] = replacement;
+    const ordered = ROLES.map(role=>current.find(t=>t.roleId===role)).filter(Boolean)
+      .concat(current.filter(t=>t && !ROLES.includes(t.roleId)));
+    const clean = GTS3.TrackModel.sanitize(ordered);
+    if (!clean.ok) throw new TypeError(clean.error);
+    S.v3tracks = clean.tracks;
+    S.genVersion = 3;
+    if (GTS3.dna && !S.dna) S.dna = GTS3.dna.sanitize(null, []);
+    return { roleId, trackCount:S.v3tracks.length };
+  }
+
+  return Object.freeze({ ROLES, DEFAULT_LENGTH, build, apply, regenerateTrack });
+})();
 /* GTS V3 — composition coordonnée.
    GTS3.compose(S, {mode, role, salt}) -> {tracks, report, notes, ctxHash}   FONCTION PURE : n'écrit JAMAIS dans S.
    GTS3.applyCompose(S, res)           applique le résultat (à appeler APRÈS pushUndo côté interface).
@@ -5129,7 +5387,13 @@ scheduleTick = function (tk, t0) {
   if (!internal || !ac || I5.snd !== 'gts') return i5_scheduleTick(tk, t0);
   const runTick = () => {
     const sd = stepSec(S.bpm), when = t0 + swingOff(S, tk) * sd;
-    const events = tickEvents(S, PS.P, PS.B, tk);
+    let canonical = null;
+    if (Array.isArray(S.v3tracks) && GTS3.TrackModel) {
+      const roles = new Set(GTS3.TrackModel.CANONICAL_ROLES);
+      const tracks = S.v3tracks.filter(t => t && roles.has(t.roleId));
+      if (tracks.length) canonical = GTS3.TrackModel.eventsAtTick(tracks, tk, S.seed);
+    }
+    const events = canonical || tickEvents(S, PS.P, PS.B, tk);
     const audioEvents = events.filter(e => !i5Targets().has(e.id));
     if (audioEvents.length) {
       I5D.events += audioEvents.length;
@@ -5137,12 +5401,29 @@ scheduleTick = function (tk, t0) {
       if (late > 0) { I5D.late += audioEvents.length; if (late > I5D.maxLateMs) I5D.maxLateMs = late; }
       i5Engine();
       I5.runtime.processEvents(S, audioEvents, tk, when, sd);
+      if (canonical) audioEvents.forEach(e => {
+        const legacy = Object.assign({}, e);
+        if (e.roleId === 'snare') legacy.id = 'perc';
+        else if (e.roleId === 'clap') legacy.id = 'clap';
+        else if (e.roleId === 'closed_hat') legacy.id = 'hat';
+        else if (e.roleId === 'open_hat') legacy.id = 'hat';
+        else if (e.roleId === 'shaker'||e.roleId === 'percussion'||e.roleId === 'cymbals') legacy.id = 'perc';
+        else if (e.roleId === 'acid_1'||e.roleId === 'acid_2'||e.roleId === 'bass') legacy.id = 'acid';
+        else if (e.roleId === 'lead_1'||e.roleId === 'lead_2') legacy.id = 'lead';
+        i5_voice(legacy, when + (Number.isFinite(+e.offset) ? +e.offset : 0) * sd, sd);
+      });
     }
     events.forEach(e => midiSend(e, when, sd)); // MIDI séquenceur/export conservent les événements, même en takeover audio
     if (typeof v4Tick === 'function') v4Tick(tk, t0); // conserve Start/Clock/CC du wrapper V3 MIDI
     if (PS.P && tk > 0 && tk % 16 === 0) uiDirty = true;
   };
   if (typeof v4WithBpm === 'function') v4WithBpm(runTick); else runTick();
+};
+
+const i5_stopPlay = stopPlay;
+stopPlay = function () {
+  i5_stopPlay();
+  if (I5.eng && typeof I5.eng.allNotesOff === 'function') I5.eng.allNotesOff();
 };
 
 /* Les deux façades pilotent les mêmes paramètres Acid : Synthé GTS et Son de l'écoute. */
@@ -5210,7 +5491,7 @@ function i5Panel() {
   const knobs = h('div', { class: 'i5g' }, groups[I5.tab].map(i5Knob));
   const skinSel = h('select', { id: 'i5skin-sel', 'aria-label': 'Skin de l\'interface', onchange: e => i5Skin(e.target.value) }, Object.keys(I5_SKINS).map(k => h('option', { value: k, text: I5_SKINS[k].name, selected: (document.documentElement.getAttribute('data-skin') || 'atelier') === k ? '' : null })));
   const sndSel = h('select', { id: 'i5snd', 'aria-label': 'Moteur son', onchange: e => i5SetSoundMode(e.target.value) }, [['gts', 'GTS Synth (synthèse pure)'], ['v2', 'Simple (V2, comme avant)']].map(([v, t]) => h('option', { value: v, text: t, selected: I5.snd === v ? '' : null })));
-  const pad = (txt, fn) => h('button', { class: 'btn sm', type: 'button', text: txt, onclick: () => { initAudio(); ac.resume(); const e = i5Engine(); fn(e, ac.currentTime + .02); } });
+  const pad = (txt, fn) => h('button', { class: 'btn sm', type: 'button', text: txt, onclick: () => { if (I5.snd !== 'gts') return; initAudio(); ac.resume(); const e = i5Engine(); fn(e, ac.currentTime + .02); } });
   const ev = o => Object.assign({ vel: 110, dur: 4, n: 0 }, o);
   sec.append(
     h('h2', {}, 'Synthé GTS ', h('span', { class: 'v3tag', text: 'dev.3 · synthèse pure · mesuré hors-ligne, pas écouté' })),
@@ -5255,6 +5536,9 @@ function i5Msg(b) {
   I5.log.push(b.map(x => x.toString(16).toUpperCase().padStart(2, '0')).join(' ') + '  ch' + ch + ' → ' + (tg || '—')); if (I5.log.length > 40) I5.log.shift();
   if (I5.learn && st === 0xB0) { const k = I5.learn; I5.learn = null; I.ccMap[k] = b[1]; if (I5.eng) I5.eng.ccMap[k] = b[1]; i5Store(I5_INST_KEY, I); i5Panel(); return; }
   if (!tg) return;
+  // Les canaux configurés pour le synthé GTS interne restent inertes en mode V2.
+  // Le moniteur et le mode Learn restent disponibles ; aucun moteur/paramètre GTS n'est touché.
+  if (I5.snd !== 'gts') return;
   if (!ac) initAudio(); if (ac.state === 'suspended') ac.resume();
   const e = i5Engine();
   if (st === 0x90 && b[2] > 0) e.noteOn(tg, b[1], b[2], undefined, { accentVel: I.accentVel });
