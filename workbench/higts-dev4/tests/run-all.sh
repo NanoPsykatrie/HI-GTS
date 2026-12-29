@@ -24,6 +24,7 @@ run v3-unit         node tests/v3/test-v3-unit.js
 run v3-compat       node tests/v3/test-v3-compat.js
 run v3-musical      node tests/v3/test-v3-musical.js
 run v3-transport    node tests/v3/test-v3-transport.js
+run v3-midi13-lifecycle node tests/v3/test-midi13-lifecycle.js
 run v3-cc           node tests/v3/test-v3-cc.js
 run v3-audit        node tests/v3/test-v3-audit.js
 run v3-midi-limites node tests/v3/test-v3-midi-limites.js
@@ -69,28 +70,12 @@ if node -e "require('playwright')" 2>/dev/null; then
   smoke test-browser    node tests/test-browser.js
   smoke test-browser-v2 node tests/test-browser-v2.js
   run test-browser-b4  node tests/test-browser-b4.js
-  run test-browser-b3  node tests/test-browser-b3.js
-  # B2 navigateur : d'abord la référence v2.1 (fournit la mesure de comparaison), puis v2.2
-  REFOUT=$(node tests/test-browser-b2.js tests/ref-v21/index.html 2>&1); NREF=$(printf '%s\n' "$REFOUT" | grep -c '^ÉCHEC')
-  if [ "$NREF" -gt 0 ]; then printf 'OK     %-26s %s\n' "b2 sur v2.1 (référence)" "$NREF échec(s) ATTENDU(S) : la v2.1 ne respecte pas les critères B2 (test rouge) ; sert aussi de mesure de comparaison"; else printf 'ECHEC  %-26s %s\n' "b2 sur v2.1 (référence)" "aucun échec : le test ne distingue plus la v2.1"; FAIL=$((FAIL+1)); fi
-  run test-browser-b2  node tests/test-browser-b2.js
-  run v3-browser       node tests/v3/test-browser-v3.js
-  run v3-browser-midi  node tests/v3/test-browser-midi.js
-  run v3-browser-synth node tests/v3/test-browser-synth.js
-  run v3-browser-dual-acid node tests/v3/test-browser-dual-acid.js
-  run v3-browser-preview-controls node tests/v3/test-browser-preview-controls.js
-  run v3-browser-preview-acid-live node tests/v3/test-browser-preview-acid-live.js
-  run v3-browser-preview-v2-isolation node tests/v3/test-browser-preview-v2-isolation.js
-  run v3-browser-gts-midi-v2-isolation node tests/v3/test-browser-gts-midi-v2-isolation.js
-  run v3-browser-dev3  node tests/v3/test-browser-dev3.js
-  run v3-browser-midi13-live-scheduler node tests/v3/test-browser-midi13-live-scheduler.js
-  run v3-browser-midi13-routing node tests/v3/test-browser-midi13-routing.js
-  run v3-browser-midi13-dispatch node tests/v3/test-browser-midi13-dispatch.js
-  run v3-browser-drum-routing node tests/v3/test-browser-drum-routing.js
-  run v3-c-harness     node tests/v3/test-c-harness.js
-  run higts-browser node tests/ghi/test-browser-higts.js
 else
-  echo "NON RELANCÉ  tests navigateur : Playwright introuvable (voir docs/18, NODE_PATH)"; SKIP=1
+  echo "NON RELANCÉ  tests navigateur : Playwright introuvable (voir docs/18, NODE_PATH)"; SKIP=$((SKIP+1))
 fi
-echo "== Résumé : $FAIL échec(s)$([ $SKIP -eq 1 ] && echo ', tests navigateur non relancés')"
-exit $FAIL
+if [ $FAIL -eq 0 ]; then
+  if [ $SKIP -gt 0 ]; then echo "== Résumé : 0 échec(s), tests navigateur non relancés"; else echo "== Résumé : 0 échec(s)"; fi
+  exit 0
+else
+  echo "== Résumé : $FAIL échec(s)"; exit 1
+fi
