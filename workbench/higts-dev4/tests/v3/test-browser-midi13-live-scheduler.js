@@ -54,6 +54,21 @@ const ok = (v, label) => { if (v) { pass++; console.log('ok     ' + label); } el
       })) });
       return originalProcess(state, events, tick, when, stepDuration);
     };
+    const originalDispatch = I5.registry.dispatch.bind(I5.registry);
+    window.__midi13Dispatches = [];
+    I5.registry.dispatch = function (event, when, stepDuration) {
+      window.__midi13Dispatches.push({
+        roleId: event.roleId, trackId: event.trackId, instrumentId: event.instrumentId
+      });
+      return originalDispatch(event, when, stepDuration);
+    };
+    const originalTickEvents = tickEvents;
+    window.__midi13V2TickCalls = 0;
+    window.__midi13OriginalTickEvents = originalTickEvents;
+    window.tickEvents = function (...args) {
+      window.__midi13V2TickCalls++;
+      return originalTickEvents.apply(null, args);
+    };
     let stopCalls = 0;
     const originalAllNotesOff = engine.allNotesOff.bind(engine);
     engine.allNotesOff = function () { stopCalls++; window.__midi13StopCalls = stopCalls; return originalAllNotesOff(); };
@@ -87,6 +102,43 @@ const ok = (v, label) => { if (v) { pass++; console.log('ok     ' + label); } el
   ok(!after.playing, 'le bouton Stop arrête le transport');
   ok(after.v2Unchanged, 'les pistes V2 restent inchangées');
   ok(after.v3Count === 13, 'les 13 pistes restent présentes après Stop');
+
+  const v2TickCalls = await page.evaluate(() => window.__midi13V2TickCalls);
+  ok(v2TickCalls === 0, 'le transport canonique n’appelle pas tickEvents() V2');
+
+  await page.click('#i5midi13-start');
+  await page.waitForTimeout(260);
+  await page.click('#i5midi13-stop');
+  await page.waitForTimeout(40);
+  const resumed = await page.evaluate(() => ({
+    observedCount: window.__midi13Observed.length,
+    dispatchCount: window.__midi13Dispatches.length,
+    playing: playing
+  }));
+  ok(resumed.observedCount > observed.length, 'plusieurs ticks sont observés après reprise');
+  ok(resumed.dispatchCount > 0 && !resumed.playing, 'les événements MIDI13 sont dispatchés puis Stop clôture la reprise');
+
+  await page.evaluate(() => {
+    S.v3tracks.forEach(t => { t.mixer.mute = t.roleId === 'kick'; t.mixer.solo = false; });
+  });
+  const muteStartCount = await page.evaluate(() => window.__midi13Observed.length);
+  await page.click('#i5midi13-start');
+  await page.waitForTimeout(180);
+  await page.click('#i5midi13-stop');
+  await page.waitForTimeout(40);
+  const muteEvents = await page.evaluate(start => window.__midi13Observed.slice(start).flatMap(x => x.events), muteStartCount);
+  ok(!muteEvents.some(e => e.roleId === 'kick'), 'Mute bloque uniquement Kick dans le transport réel');
+
+  await page.evaluate(() => {
+    S.v3tracks.forEach(t => { t.mixer.mute = false; t.mixer.solo = t.roleId === 'acid_1'; });
+  });
+  const soloStartCount = await page.evaluate(() => window.__midi13Observed.length);
+  await page.click('#i5midi13-start');
+  await page.waitForTimeout(180);
+  await page.click('#i5midi13-stop');
+  await page.waitForTimeout(40);
+  const soloEvents = await page.evaluate(start => window.__midi13Observed.slice(start).flatMap(x => x.events), soloStartCount);
+  ok(soloEvents.every(e => e.roleId === 'acid_1'), 'Solo filtre les événements dans le transport réel');
   ok(errors.length === 0, 'aucune exception JavaScript navigateur' + (errors.length ? ' : ' + errors.join(' | ') : ''));
 
   await browser.close();

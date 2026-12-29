@@ -88,6 +88,7 @@ function i5Engine() {
     try { if (ac.renderCapacity) { ac.renderCapacity.addEventListener('update', e => { I5D.cpuAvg = e.averageLoad; I5D.cpuPeak = e.peakLoad; I5D.underrun = e.underrunRatio; }); ac.renderCapacity.start({ updateInterval: 1 }); } } catch (e) { } }
   if (!I5.registry || !I5.runtime) {
     I5.registry = GTS3.createInstrumentRegistry();
+    I5.canonicalInstrumentIds = new Set();
     GTS3.v2.trackIds().forEach(role => I5.registry.register({
       instrumentId: 'legacy-instrument:' + role,
       trackId: 'legacy-track:' + role,
@@ -97,6 +98,30 @@ function i5Engine() {
     I5.runtime = GTS3.createInstrumentRuntime({ registry: I5.registry });
   }
   return I5.eng;
+}
+function i5SyncMidi13Registry() {
+  if (!I5.registry || !I5.eng || !Array.isArray(S.v3tracks)) return;
+  const roles = new Set(GTS3.TrackModel.CANONICAL_ROLES);
+  S.v3tracks.filter(track => track && roles.has(track.roleId)).forEach(track => {
+    if (I5.canonicalInstrumentIds.has(track.instrumentId)) return;
+    I5.registry.register({
+      instrumentId: track.instrumentId,
+      trackId: track.trackId,
+      roles: [track.roleId],
+      audio: {
+        trigger: (event, when, stepDuration) => {
+          const legacy = Object.assign({}, event);
+          if (event.roleId === 'snare') legacy.id = 'perc';
+          else if (event.roleId === 'closed_hat' || event.roleId === 'open_hat') legacy.id = 'hat';
+          else if (event.roleId === 'shaker' || event.roleId === 'percussion' || event.roleId === 'cymbals') legacy.id = 'perc';
+          else if (event.roleId === 'bass' || event.roleId === 'acid_1' || event.roleId === 'acid_2') legacy.id = 'acid';
+          else if (event.roleId === 'lead_1' || event.roleId === 'lead_2') legacy.id = 'lead';
+          I5.eng.trigger(legacy, when, stepDuration);
+        }
+      }
+    });
+    I5.canonicalInstrumentIds.add(track.instrumentId);
+  });
 }
 /* Macros « Son de l'écoute » : volume global et overlays instrumentaux appliqués séparément. */
 const I5_PREVIEW_IDS = [['acid.cut', 'cut', 0.5], ['acid.res', 'res', 0.55], ['lead.dly', 'dly', 0.25]];
@@ -195,18 +220,8 @@ scheduleTick = function (tk, t0) {
       const late = (ac.currentTime - when) * 1000;
       if (late > 0) { I5D.late += audioEvents.length; if (late > I5D.maxLateMs) I5D.maxLateMs = late; }
       i5Engine();
+      if (canonical) i5SyncMidi13Registry();
       I5.runtime.processEvents(S, audioEvents, tk, when, sd);
-      if (canonical) audioEvents.forEach(e => {
-        const legacy = Object.assign({}, e);
-        if (e.roleId === 'snare') legacy.id = 'perc';
-        else if (e.roleId === 'clap') legacy.id = 'clap';
-        else if (e.roleId === 'closed_hat') legacy.id = 'hat';
-        else if (e.roleId === 'open_hat') legacy.id = 'hat';
-        else if (e.roleId === 'shaker'||e.roleId === 'percussion'||e.roleId === 'cymbals') legacy.id = 'perc';
-        else if (e.roleId === 'acid_1'||e.roleId === 'acid_2'||e.roleId === 'bass') legacy.id = 'acid';
-        else if (e.roleId === 'lead_1'||e.roleId === 'lead_2') legacy.id = 'lead';
-        i5_voice(legacy, when + (Number.isFinite(+e.offset) ? +e.offset : 0) * sd, sd);
-      });
     }
     events.forEach(e => midiSend(e, when, sd)); // MIDI séquenceur/export conservent les événements, même en takeover audio
     if (typeof v4Tick === 'function') v4Tick(tk, t0); // conserve Start/Clock/CC du wrapper V3 MIDI

@@ -86,7 +86,8 @@ jobs:
         if: success()
         working-directory: workbench/higts-dev4
         env:
-          PREVIEW_SHA: ${{ github.sha }}
+          PREVIEW_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          PREVIEW_RUN_SHA: ${{ github.sha }}
           PREVIEW_RUN_ID: ${{ github.run_id }}
         run: |
           python - <<'PY'
@@ -104,6 +105,7 @@ jobs:
           manifest = [
               'HI-GTS MIDI13 P0 preview package',
               f'Git SHA: {os.environ["PREVIEW_SHA"]}',
+              f'GitHub Actions merge SHA: {os.environ["PREVIEW_RUN_SHA"]}',
               f'GitHub Actions run: {os.environ["PREVIEW_RUN_ID"]}',
               'Mode: V2 by default; MIDI13 preview is opt-in via ?midi13Preview=1',
               'Audio: Chromium/real browser output must be listened to separately; CI is not audio proof.',
