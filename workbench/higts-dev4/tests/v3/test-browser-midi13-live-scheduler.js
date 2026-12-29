@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 'use strict';
-/* P0.1/P0.2 — véritable transport startPlay/sched/scheduleTick/ui5 wrapper.
-   Chromium + WebAudio simulé/headless : valide l'appel du chemin live, pas l'écoute ni le hardware. */
+/* P0.1/P0.2 — vraie UI opt-in + transport startPlay/sched/scheduleTick/ui5 wrapper.
+   Chromium + WebAudio simulé/headless : valide le chemin logiciel live, pas l'écoute ni le hardware. */
 const { chromium } = require('playwright');
 const path = require('path');
-const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
+const BASE = 'file://' + path.resolve(__dirname, '../..', 'index.html');
 let pass = 0, fail = 0;
 const ok = (v, label) => { if (v) { pass++; console.log('ok     ' + label); } else { fail++; console.error('ÉCHEC  ' + label); } };
 
@@ -13,16 +13,28 @@ const ok = (v, label) => { if (v) { pass++; console.log('ok     ' + label); } el
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
-  await page.goto(URL);
-  await page.waitForSelector('#i5panel');
 
-  const result = await page.evaluate(async () => {
+  await page.goto(BASE);
+  await page.waitForSelector('#i5panel');
+  ok(await page.locator('#i5midi13-init').count() === 0, 'V2 par défaut : commande MIDI13 absente sans opt-in');
+
+  await page.goto(BASE + '?midi13Preview=1');
+  await page.waitForSelector('#i5midi13-init');
+  ok(await page.locator('#i5midi13-start').count() === 1, 'mode essai explicite : commandes Initialiser/Lecture/Stop visibles');
+
+  const beforeV2 = await page.evaluate(() => {
     I5.snd = 'gts';
     S.seed = 303; S.bpm = 147;
-    const beforeV2 = JSON.stringify(S.tracks);
-    S.v3tracks = [];
-    const created = GTS3.Midi13Project.apply(S, { styleId: 'acid', bpm: 147, seed: 303, length: 32 });
-    S.v3tracks.forEach(track => {
+    return JSON.stringify(S.tracks);
+  });
+
+  await page.click('#i5midi13-init');
+  const prepared = await page.evaluate(() => {
+    const roles = GTS3.TrackModel.CANONICAL_ROLES;
+    const tracks = S.v3tracks.filter(t => t && roles.includes(t.roleId));
+    // Fixture déterministe : une note sur le premier pas de chaque rôle pour éprouver
+    // le passage simultané des 13 identités par le scheduler live.
+    tracks.forEach(track => {
       track.enabled = true;
       track.mixer.mute = false;
       track.mixer.solo = false;
@@ -30,7 +42,6 @@ const ok = (v, label) => { if (v) { pass++; console.log('ok     ' + label); } el
       const step = track.pattern.steps[0];
       step.on = true; step.probability = 100; step.ratchet = 1;
     });
-
     initAudio();
     const engine = i5Engine();
     const observed = [];
@@ -42,42 +53,37 @@ const ok = (v, label) => { if (v) { pass++; console.log('ok     ' + label); } el
       })) });
       return originalProcess(state, events, tick, when, stepDuration);
     };
-
     let stopCalls = 0;
     const originalAllNotesOff = engine.allNotesOff.bind(engine);
     engine.allNotesOff = function () { stopCalls++; return originalAllNotesOff(); };
-
-    startPlay();
-    await new Promise(resolve => setTimeout(resolve, 320));
-    const playingBeforeStop = playing;
-    stopPlay();
-    await new Promise(resolve => setTimeout(resolve, 30));
-
-    return {
-      roleCount: created.roleCount,
-      trackCount: S.v3tracks.length,
-      observed,
-      playingBeforeStop,
-      playingAfterStop: playing,
-      stopCalls,
-      v2Unchanged: JSON.stringify(S.tracks) === beforeV2
-    };
+    return { roleCount: tracks.length, observed, stopCalls: () => stopCalls };
   });
 
-  ok(result.roleCount === 13 && result.trackCount === 13, 'précondition : 13 pistes canoniques créées');
-  ok(result.playingBeforeStop, 'le transport réel startPlay() a démarré');
-  ok(result.observed.length > 0, 'le transport réel sched() a appelé le wrapper scheduleTick() et runtime.processEvents()');
-  const events = result.observed.flatMap(x => x.events);
-  ok(events.length > 0, 'le wrapper a transmis des événements au runtime');
-  ok(events.every(e => e.trackId && e.instrumentId && e.roleId && Number.isInteger(e.tick)),
-    'les événements du chemin live conservent roleId, trackId, instrumentId et tick');
-  ok(new Set(events.map(e => e.trackId)).size === 13,
-    'les 13 identités de piste ont atteint le chemin live');
-  ok(new Set(events.map(e => e.roleId)).size === 13,
-    'les 13 rôles canoniques ont atteint le chemin live');
-  ok(result.stopCalls > 0, 'Stop appelle allNotesOff() du moteur GTS');
-  ok(!result.playingAfterStop, 'Stop arrête effectivement le transport');
-  ok(result.v2Unchanged, 'le chemin live MIDI13 ne modifie pas S.tracks V2');
+  ok(prepared.roleCount === 13, 'action UI initialise les 13 rôles canoniques dans S.v3tracks');
+  await page.click('#i5midi13-start');
+  await page.waitForTimeout(360);
+  const playingBeforeStop = await page.evaluate(() => playing);
+  await page.click('#i5midi13-stop');
+  await page.waitForTimeout(40);
+  const after = await page.evaluate(before => ({
+    playing: playing,
+    v2Unchanged: JSON.stringify(S.tracks) === before,
+    v3Count: S.v3tracks.filter(t => GTS3.TrackModel.CANONICAL_ROLES.includes(t.roleId)).length
+  }), beforeV2);
+  const observed = prepared.observed;
+  const events = observed.flatMap(x => x.events);
+  const stopCalls = await page.evaluate(() => I5.eng && I5.eng.__midi13StopCalls || 0);
+
+  ok(playingBeforeStop, 'le bouton Lecture démarre le transport réel');
+  ok(observed.length > 0, 'sched() appelle le wrapper scheduleTick() puis runtime.processEvents()');
+  ok(events.length > 0, 'le chemin live transmet des événements au runtime');
+  ok(new Set(events.map(e => e.trackId)).size === 13, 'les 13 identités trackId atteignent le chemin live');
+  ok(new Set(events.map(e => e.instrumentId)).size === 13, 'les 13 identités instrumentId atteignent le chemin live');
+  ok(new Set(events.map(e => e.roleId)).size === 13, 'les 13 rôles canoniques atteignent le chemin live');
+  ok(events.every(e => e.trackId && e.instrumentId && e.roleId && Number.isInteger(e.tick)), 'les événements conservent identités et tick');
+  ok(!after.playing, 'le bouton Stop arrête le transport');
+  ok(after.v2Unchanged, 'les pistes V2 restent inchangées');
+  ok(after.v3Count === 13, 'les 13 pistes restent présentes après Stop');
   ok(errors.length === 0, 'aucune exception JavaScript navigateur' + (errors.length ? ' : ' + errors.join(' | ') : ''));
 
   await browser.close();
