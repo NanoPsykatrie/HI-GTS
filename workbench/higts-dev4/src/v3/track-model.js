@@ -122,8 +122,10 @@ GTS3.TrackModel = (() => {
   function eventsForTracks(tracks, tick, seed) {
     if (!Number.isInteger(tick) || tick < 0) throw new TypeError('track tick must be a non-negative integer');
     const out = [], projectSeed = Number.isFinite(+seed) ? (+seed >>> 0) : 0;
+    const anySolo = tracks.some(track => track && track.mixer && track.mixer.solo);
     tracks.forEach(track => {
       if (!track.enabled || track.mixer.mute) return;
+      if (anySolo && !track.mixer.solo) return;
       const pattern = track.pattern, stepIndex = tick % pattern.length, step = pattern.steps[stepIndex];
       if (!step || !step.on) return;
       const chance = GTS3.v2.hash01('v3track:' + track.trackId, tick, projectSeed) * 100;
@@ -135,6 +137,7 @@ GTS3.TrackModel = (() => {
           id: track.roleId, roleId: track.roleId,
           trackId: track.trackId, instrumentId: track.instrumentId,
           eventId: track.trackId + '@' + tick + ':' + i,
+          tick,
           note: step.note, vel: step.velocity, dur: duration,
           acc: step.accent, slideIn: step.slide, n: step.n,
           ch: track.midi.channel, offset,

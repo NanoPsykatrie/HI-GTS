@@ -15,6 +15,8 @@ on:
       - feat/midi13-generators-p0-clean-2026-12-29
       - feat/midi13-preview-a-runtime-2026-12-29
       - fix/midi13-generator-input-contract-2026-12-29
+      - feat/midi13-scheduler-runtime-p0
+      - test/midi13-live-scheduler-stop-p0-1-2026-12-29
     paths:
       - 'workbench/higts-dev4/**'
       - 'build.js'
@@ -33,6 +35,8 @@ on:
       - feat/midi13-generators-p0-clean-2026-12-29
       - feat/midi13-preview-a-runtime-2026-12-29
       - fix/midi13-generator-input-contract-2026-12-29
+      - feat/midi13-scheduler-runtime-p0
+      - test/midi13-live-scheduler-stop-p0-1-2026-12-29
       - feat/drum-engines-mobile-efficiency-2026-12-25
     paths:
       - 'workbench/higts-dev4/**'
@@ -78,13 +82,52 @@ jobs:
       - name: Rebuild and run integrated regression suite
         run: bash tests/run-all.sh
 
-      - name: Upload validated standalone build
+      - name: Package MIDI13 P0 standalone preview
+        if: success()
+        working-directory: workbench/higts-dev4
+        env:
+          PREVIEW_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          PREVIEW_RUN_SHA: ${{ github.sha }}
+          PREVIEW_RUN_ID: ${{ github.run_id }}
+        run: |
+          python - <<'PY'
+          import hashlib, os, pathlib, zipfile
+          root = pathlib.Path('.')
+          files = [
+              root / 'index.html',
+              root / 'dist/artifact-fragment.html',
+              root / 'dist/gts3-engine.js',
+              root / 'docs/testing/HI-GTS-MIDI13-PREVIEW-P0.md',
+          ]
+          for path in files:
+              if not path.is_file():
+                  raise SystemExit(f'Missing preview file: {path}')
+          manifest = [
+              'HI-GTS MIDI13 P0 preview package',
+              f'Git SHA: {os.environ["PREVIEW_SHA"]}',
+              f'GitHub Actions merge SHA: {os.environ["PREVIEW_RUN_SHA"]}',
+              f'GitHub Actions run: {os.environ["PREVIEW_RUN_ID"]}',
+              'Mode: V2 by default; MIDI13 preview is opt-in via ?midi13Preview=1',
+              'Audio: Chromium/real browser output must be listened to separately; CI is not audio proof.',
+              'Hardware MIDI: not validated by this package.',
+              '',
+              'SHA-256:',
+          ]
+          for path in files:
+              digest = hashlib.sha256(path.read_bytes()).hexdigest()
+              manifest.append(f'{digest}  {path.as_posix()}')
+          (root / 'SHA256SUMS-MIDI13-PREVIEW.txt').write_text(chr(10).join(manifest) + chr(10), encoding='utf-8')
+          package = root / 'HI-GTS-MIDI13-PREVIEW-P0.zip'
+          with zipfile.ZipFile(package, 'w', compression=zipfile.ZIP_DEFLATED) as z:
+              for path in files + [root / 'SHA256SUMS-MIDI13-PREVIEW.txt']:
+                  z.write(path, path.as_posix())
+          print(package, package.stat().st_size, 'bytes')
+          PY
+
+      - name: Upload validated standalone preview package
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: hi-gts-dev4-standalone-preview
-          path: |
-            workbench/higts-dev4/index.html
-            workbench/higts-dev4/dist/artifact-fragment.html
-            workbench/higts-dev4/dist/gts3-engine.js
+          name: hi-gts-midi13-preview-p0-${{ github.sha }}
+          path: workbench/higts-dev4/HI-GTS-MIDI13-PREVIEW-P0.zip
           retention-days: 14

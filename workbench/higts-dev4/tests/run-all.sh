@@ -37,6 +37,7 @@ run v3-instrument-runtime node tests/v3/test-instrument-runtime.js
 run v3-track-model node tests/v3/test-track-model.js
 run v3-midi13-generators node tests/v3/test-midi13-generators.js
 run v3-midi13-project node tests/v3/test-midi13-project.js
+run v3-midi13-scheduler node tests/v3/test-midi13-scheduler.js
 run v3-instance-model node tests/v3/test-instance-model.js
 run v3-dual-acid-runtime node tests/v3/test-dual-acid-runtime.js
 run v3-acid-disposal node tests/v3/test-acid-disposal.js
@@ -82,6 +83,7 @@ if node -e "require('playwright')" 2>/dev/null; then
   run v3-browser-preview-v2-isolation node tests/v3/test-browser-preview-v2-isolation.js
   run v3-browser-gts-midi-v2-isolation node tests/v3/test-browser-gts-midi-v2-isolation.js
   run v3-browser-dev3  node tests/v3/test-browser-dev3.js
+  run v3-browser-midi13-live-scheduler node tests/v3/test-browser-midi13-live-scheduler.js
   run v3-browser-drum-routing node tests/v3/test-browser-drum-routing.js
   run v3-c-harness     node tests/v3/test-c-harness.js
   run higts-browser node tests/ghi/test-browser-higts.js

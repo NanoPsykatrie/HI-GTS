@@ -88,6 +88,7 @@ function i5Engine() {
     try { if (ac.renderCapacity) { ac.renderCapacity.addEventListener('update', e => { I5D.cpuAvg = e.averageLoad; I5D.cpuPeak = e.peakLoad; I5D.underrun = e.underrunRatio; }); ac.renderCapacity.start({ updateInterval: 1 }); } } catch (e) { } }
   if (!I5.registry || !I5.runtime) {
     I5.registry = GTS3.createInstrumentRegistry();
+    I5.canonicalInstrumentIds = new Set();
     GTS3.v2.trackIds().forEach(role => I5.registry.register({
       instrumentId: 'legacy-instrument:' + role,
       trackId: 'legacy-track:' + role,
@@ -97,6 +98,30 @@ function i5Engine() {
     I5.runtime = GTS3.createInstrumentRuntime({ registry: I5.registry });
   }
   return I5.eng;
+}
+function i5SyncMidi13Registry() {
+  if (!I5.registry || !I5.eng || !Array.isArray(S.v3tracks)) return;
+  const roles = new Set(GTS3.TrackModel.CANONICAL_ROLES);
+  S.v3tracks.filter(track => track && roles.has(track.roleId)).forEach(track => {
+    if (I5.canonicalInstrumentIds.has(track.instrumentId)) return;
+    I5.registry.register({
+      instrumentId: track.instrumentId,
+      trackId: track.trackId,
+      roles: [track.roleId],
+      audio: {
+        trigger: (event, when, stepDuration) => {
+          const legacy = Object.assign({}, event);
+          if (event.roleId === 'snare') legacy.id = 'perc';
+          else if (event.roleId === 'closed_hat' || event.roleId === 'open_hat') legacy.id = 'hat';
+          else if (event.roleId === 'shaker' || event.roleId === 'percussion' || event.roleId === 'cymbals') legacy.id = 'perc';
+          else if (event.roleId === 'bass' || event.roleId === 'acid_1' || event.roleId === 'acid_2') legacy.id = 'acid';
+          else if (event.roleId === 'lead_1' || event.roleId === 'lead_2') legacy.id = 'lead';
+          I5.eng.trigger(legacy, when, stepDuration);
+        }
+      }
+    });
+    I5.canonicalInstrumentIds.add(track.instrumentId);
+  });
 }
 /* Macros « Son de l'écoute » : volume global et overlays instrumentaux appliqués séparément. */
 const I5_PREVIEW_IDS = [['acid.cut', 'cut', 0.5], ['acid.res', 'res', 0.55], ['lead.dly', 'dly', 0.25]];
@@ -182,13 +207,20 @@ scheduleTick = function (tk, t0) {
   if (!internal || !ac || I5.snd !== 'gts') return i5_scheduleTick(tk, t0);
   const runTick = () => {
     const sd = stepSec(S.bpm), when = t0 + swingOff(S, tk) * sd;
-    const events = tickEvents(S, PS.P, PS.B, tk);
+    let canonical = null;
+    if (Array.isArray(S.v3tracks) && GTS3.TrackModel) {
+      const roles = new Set(GTS3.TrackModel.CANONICAL_ROLES);
+      const tracks = S.v3tracks.filter(t => t && roles.has(t.roleId));
+      if (tracks.length) canonical = GTS3.TrackModel.eventsAtTick(tracks, tk, S.seed);
+    }
+    const events = canonical || tickEvents(S, PS.P, PS.B, tk);
     const audioEvents = events.filter(e => !i5Targets().has(e.id));
     if (audioEvents.length) {
       I5D.events += audioEvents.length;
       const late = (ac.currentTime - when) * 1000;
       if (late > 0) { I5D.late += audioEvents.length; if (late > I5D.maxLateMs) I5D.maxLateMs = late; }
       i5Engine();
+      if (canonical) i5SyncMidi13Registry();
       I5.runtime.processEvents(S, audioEvents, tk, when, sd);
     }
     events.forEach(e => midiSend(e, when, sd)); // MIDI séquenceur/export conservent les événements, même en takeover audio
@@ -196,6 +228,12 @@ scheduleTick = function (tk, t0) {
     if (PS.P && tk > 0 && tk % 16 === 0) uiDirty = true;
   };
   if (typeof v4WithBpm === 'function') v4WithBpm(runTick); else runTick();
+};
+
+const i5_stopPlay = stopPlay;
+stopPlay = function () {
+  i5_stopPlay();
+  if (I5.eng && typeof I5.eng.allNotesOff === 'function') I5.eng.allNotesOff();
 };
 
 /* Les deux façades pilotent les mêmes paramètres Acid : Synthé GTS et Son de l'écoute. */
@@ -352,8 +390,37 @@ function i5Init() {
   const sec = document.createElement('section'); sec.className = 'panel'; sec.id = 'i5panel';
   const after = $('v4panel') || $('v3panel'); if (after) after.after(sec); else document.body.append(sec);
   i5Panel(); i5PaintFxSliders(); i5Resub();
+  i5Midi13PreviewMount();
   setInterval(() => { const dg = $('i5diag'); if (dg && dg.offsetParent !== null) dg.textContent = i5Diag(); }, 1000);
   setInterval(() => { const m = $('i5mon'); if (m && m.offsetParent !== null) m.textContent = I5.log.slice(-14).join('\n') || '…'; const a = I5.eng && I5.eng.analyser, bar = $('i5meter');
     if (a && bar && bar.offsetParent !== null) { const d = new Float32Array(a.fftSize); a.getFloatTimeDomainData(d); let p = 0; for (const x of d) p = Math.max(p, Math.abs(x)); bar.style.width = Math.min(100, p * 100) + '%'; } }, 100);
 }
 setTimeout(i5Init, 0);                                                                   // après le démarrage de l'application (ui2.js, dernière ligne) : v3panel et v4panel existent
+
+/* Preview MIDI13 strictement opt-in : absent en mode normal, V2 reste le défaut.
+   Activation : ajouter ?midi13Preview=1 à l'URL de l'application de test. */
+function i5Midi13PreviewMount() {
+  if (new URLSearchParams(location.search).get('midi13Preview') !== '1') return;
+  const panel = document.createElement('section');
+  panel.className = 'panel';
+  panel.id = 'i5midi13-preview';
+  panel.innerHTML = '<h2>Essai MIDI13 · expérimental</h2><p class="hint">Mode de test explicite. Le mode V2 reste le défaut sans ce paramètre URL. Initialiser crée ou régénère les 13 pistes canoniques dans S.v3tracks ; cela ne modifie pas S.tracks.</p><div class="row"><button id="i5midi13-init" class="btn pri" type="button">Initialiser les 13 pistes</button><button id="i5midi13-start" class="btn" type="button">Lecture</button><button id="i5midi13-stop" class="btn" type="button">Stop</button></div><p id="i5midi13-status" class="hint" aria-live="polite">V2 inchangé · MIDI13 non initialisé</p>';
+  const i5 = document.getElementById('i5panel');
+  if (i5) i5.before(panel); else document.body.append(panel);
+  const status = panel.querySelector('#i5midi13-status');
+  const update = () => {
+    const n = Array.isArray(S.v3tracks) ? S.v3tracks.filter(t => t && GTS3.TrackModel.CANONICAL_ROLES.includes(t.roleId)).length : 0;
+    status.textContent = n + '/13 pistes canoniques · ' + (playing ? 'lecture en cours' : 'transport arrêté') + ' · V2 conservé';
+  };
+  panel.querySelector('#i5midi13-init').addEventListener('click', () => {
+    try {
+      const styles = GTS3.Midi13Generators.STYLES;
+      const styleId = Object.prototype.hasOwnProperty.call(styles, S.style) ? S.style : 'acid';
+      const report = GTS3.Midi13Project.apply(S, { styleId, bpm: S.bpm, seed: S.seed, length: 32 });
+      status.textContent = report.roleCount + '/13 pistes initialisées · style ' + report.styleId + ' · ' + report.bpm + ' BPM · V2 conservé';
+    } catch (error) { status.textContent = 'Erreur initialisation : ' + String(error); }
+  });
+  panel.querySelector('#i5midi13-start').addEventListener('click', () => { if (!Array.isArray(S.v3tracks) || !S.v3tracks.some(t => GTS3.TrackModel.CANONICAL_ROLES.includes(t.roleId))) { status.textContent = 'Initialise les 13 pistes avant la lecture.'; return; } I5.snd = 'gts'; startPlay(); update(); });
+  panel.querySelector('#i5midi13-stop').addEventListener('click', () => { stopPlay(); update(); });
+  setInterval(update, 250);
+}
