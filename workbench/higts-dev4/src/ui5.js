@@ -151,6 +151,34 @@ function i5Midi13Send(e, when, sd) {
   const meta = { owner: track.trackId, roleId: track.roleId }; V4.q.push(port, [0x90 | ch, nt, vl], ms, meta); V4.q.push(port, [0x80 | ch, nt, 0], off, meta);
   return true;
 }
+/* Réconcilie le cycle de vie MIDI13 avec l'état canonique des pistes.
+   Un mute/disable/solo ou une modification de route ferme les notes déjà ouvertes
+   par cette piste avant que ses prochains événements soient filtrés/routés ailleurs. */
+const I5_MIDI13_OWNER_STATE = new Map();
+function i5Midi13ReconcileOwners() {
+  if (typeof V4 === 'undefined' || !V4.q || typeof V4.q.stopOwner !== 'function') return;
+  const roles = new Set(GTS3.TrackModel.CANONICAL_ROLES);
+  const tracks = Array.isArray(S.v3tracks) ? S.v3tracks.filter(t => t && roles.has(t.roleId)) : [];
+  const anySolo = tracks.some(t => t.mixer && t.mixer.solo);
+  const live = new Set();
+  tracks.forEach(track => {
+    const owner = track.trackId;
+    live.add(owner);
+    const midi = track.midi || {};
+    const active = track.enabled !== false && !(track.mixer && track.mixer.mute) &&
+      (!anySolo || !!(track.mixer && track.mixer.solo));
+    const signature = JSON.stringify([midi.enabled === true, midi.port || '', Number(midi.channel) || 1]);
+    const previous = I5_MIDI13_OWNER_STATE.get(owner);
+    if (previous && (previous.signature !== signature || (previous.active && !active))) V4.q.stopOwner(owner);
+    I5_MIDI13_OWNER_STATE.set(owner, { active, signature });
+  });
+  for (const owner of I5_MIDI13_OWNER_STATE.keys()) {
+    if (live.has(owner)) continue;
+    V4.q.stopOwner(owner);
+    I5_MIDI13_OWNER_STATE.delete(owner);
+  }
+}
+
 /* Macros « Son de l'écoute » : volume global et overlays instrumentaux appliqués séparément. */
 const I5_PREVIEW_IDS = [['acid.cut', 'cut', 0.5], ['acid.res', 'res', 0.55], ['lead.dly', 'dly', 0.25]];
 function i5PreviewPatch() {
@@ -234,6 +262,7 @@ const i5_scheduleTick = scheduleTick;
 scheduleTick = function (tk, t0) {
   if (!internal || !ac || I5.snd !== 'gts') return i5_scheduleTick(tk, t0);
   const runTick = () => {
+    i5Midi13ReconcileOwners();
     const sd = stepSec(S.bpm), when = t0 + swingOff(S, tk) * sd;
     let canonical = null;
     if (Array.isArray(S.v3tracks) && GTS3.TrackModel) {
