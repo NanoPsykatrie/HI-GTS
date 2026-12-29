@@ -966,8 +966,16 @@ GTS3.createInstrumentRegistry = function (options) {
   function dispatchAudio(event, when, stepDuration) {
     assertActive();
     const m = match(event); if (!m.entry || !m.entry.audio) return { routed: false, reason: m.reason || 'no-audio-engine' };
-    m.entry.audio.trigger(event, when, stepDuration); m.entry.dispatches++;
-    return { routed: true, instrumentId: m.entry.instrumentId, target: 'audio' };
+    const detail = m.entry.audio.trigger(event, when, stepDuration);
+    // Un moteur peut refuser explicitement l'événement en renvoyant { rejected: true } : il n'est alors pas compté
+    // comme routé. Les autres retours (undefined, false pour une piste muette, objet de détail) restent « routés ».
+    if (detail && typeof detail === 'object' && detail.rejected === true) {
+      return { routed: false, reason: 'audio-rejected', instrumentId: m.entry.instrumentId };
+    }
+    m.entry.dispatches++;
+    const out = { routed: true, instrumentId: m.entry.instrumentId, target: 'audio' };
+    if (detail !== undefined) out.detail = detail;
+    return out;
   }
 
   function dispatchMidi(event, when, stepDuration) {
@@ -3236,8 +3244,14 @@ GTS3.Midi13Project = (() => {
     const bpm = options.bpm === undefined ? S.bpm : options.bpm;
     const seed = options.seed === undefined ? S.seed : options.seed;
     const length = Math.max(1,Math.min(256,Math.round(Number(options.length) || DEFAULT_LENGTH)));
+    const preserve = options.preserveExisting === true;
+    let created = 0, preserved = 0;
     const tracks = ROLES.map((role,index) => {
       const old = byRole.get(role);
+      // Initialisation non destructive : une piste canonique existante est conservée telle quelle
+      // (identifiants, phrase, paramètres, mixage, routage). Seules les pistes absentes sont créées.
+      if (preserve && old) { preserved++; return clone(old); }
+      if (!old) created++;
       const trackId = old ? old.trackId : 'midi13-track-' + role;
       const instrumentId = old ? old.instrumentId : 'midi13-instrument-' + role;
       const params = paramsFor(role, options.paramsByRole && options.paramsByRole[role] || old && old.generator && old.generator.params);
@@ -3272,7 +3286,7 @@ GTS3.Midi13Project = (() => {
     existing.filter(t => t && !ROLES.includes(t.roleId)).forEach(t => tracks.push(clone(t)));
     const clean = GTS3.TrackModel.sanitize(tracks);
     if (!clean.ok) throw new TypeError('Midi13Project.build : '+clean.error);
-    return { tracks:clean.tracks, report:{ roleCount:ROLES.length, totalTrackCount:clean.tracks.length, styleId, bpm:generatedBpm(bpm,styleId), seed:Number(seed)||0, length, notes:clean.notes } };
+    return { tracks:clean.tracks, report:{ roleCount:ROLES.length, created, preserved, totalTrackCount:clean.tracks.length, styleId, bpm:generatedBpm(bpm,styleId), seed:Number(seed)||0, length, notes:clean.notes } };
   }
 
   function generatedBpm(value, styleId) {
@@ -3281,8 +3295,10 @@ GTS3.Midi13Project = (() => {
     return Math.max(60,Math.min(240,Number.isFinite(n)?n:style.bpm));
   }
 
+  /* apply() = initialisation : ne régénère jamais une piste canonique déjà présente.
+     La régénération est l'action explicite et ciblée regenerateTrack(). */
   function apply(S, options) {
-    const result = build(S, options);
+    const result = build(S, Object.assign({}, options, { preserveExisting:true }));
     S.v3tracks = result.tracks;
     S.genVersion = 3;
     if (GTS3.dna && !S.dna) S.dna = GTS3.dna.sanitize(null, []);
@@ -5304,6 +5320,17 @@ function i5Engine() {
   }
   return I5.eng;
 }
+/* Destination audio de chaque rôle canonique MIDI13 dans le moteur GTS (ids hérités de synth3.trigger).
+   Fonction pure : elle sert à la fois à l'adaptateur et aux tests, pour distinguer un appel de fonction
+   d'une destination effectivement sélectionnée. Rôle inconnu => null (jamais de pass-through silencieux). */
+const I5_MIDI13_DEST = Object.freeze({
+  kick: { id: 'kick', n: 0 }, bass: { id: 'acid', n: 0 }, snare: { id: 'perc', n: 0 }, clap: { id: 'clap', n: 0 },
+  closed_hat: { id: 'hat', n: 0 }, open_hat: { id: 'hat', n: 1 }, shaker: { id: 'perc', n: 0 }, cymbals: { id: 'perc', n: 0 },
+  percussion: { id: 'perc', n: 0 }, acid_1: { id: 'acid', n: 0 }, acid_2: { id: 'acid', n: 0 }, lead_1: { id: 'lead', n: 0 }, lead_2: { id: 'lead', n: 0 }
+});
+function i5Midi13Destination(roleId) {
+  return Object.prototype.hasOwnProperty.call(I5_MIDI13_DEST, roleId) ? I5_MIDI13_DEST[roleId] : null;
+}
 function i5SyncMidi13Registry() {
   if (!I5.registry || !I5.eng || !Array.isArray(S.v3tracks)) return;
   const roles = new Set(GTS3.TrackModel.CANONICAL_ROLES);
@@ -5314,19 +5341,36 @@ function i5SyncMidi13Registry() {
       trackId: track.trackId,
       roles: [track.roleId],
       audio: {
+        /* Renvoie la destination réellement choisie, ou { rejected: true } si le moteur est absent / le rôle sans destination :
+           le registre ne compte alors pas l'événement comme routé. */
         trigger: (event, when, stepDuration) => {
-          const legacy = Object.assign({}, event);
-          if (event.roleId === 'snare') legacy.id = 'perc';
-          else if (event.roleId === 'closed_hat' || event.roleId === 'open_hat') legacy.id = 'hat';
-          else if (event.roleId === 'shaker' || event.roleId === 'percussion' || event.roleId === 'cymbals') legacy.id = 'perc';
-          else if (event.roleId === 'bass' || event.roleId === 'acid_1' || event.roleId === 'acid_2') legacy.id = 'acid';
-          else if (event.roleId === 'lead_1' || event.roleId === 'lead_2') legacy.id = 'lead';
+          const dest = i5Midi13Destination(event.roleId);
+          if (!dest || !I5.eng) return { rejected: true, roleId: event.roleId };
+          const legacy = Object.assign({}, event, { id: dest.id, n: dest.id === 'hat' ? dest.n : event.n });
           I5.eng.trigger(legacy, when, stepDuration);
+          return { engineId: dest.id, n: legacy.n, roleId: event.roleId };
         }
       }
     });
     I5.canonicalInstrumentIds.add(track.instrumentId);
   });
+}
+/* Sortie MIDI des pistes canoniques MIDI13 : chemin DÉDIÉ, indépendant de midiSend() / routes V2.
+   Les identifiants canoniques (kick, snare, clap…) recoupent ceux de V2 : on ne passe donc jamais par
+   V4.conf.routes[e.id] ni par le port MIDI par défaut. Règles :
+   - piste absente ou midi.enabled !== true : aucun message ;
+   - port vide, inconnu de la file V4 ou égal au port V2 par défaut : message abandonné, jamais redirigé ;
+   - Note-On et Note-Off partent du même port, sur le même canal (1..16 -> statut 0..15). */
+function i5Midi13Send(e, when, sd) {
+  if (!ac || typeof V4 === 'undefined' || !V4.q) return false;
+  const track = Array.isArray(S.v3tracks) ? S.v3tracks.find(t => t && t.trackId === e.trackId && t.instrumentId === e.instrumentId) : null;
+  if (!track || !track.midi || track.midi.enabled !== true) return false;
+  const port = track.midi.port;
+  if (typeof port !== 'string' || !port || port === '__default__' || !V4.q.ports.has(port)) return false;
+  const ms = v4Ms(when), off = ms + e.dur * sd * 1000;
+  const ch = clamp(track.midi.channel | 0, 1, 16) - 1, nt = clamp(e.note | 0, 0, 127), vl = clamp(e.vel | 0, 1, 127);
+  V4.q.push(port, [0x90 | ch, nt, vl], ms); V4.q.push(port, [0x80 | ch, nt, 0], off);
+  return true;
 }
 /* Macros « Son de l'écoute » : volume global et overlays instrumentaux appliqués séparément. */
 const I5_PREVIEW_IDS = [['acid.cut', 'cut', 0.5], ['acid.res', 'res', 0.55], ['lead.dly', 'dly', 0.25]];
@@ -5428,7 +5472,8 @@ scheduleTick = function (tk, t0) {
       if (canonical) i5SyncMidi13Registry();
       I5.runtime.processEvents(S, audioEvents, tk, when, sd);
     }
-    events.forEach(e => midiSend(e, when, sd)); // MIDI séquenceur/export conservent les événements, même en takeover audio
+    // Événements canoniques MIDI13 : sortie dédiée par piste ; événements V2 : chemin historique midiSend().
+    events.forEach(e => canonical ? i5Midi13Send(e, when, sd) : midiSend(e, when, sd)); // MIDI séquenceur/export conservent les événements, même en takeover audio
     if (typeof v4Tick === 'function') v4Tick(tk, t0); // conserve Start/Clock/CC du wrapper V3 MIDI
     if (PS.P && tk > 0 && tk % 16 === 0) uiDirty = true;
   };
@@ -5609,7 +5654,7 @@ function i5Midi13PreviewMount() {
   const panel = document.createElement('section');
   panel.className = 'panel';
   panel.id = 'i5midi13-preview';
-  panel.innerHTML = '<h2>Essai MIDI13 · expérimental</h2><p class="hint">Mode de test explicite. Le mode V2 reste le défaut sans ce paramètre URL. Initialiser crée ou régénère les 13 pistes canoniques dans S.v3tracks ; cela ne modifie pas S.tracks.</p><div class="row"><button id="i5midi13-init" class="btn pri" type="button">Initialiser les 13 pistes</button><button id="i5midi13-start" class="btn" type="button">Lecture</button><button id="i5midi13-stop" class="btn" type="button">Stop</button></div><p id="i5midi13-status" class="hint" aria-live="polite">V2 inchangé · MIDI13 non initialisé</p>';
+  panel.innerHTML = '<h2>Essai MIDI13 · expérimental</h2><p class="hint">Mode de test explicite. Le mode V2 reste le défaut sans ce paramètre URL. Initialiser crée seulement les pistes canoniques absentes dans S.v3tracks et conserve les phrases existantes (la régénération est une action distincte et ciblée) ; cela ne modifie pas S.tracks. La sortie MIDI de chaque piste exige midi.enabled et un port valide.</p><div class="row"><button id="i5midi13-init" class="btn pri" type="button">Initialiser les 13 pistes</button><button id="i5midi13-start" class="btn" type="button">Lecture</button><button id="i5midi13-stop" class="btn" type="button">Stop</button></div><p id="i5midi13-status" class="hint" aria-live="polite">V2 inchangé · MIDI13 non initialisé</p>';
   const i5 = document.getElementById('i5panel');
   if (i5) i5.before(panel); else document.body.append(panel);
   const status = panel.querySelector('#i5midi13-status');
@@ -5622,7 +5667,7 @@ function i5Midi13PreviewMount() {
       const styles = GTS3.Midi13Generators.STYLES;
       const styleId = Object.prototype.hasOwnProperty.call(styles, S.style) ? S.style : 'acid';
       const report = GTS3.Midi13Project.apply(S, { styleId, bpm: S.bpm, seed: S.seed, length: 32 });
-      status.textContent = report.roleCount + '/13 pistes initialisées · style ' + report.styleId + ' · ' + report.bpm + ' BPM · V2 conservé';
+      status.textContent = report.created + ' créée(s), ' + report.preserved + ' conservée(s) · ' + report.roleCount + '/13 pistes · style ' + report.styleId + ' · ' + report.bpm + ' BPM · V2 conservé';
     } catch (error) { status.textContent = 'Erreur initialisation : ' + String(error); }
   });
   panel.querySelector('#i5midi13-start').addEventListener('click', () => { if (!Array.isArray(S.v3tracks) || !S.v3tracks.some(t => GTS3.TrackModel.CANONICAL_ROLES.includes(t.roleId))) { status.textContent = 'Initialise les 13 pistes avant la lecture.'; return; } I5.snd = 'gts'; startPlay(); update(); });
