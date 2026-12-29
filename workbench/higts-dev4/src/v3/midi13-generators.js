@@ -18,12 +18,15 @@ GTS3.Midi13Generators = (() => {
   function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
   function rng(seed){let a=seed>>>0;return ()=>{a=(a+0x6D2B79F5)|0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};}
   function density(value, fallback){
-    const n=finite(value,fallback);
-    return clamp(n>1?n/100:n,0,1);
+    // Tous les contrôles sont normalisés sur [0,1]. Une valeur >1 est saturée,
+    // jamais réinterprétée comme un pourcentage (1.01 ne doit pas devenir 1.01 %).
+    return clamp(finite(value,fallback),0,1);
   }
   function generate(input){
-    const x=input&&typeof input==='object'?input:{}, role=x.roleId, styleId=STYLES[x.styleId]?x.styleId:'acid';
+    const x=input&&typeof input==='object'?input:{}, role=x.roleId;
+    const styleId=x.styleId===undefined||x.styleId===null||x.styleId===''?'acid':x.styleId;
     if(!ROLES.includes(role)) throw new TypeError('MIDI13 roleId inconnu: '+role);
+    if(!Object.prototype.hasOwnProperty.call(STYLES,styleId)) throw new TypeError('MIDI13 styleId inconnu: '+styleId);
     const style=STYLES[styleId], bpm=clamp(finite(x.bpm,style.bpm),60,240);
     const length=clamp(Math.round(finite(x.length,16)),1,256);
     const params=x.params&&typeof x.params==='object'?x.params:{};

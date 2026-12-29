@@ -13,6 +13,8 @@ on:
       - fix/acid-preview-contract-a-efface-2026-12-28
       - feat/midi13-canonical-track-contract-2026-12-28
       - feat/midi13-generators-p0-clean-2026-12-29
+      - feat/midi13-preview-a-runtime-2026-12-29
+      - fix/midi13-generator-input-contract-2026-12-29
     paths:
       - 'workbench/higts-dev4/**'
       - 'build.js'
@@ -30,6 +32,7 @@ on:
       - feat/midi13-canonical-track-contract-2026-12-28
       - feat/midi13-generators-p0-clean-2026-12-29
       - feat/midi13-preview-a-runtime-2026-12-29
+      - fix/midi13-generator-input-contract-2026-12-29
       - feat/drum-engines-mobile-efficiency-2026-12-25
     paths:
       - 'workbench/higts-dev4/**'
