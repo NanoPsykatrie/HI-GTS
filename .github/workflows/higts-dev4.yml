@@ -37,6 +37,7 @@ on:
       - fix/midi13-generator-input-contract-2026-12-29
       - feat/midi13-scheduler-runtime-p0
       - test/midi13-live-scheduler-stop-p0-1-2026-12-29
+      - test/midi13-p2a-baseline-verify-2026-12-29
       - feat/drum-engines-mobile-efficiency-2026-12-25
     paths:
       - 'workbench/higts-dev4/**'
