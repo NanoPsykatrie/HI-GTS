@@ -112,6 +112,11 @@ const acidWith=(params)=>JSON.stringify(M.generate({roleId:'acid_1',styleId:'aci
 const leadWith=(dens)=>M.generate({roleId:'lead_1',styleId:'acid',seed:123,length:32,params:{dens}}).steps;
 const leadLow=leadWith(.05).filter(s=>s.on).length, leadHigh=leadWith(1).filter(s=>s.on).length;
 ok(leadHigh>leadLow,'dens augmente effectivement la densité de Lead à graine constante');
+ok(sig(M.generate({roleId:'lead_1',styleId:'acid',seed:123,length:32,params:{dens:1}}))===
+   sig(M.generate({roleId:'lead_1',styleId:'acid',seed:123,length:32,params:{dens:1.01}})),
+  'une densité normalisée supérieure à 1 est saturée à 100 %, sans rupture de convention');
+ok(throws(()=>M.generate({roleId:'kick',styleId:'unknown-style'}),/styleId inconnu/),
+  'un style inconnu est refusé explicitement au lieu de basculer silencieusement sur Acid');
 const percussionRoles=['shaker','cymbals','percussion'];
 const percussionSigs=percussionRoles.map(role=>sig(make(role)));
 ok(new Set(percussionSigs).size===3,
