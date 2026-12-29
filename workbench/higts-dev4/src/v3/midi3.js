@@ -14,7 +14,7 @@ GTS3.midi = (function (V, U) {
 
   function SendQueue(o) {
     this.now = o.now; this.horizon = o.horizonMs === undefined ? 60 : o.horizonMs;
-    this.ports = new Map(); this.q = []; this.ledger = []; this.seq = 0;
+    this.ports = new Map(); this.q = []; this.ledger = []; this.seq = 0; this.adapterIds = new WeakMap(); this.adapterSeq = 0;
     this.stats = { sent: 0, blocked: 0, deduped: 0, missing: 0, invalid: 0 };
   }
   SendQueue.prototype.setPort = function (name, out) { const bad = GTS3.ports.validate('midiOut', out); if (bad.length) throw new Error('port « ' + name + ' » invalide : ' + bad.join(', ')); this.ports.set(name, out); };
@@ -33,11 +33,12 @@ GTS3.midi = (function (V, U) {
     due.sort((a, b) => a.ts - b.ts || PRIO(a.bytes) - PRIO(b.bytes) || a.seq - b.seq);
     const seen = new Set();
     for (const m of due) {
-      const key = m.port + '|' + m.bytes.join(',') + '|' + m.ts;
+      let adapterId = 0; if (m.adapter && (typeof m.adapter === 'object' || typeof m.adapter === 'function')) { if (!this.adapterIds.has(m.adapter)) this.adapterIds.set(m.adapter, ++this.adapterSeq); adapterId = this.adapterIds.get(m.adapter); }
+      const key = adapterId + '|' + m.bytes.join(',') + '|' + m.ts;
       if (!isRealtime(m.bytes) && seen.has(key)) { this.stats.deduped++; continue; }      // même message, même port, même instant : envoi en double évité
       seen.add(key);
       const p = m.adapter;
-      if (!p || this.ports.get(m.port) !== p) { this.stats.missing++; continue; }                                         // port absent : on n'envoie PAS ailleurs
+      if (!p || (this.ports.get(m.port) !== p && !isNoteOff(m.bytes))) { this.stats.missing++; continue; }                                         // port absent : on n'envoie PAS ailleurs
       const c = p.caps || {};
       if (isRealtime(m.bytes) && !((m.bytes[0] === 0xF8 && c.clock) || (m.bytes[0] !== 0xF8 && c.transport))) { this.stats.blocked++; continue; }
       if ((m.bytes[0] & 0xF0) === 0xB0 && c.cc === false) { this.stats.blocked++; continue; }
