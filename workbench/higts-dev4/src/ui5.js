@@ -148,7 +148,7 @@ function i5Midi13Send(e, when, sd) {
   if (typeof port !== 'string' || !port || port === '__default__' || !V4.q.ports.has(port)) return false;
   const ms = v4Ms(when), off = ms + e.dur * sd * 1000;
   const ch = clamp(track.midi.channel | 0, 1, 16) - 1, nt = clamp(e.note | 0, 0, 127), vl = clamp(e.vel | 0, 1, 127);
-  V4.q.push(port, [0x90 | ch, nt, vl], ms); V4.q.push(port, [0x80 | ch, nt, 0], off);
+  const meta = { owner: track.trackId, roleId: track.roleId }; V4.q.push(port, [0x90 | ch, nt, vl], ms, meta); V4.q.push(port, [0x80 | ch, nt, 0], off, meta);
   return true;
 }
 /* Macros « Son de l'écoute » : volume global et overlays instrumentaux appliqués séparément. */
