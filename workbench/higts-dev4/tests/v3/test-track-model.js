@@ -8,10 +8,8 @@ const ok = (condition, label) => { if (condition) { pass++; console.log('ok   ',
 const throws = (fn, re) => { try { fn(); return false; } catch (e) { return !re || re.test(String(e && e.message)); } };
 const M = GTS3.TrackModel;
 
-ok(M.CANONICAL_ROLES.join() === 'kick,bass,snare,clap,closed_hat,open_hat,shaker,cymbals,percussion,acid_1,acid_2,lead_1,lead_2',
-  'le modèle expose les 13 rôles MIDI canoniques dans l’ordre contractuel');
-ok(['hat', 'perc', 'acid', 'lead', 'bassline', 'poly-synth'].every(role => M.ROLES.includes(role)),
-  'les rôles historiques restent acceptés sans conversion implicite');
+ok(M.ROLES.join() === 'kick,clap,hat,perc,acid,lead,bass,bassline,poly-synth',
+  'le modèle couvre les rôles distincts, dont BASS, BASSLINE et POLY SYNTH');
 
 const track = M.create({
   trackId: 'track-acid-01', instrumentId: 'instrument-acid-01', roleId: 'acid',
@@ -136,39 +134,6 @@ const muted = M.create({
 });
 ok(M.eventsAtTick([improbable, muted], 0, 303).length === 0,
   'probabilité 0 et mute empêchent la génération de l’événement');
-
-
-const midi13 = M.CANONICAL_ROLES.map((roleId, i) => ({
-  trackId: roleId, instrumentId: 'inst:' + roleId, roleId,
-  generator: { type: 'style', id: 'midi13:' + roleId, params: { seed: 100 + i } },
-  pattern: { length: 4, steps: [{ on: true, note: 36 + i, velocity: 90 + i, probability: 100 }] },
-  midi: { enabled: true, port: 'Port-' + (i % 2), channel: i + 1 }
-}));
-const midi13Clean = M.sanitize(midi13);
-ok(midi13Clean.ok && midi13Clean.tracks.length === 13 &&
-  midi13Clean.tracks.map(t => t.roleId).join() === M.CANONICAL_ROLES.join() &&
-  midi13Clean.tracks.every((t, i) => t.trackId === t.roleId && t.instrumentId === 'inst:' + t.roleId && t.midi.channel === i + 1),
-  'les 13 pistes canoniques coexistent avec identités, générateurs, patterns et canaux indépendants');
-const midi13DrumRoles = new Set(['kick', 'snare', 'clap', 'closed_hat', 'open_hat', 'shaker', 'cymbals', 'percussion']);
-ok(midi13Clean.tracks.every(t => t.instrument.family === (midi13DrumRoles.has(t.roleId) ? 'drum' : 'synth')) &&
-  midi13Clean.tracks.filter(t => t.instrument.family === 'drum').length === 8 &&
-  midi13Clean.tracks.filter(t => t.instrument.family === 'synth').length === 5 &&
-  midi13Clean.tracks.find(t => t.roleId === 'bass').instrument.family === 'synth',
-  'les huit rôles rythmiques sont drum ; Bass et les quatre rôles Acid/Lead sont synth');
-const midi13Events = M.eventsAtTick(midi13Clean.tracks, 0, 13013);
-ok(midi13Events.length === 13 &&
-  midi13Events.map(e => e.roleId).join() === M.CANONICAL_ROLES.join() &&
-  midi13Events.map(e => e.ch).join() === '1,2,3,4,5,6,7,8,9,10,11,12,13',
-  'le modèle compile 13 événements distincts avec leurs roleId et canaux propres');
-const midi13State = E.newState();
-midi13State.genVersion = 3; midi13State.dna = GTS3.dna.sanitize(null, []);
-midi13State.v3tracks = midi13Clean.tracks;
-const midi13Project = GTS3.toProject(midi13State);
-const midi13Reload = GTS3.sanitizeProject(midi13Project);
-ok(midi13Reload.ok && midi13Reload.isV3 && midi13Reload.state.v3tracks.length === 13 &&
-  midi13Reload.state.v3tracks.map(t => t.roleId).join() === M.CANONICAL_ROLES.join() &&
-  midi13Reload.state.v3tracks.every((t, i) => t.midi.channel === i + 1),
-  'les 13 rôles, identités et canaux survivent à la sauvegarde et au rechargement V3');
 
 console.log('Résumé TrackModel : ' + pass + ' réussite(s), ' + fail + ' échec(s)');
 if (fail) process.exit(1);

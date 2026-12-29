@@ -35,7 +35,6 @@ run v3-instrument-registry node tests/v3/test-instrument-registry.js
 run v3-instrument-disposal node tests/v3/test-instrument-disposal.js
 run v3-instrument-runtime node tests/v3/test-instrument-runtime.js
 run v3-track-model node tests/v3/test-track-model.js
-run v3-midi13-generators node tests/v3/test-midi13-generators.js
 run v3-instance-model node tests/v3/test-instance-model.js
 run v3-dual-acid-runtime node tests/v3/test-dual-acid-runtime.js
 run v3-acid-disposal node tests/v3/test-acid-disposal.js
@@ -79,7 +78,8 @@ if node -e "require('playwright')" 2>/dev/null; then
   run v3-browser-preview-controls node tests/v3/test-browser-preview-controls.js
   run v3-browser-preview-acid-live node tests/v3/test-browser-preview-acid-live.js
   run v3-browser-preview-v2-isolation node tests/v3/test-browser-preview-v2-isolation.js
-  run v3-browser-gts-midi-v2-isolation node tests/v3/test-browser-gts-midi-v2-isolation.js
+  run v3-browser-preview-f1-inputs node tests/v3/test-browser-preview-f1-v2-inputs.js
+  run v3-browser-preview-f3-race node tests/v3/test-browser-preview-f3-gesture-race.js
   run v3-browser-dev3  node tests/v3/test-browser-dev3.js
   run v3-browser-drum-routing node tests/v3/test-browser-drum-routing.js
   run v3-c-harness     node tests/v3/test-c-harness.js

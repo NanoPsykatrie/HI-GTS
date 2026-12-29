@@ -27,6 +27,8 @@ GTS3.Midi13Generators = (() => {
     const style=STYLES[styleId], bpm=clamp(finite(x.bpm,style.bpm),60,240);
     const length=clamp(Math.round(finite(x.length,16)),1,256);
     const params=x.params&&typeof x.params==='object'?x.params:{};
+    // Portée des contrôles : dens pilote la probabilité des rôles qui l'emploient ;
+    // accent et slide sont des contrôles d'articulation propres aux générateurs Acid.
     const dens=density(params.dens,.72), accent=clamp(density(params.accent,.35),0,1);
     const slide=clamp(density(params.slide,.25),0,1);
     const speed=clamp((bpm-120)/100,0,1);

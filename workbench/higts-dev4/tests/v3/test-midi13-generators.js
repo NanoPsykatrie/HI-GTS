@@ -34,6 +34,13 @@ for(const style of styles){
     'Kick applique réellement les ancrages rythmiques du style '+style);
 }
 for(const style of styles){
+  const acidDiv=M.STYLES[style].acidDiv, leadDiv=M.STYLES[style].leadDiv;
+  const acidCells=attacks(make('acid_1',style));
+  const leadCells=attacks(make('lead_1',style));
+  ok(acidCells.length>0&&acidCells.every(i=>i%acidDiv===0),
+    'Acid applique la division rythmique '+acidDiv+' du style '+style+' indépendamment du seed');
+  ok(leadCells.length>0&&leadCells.every(i=>i%leadDiv===0),
+    'Lead applique la division rythmique '+leadDiv+' du style '+style+' indépendamment du seed');
   const scale=M.STYLES[style].scale;
   const transposition={bass:0,acid_1:0,acid_2:5,lead_1:0,lead_2:2};
   const melodic=Object.keys(transposition);

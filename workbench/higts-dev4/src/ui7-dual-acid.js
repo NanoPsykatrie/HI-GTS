@@ -72,16 +72,20 @@ function v3DualRefreshPreviewBadges() {
    volatile et n'entre jamais dans les descripteurs persistés. */
 function v3DualMarkPreviewWinner(instanceId, key) {
   if (key !== 'acid.cut' && key !== 'acid.res') return;
-  V3DUAL.previewWinners.add(instanceId + '|' + key);
   const live = V3DUAL.ready && V3DUAL.manager ? V3DUAL.manager.get(instanceId) : null;
   const engine = live && live.engine;
   if (engine && typeof engine.getPreviewParam === 'function' && engine.getPreviewParam(key) !== undefined) {
     engine.clearPreviewParam(key);
   }
+  // F3/H2 : en V2 les overlays sont neutralisés ; aucune exception H1 n'y est mémorisée.
+  if (typeof I5 !== 'undefined' && I5.snd !== 'gts') return;
+  V3DUAL.previewWinners.add(instanceId + '|' + key);
 }
 
 function v3DualClearPreviewFx() {
   V3DUAL.previewWinners.clear();
+  // F3 : un flush différé antérieur ne doit pas recréer d'exception après la neutralisation.
+  V3DUAL.pending.forEach(item => { item.stale = true; });
   if (V3DUAL.ready && V3DUAL.manager) {
     V3DUAL.manager.list().forEach(host => {
       const live = V3DUAL.manager.get(host.instanceId);
@@ -98,6 +102,10 @@ function v3DualPurgePreviewWinners(id) {
   Array.from(V3DUAL.previewWinners).forEach(token => {
     if (token.slice(-(id.length + 1)) === '|' + id) V3DUAL.previewWinners.delete(token);
   });
+  // F3 : une écriture locale encore en attente pour ce paramètre est antérieure au geste
+  // global / neutre / écriture persistante qui vient de gagner ; le flush l'appliquera au
+  // moteur (valeur persistante) sans réarmer d'exception ni masquer le nouvel aperçu.
+  V3DUAL.pending.forEach(item => { if (item.key === id) item.stale = true; });
 }
 
 /* Un geste explicite sur une macro FX globale réactive cette macro sur toutes
@@ -295,7 +303,7 @@ function v3DualCreatePair() {
    par frame. La persistance n'est déclenchée qu'au change (relâchement du contrôle). */
 function v3DualQueueParam(instanceId, key, value, kind) {
   const token = instanceId + '|' + (kind || 'param') + '|' + key;
-  V3DUAL.pending.set(token, { instanceId, key, value, kind: kind || 'param' });
+  V3DUAL.pending.set(token, { instanceId, key, value, kind: kind || 'param', stale: false });
   if (V3DUAL.frame) return;
   const flush = () => { V3DUAL.frame = 0; v3DualFlushPending(); };
   V3DUAL.frame = typeof requestAnimationFrame === 'function'
@@ -311,7 +319,7 @@ function v3DualFlushPending() {
     if (item.kind === 'gain') V3DUAL.manager.setGain(item.instanceId, item.value);
     else {
       const applied = V3DUAL.manager.setParam(item.instanceId, item.key, item.value);
-      if (applied !== false) v3DualMarkPreviewWinner(item.instanceId, item.key);
+      if (applied !== false && !item.stale) v3DualMarkPreviewWinner(item.instanceId, item.key);
     }
   });
   v3DualRefreshPreviewBadges();
