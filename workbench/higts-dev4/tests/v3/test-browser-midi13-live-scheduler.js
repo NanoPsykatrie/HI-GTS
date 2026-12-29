@@ -73,6 +73,8 @@ const ok = (v, label) => { if (v) { pass++; console.log('ok     ' + label); } el
     'les événements du chemin live conservent roleId, trackId, instrumentId et tick');
   ok(new Set(events.map(e => e.trackId)).size === 13,
     'les 13 identités de piste ont atteint le chemin live');
+  ok(new Set(events.map(e => e.roleId)).size === 13,
+    'les 13 rôles canoniques ont atteint le chemin live');
   ok(result.stopCalls > 0, 'Stop appelle allNotesOff() du moteur GTS');
   ok(!result.playingAfterStop, 'Stop arrête effectivement le transport');
   ok(result.v2Unchanged, 'le chemin live MIDI13 ne modifie pas S.tracks V2');
