@@ -7,6 +7,7 @@ let pass = 0, fail = 0;
 const ok = (value, label) => { if (value) { pass++; console.log('ok     ' + label); } else { fail++; console.error('ÉCHEC  ' + label); } };
 const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
 const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) < 1e-6;
+const sameFx = (a, b) => ['cut', 'res', 'dly', 'vol', 'bus', 'dlySend'].every(k => near(a[k], b[k]));
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage();
@@ -303,7 +304,135 @@ const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.ab
       near(lateEngine.afterEngine.fx.bus, 0.35) && near(lateEngine.afterEngine.fx.dlySend, 0.62),
     'S12-20 : moteur GTS créé après un geste FX V2 : aucun preview parasite, P aux défauts, sliders GTS au neutre');
 
-  // 8) Aucune erreur JavaScript pendant les scénarios.
+  // 8) Création puis hydratation d'une paire Dual Acid pendant que V2 est actif,
+  //    sans paire préexistante créée en GTS.
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.waitForSelector('#i5panel');
+  await page.waitForSelector('#v3dualacid');
+  const lateDual = await page.evaluate(() => {
+    const lsObj = () => JSON.parse(localStorage.getItem(I5_SND_KEY) || '{}');
+    const setSlider = (id, v) => { const el = $(id); el.value = String(v); el.dispatchEvent(new Event('input', { bubbles: true })); };
+    const setMode = mode => { const sel = $('i5snd'); sel.value = mode; sel.dispatchEvent(new Event('change', { bubbles: true })); };
+    const pv = e => ['acid.cut', 'acid.res', 'lead.dly'].map(id => { const v = e.getPreviewParam(id); return v === undefined ? null : v; });
+    const previewFx = () => ({ cut: I5.previewFx.cut, res: I5.previewFx.res, dly: I5.previewFx.dly, vol: I5.previewFx.vol });
+    const fxState = () => ({ cut: fx.cut, res: fx.res, dly: fx.dly, vol: fx.vol, bus: bus.gain.value, dlySend: dlySend.gain.value });
+    const sliders = () => [$('cut').value, $('res').value, $('dly').value, $('vol').value];
+    if (!ac) initAudio();
+    const preexistingDual = (S.v3instances || []).length;
+    // Préparer un aperçu GTS actif puis passer en V2 avant toute création Dual.
+    setMode('gts');
+    const gts = i5Engine();
+    gts.setParam('acid.cut', 0.71); gts.setParam('acid.res', 0.27); gts.setParam('lead.dly', 0.44);
+    setSlider('cut', 73); setSlider('res', 57); setSlider('dly', 61); setSlider('vol', 35);
+    const beforeV2 = {
+      dual: (S.v3instances || []).length, previewFx: previewFx(), previewGain: I5.previewMaster.gain.value,
+      gts: [gts.getParam('acid.cut'), gts.getParam('acid.res'), gts.getParam('lead.dly')], gtsPrev: pv(gts)
+    };
+    setMode('v2');
+    const v2State = {
+      snd: I5.snd, storedSnd: lsObj().snd || null, previewFx: previewFx(), previewGain: I5.previewMaster.gain.value,
+      gtsPrev: pv(gts), gts: [gts.getParam('acid.cut'), gts.getParam('acid.res'), gts.getParam('lead.dly')]
+    };
+    // Geste FX V2 (fx uniquement) avant la création de la paire.
+    setSlider('cut', 66); setSlider('res', 40); setSlider('dly', 62); setSlider('vol', 35);
+    const fxBeforeCreate = fxState();
+    // Création par le bouton réel (v3DualCreatePair), puis hydratation par startPlay() (chemin de production).
+    const btn = [...V3DUAL.panel.querySelectorAll('button')].find(b => /Créer deux Acid indépendants/.test(b.textContent));
+    if (!btn) throw new Error('bouton de création Dual introuvable');
+    btn.click();
+    const afterCreate = {
+      snd: I5.snd, storedSnd: lsObj().snd || null, dualCount: (S.v3instances || []).length, trackCount: (S.v3tracks || []).length,
+      instanceIds: (S.v3instances || []).map(x => x.instanceId),
+      descriptorCuts: (S.v3instances || []).map(x => x.params['acid.cut']),
+      readyBeforeHydrate: V3DUAL.ready, enginesBeforeHydrate: V3DUAL.manager ? V3DUAL.manager.list().length : 0,
+      previewFx: previewFx(), fx: fxState(), sliders: sliders(), previewGain: I5.previewMaster ? I5.previewMaster.gain.value : null
+    };
+    startPlay();
+    const hosts = V3DUAL.manager ? V3DUAL.manager.list() : [];
+    const engines = hosts.map(h => V3DUAL.manager.get(h.instanceId).engine);
+    const afterHydrate = {
+      snd: I5.snd, storedSnd: lsObj().snd || null, playing: playing,
+      ready: V3DUAL.ready, hostCount: hosts.length, descriptorCount: (S.v3instances || []).length,
+      instanceIds: (S.v3instances || []).map(x => x.instanceId), hostIds: hosts.map(h => h.instanceId),
+      distinctIds: hosts.length === 2 && new Set(hosts.map(h => h.instanceId)).size === 2,
+      distinctEngines: engines.length === 2 && engines[0] !== engines[1] && engines[0].out !== engines[1].out,
+      engineCuts: engines.map(e => e.getParam('acid.cut')), engineRes: engines.map(e => e.getParam('acid.res')),
+      descriptorCuts: (S.v3instances || []).map(x => x.params['acid.cut']), descriptorRes: (S.v3instances || []).map(x => x.params['acid.res']),
+      previews: engines.map(e => pv(e)), gtsPreviews: pv(gts),
+      previewFx: previewFx(), previewGain: I5.previewMaster.gain.value, winners: Array.from(V3DUAL.previewWinners),
+      fx: fxState(), sliders: sliders(), gts: [gts.getParam('acid.cut'), gts.getParam('acid.res'), gts.getParam('lead.dly')],
+      gtsI5: [I5.params['acid.cut'], I5.params['acid.res'], I5.params['lead.dly']]
+    };
+    stopPlay();
+    const afterStop = { playing: playing, snd: I5.snd, storedSnd: lsObj().snd || null };
+    // Retour GTS réel : aucun overlay résiduel, puis un geste GTS s'applique aux deux nouveaux moteurs.
+    const idsAfter = (S.v3instances || []).map(x => x.instanceId);
+    setMode('gts');
+    const returnGts = {
+      snd: I5.snd, storedSnd: lsObj().snd || null, ready: V3DUAL.ready,
+      previews: idsAfter.map(id => pv(V3DUAL.manager.get(id).engine)), gtsPreviews: pv(gts),
+      previewFx: previewFx(), previewGain: I5.previewMaster.gain.value, sliders: sliders(), winners: Array.from(V3DUAL.previewWinners),
+      fx: fxState(), engineCuts: idsAfter.map(id => V3DUAL.manager.get(id).engine.getParam('acid.cut')),
+      engineRes: idsAfter.map(id => V3DUAL.manager.get(id).engine.getParam('acid.res')),
+      rows: Array.from(V3DUAL.panel.querySelectorAll('.row')).filter(row => row.querySelector('[data-preview-status]')).map(row => row.textContent)
+    };
+    setSlider('cut', 77); setSlider('res', 59);
+    const afterReturnGesture = {
+      previews: idsAfter.map(id => pv(V3DUAL.manager.get(id).engine)), gtsPreviews: pv(gts),
+      previewFx: previewFx(), winners: Array.from(V3DUAL.previewWinners),
+      descCuts: (S.v3instances || []).map(x => x.params['acid.cut']), engineCuts: idsAfter.map(id => V3DUAL.manager.get(id).engine.getParam('acid.cut')),
+      rows: Array.from(V3DUAL.panel.querySelectorAll('.row')).filter(row => row.querySelector('[data-preview-status]')).map(row => row.textContent)
+    };
+    setSlider('cut', 50); setSlider('res', 55);
+    return { preexistingDual, beforeV2, v2State, fxBeforeCreate, afterCreate, afterHydrate, afterStop, returnGts, afterReturnGesture };
+  });
+
+  ok(lateDual.preexistingDual === 0 && lateDual.beforeV2.dual === 0 &&
+      near(lateDual.beforeV2.previewFx.cut, 0.73) && near(lateDual.beforeV2.previewGain, 0.35) &&
+      near(lateDual.beforeV2.gtsPrev[0], 0.73) && lateDual.v2State.snd === 'v2' && lateDual.v2State.storedSnd === 'v2' &&
+      neutralFx(lateDual.v2State.previewFx) && near(lateDual.v2State.previewGain, 0.8) && lateDual.v2State.gtsPrev.every(v => v === null),
+    'S12-25 : préconditions création Dual tardive — aucune paire avant V2, aperçu GTS actif puis neutralisé par la bascule V2 réelle');
+  ok(lateDual.afterCreate.snd === 'v2' && lateDual.afterCreate.storedSnd === 'v2' &&
+      lateDual.afterCreate.dualCount === 2 && lateDual.afterCreate.trackCount === 2 &&
+      lateDual.afterCreate.instanceIds.length === 2 && new Set(lateDual.afterCreate.instanceIds).size === 2 &&
+      near(lateDual.afterCreate.descriptorCuts[0], 0.68) && near(lateDual.afterCreate.descriptorCuts[1], 0.32) &&
+      lateDual.afterCreate.readyBeforeHydrate === false && lateDual.afterCreate.enginesBeforeHydrate === 0 &&
+      neutralFx(lateDual.afterCreate.previewFx) && sameFx(lateDual.afterCreate.fx, lateDual.fxBeforeCreate) &&
+      lateDual.afterCreate.sliders.join(',') === '66,40,62,35' && near(lateDual.afterCreate.previewGain, 0.8),
+    'S12-26 : paire Dual créée par le bouton réel pendant V2 — deux identifiants distincts, aucun moteur avant hydratation, previewFx neutre');
+  ok(lateDual.afterHydrate.snd === 'v2' && lateDual.afterHydrate.storedSnd === 'v2' && lateDual.afterHydrate.playing === true &&
+      lateDual.afterHydrate.ready === true && lateDual.afterHydrate.hostCount === 2 && lateDual.afterHydrate.descriptorCount === 2 &&
+      lateDual.afterHydrate.distinctIds && lateDual.afterHydrate.distinctEngines &&
+      lateDual.afterHydrate.instanceIds.join('|') === lateDual.afterHydrate.hostIds.join('|'),
+    'S12-27 : hydratation réelle pendant V2 via startPlay() — deux moteurs distincts, deux identifiants distincts, mode V2 conservé');
+  ok(lateDual.afterHydrate.previews.every(p => p.every(v => v === null)) &&
+      lateDual.afterHydrate.gtsPreviews.every(v => v === null) &&
+      neutralFx(lateDual.afterHydrate.previewFx) && near(lateDual.afterHydrate.previewGain, 0.8) &&
+      lateDual.afterHydrate.winners.length === 0,
+    'S12-28 : aucun overlay GTS appliqué aux deux moteurs Dual créés en V2 ; I5.previewFx, volume et exceptions restent neutres');
+  ok(lateDual.afterHydrate.descriptorCuts.join(',') === '0.68,0.32' && lateDual.afterHydrate.engineCuts.join(',') === '0.68,0.32' &&
+      lateDual.afterHydrate.descriptorRes.every(v => v === undefined) && lateDual.afterHydrate.engineRes.every(v => near(v, 0.6)) &&
+      lateDual.afterHydrate.gts.join(',') === '0.71,0.27,0.44' && lateDual.afterHydrate.gtsI5.join(',') === '0.71,0.27,0.44' &&
+      sameFx(lateDual.afterHydrate.fx, lateDual.fxBeforeCreate) && lateDual.afterHydrate.sliders.join(',') === '66,40,62,35' &&
+      lateDual.afterStop.playing === false && lateDual.afterStop.snd === 'v2' && lateDual.afterStop.storedSnd === 'v2',
+    'S12-29 : les paramètres persistants (descripteurs, moteurs Dual, GTS) et l’état FX V2 ne sont pas modifiés par l’hydratation en V2');
+  ok(lateDual.returnGts.snd === 'gts' && lateDual.returnGts.storedSnd === 'gts' && lateDual.returnGts.ready === true &&
+      lateDual.returnGts.previews.every(p => p.every(v => v === null)) && lateDual.returnGts.gtsPreviews.every(v => v === null) &&
+      neutralFx(lateDual.returnGts.previewFx) && near(lateDual.returnGts.previewGain, 0.8) &&
+      lateDual.returnGts.sliders.join(',') === '50,55,25,80' && lateDual.returnGts.winners.length === 0 &&
+      sameFx(lateDual.returnGts.fx, lateDual.fxBeforeCreate) &&
+      lateDual.returnGts.engineCuts.join(',') === '0.68,0.32' && lateDual.returnGts.engineRes.every(v => near(v, 0.6)) &&
+      lateDual.returnGts.rows.length === 2 && lateDual.returnGts.rows.every(r => r.includes('Valeurs persistantes effectives')),
+    'S12-30 : retour GTS réel après hydratation tardive — aucun overlay résiduel, sliders au neutre, persistants et fx V2 conservés');
+  ok(lateDual.afterReturnGesture.previews.every(p => near(p[0], 0.77) && near(p[1], 0.59) && p[2] === null) &&
+      near(lateDual.afterReturnGesture.gtsPreviews[0], 0.77) && near(lateDual.afterReturnGesture.gtsPreviews[1], 0.59) &&
+      lateDual.afterReturnGesture.winners.length === 0 && lateDual.afterReturnGesture.descCuts.join(',') === '0.68,0.32' &&
+      lateDual.afterReturnGesture.engineCuts.join(',') === '0.68,0.32' && near(lateDual.afterReturnGesture.previewFx.cut, 0.77) &&
+      lateDual.afterReturnGesture.rows.length === 2 && lateDual.afterReturnGesture.rows.every(r => r.includes('Aperçu FX actif')),
+    'S12-31 : après retour GTS, un geste global réel s’applique aux deux nouveaux moteurs sans modifier leurs paramètres persistants');
+
+  // 9) Aucune erreur JavaScript pendant les scénarios.
   ok(errors.length === 0, 'aucune erreur JavaScript' + (errors.length ? ' : ' + errors.join(' | ') : ''));
   await browser.close();
   console.log(fail ? fail + ' échec(s) sur ' + (pass + fail) : 'tout est vert (' + pass + ')');

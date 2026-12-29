@@ -78,7 +78,8 @@ if node -e "require('playwright')" 2>/dev/null; then
   run v3-browser-preview-controls node tests/v3/test-browser-preview-controls.js
   run v3-browser-preview-acid-live node tests/v3/test-browser-preview-acid-live.js
   run v3-browser-preview-v2-isolation node tests/v3/test-browser-preview-v2-isolation.js
-  run v3-browser-gts-midi-v2-isolation node tests/v3/test-browser-gts-midi-v2-isolation.js
+  run v3-browser-preview-f1-inputs node tests/v3/test-browser-preview-f1-v2-inputs.js
+  run v3-browser-preview-f3-race node tests/v3/test-browser-preview-f3-gesture-race.js
   run v3-browser-dev3  node tests/v3/test-browser-dev3.js
   run v3-browser-drum-routing node tests/v3/test-browser-drum-routing.js
   run v3-c-harness     node tests/v3/test-c-harness.js
