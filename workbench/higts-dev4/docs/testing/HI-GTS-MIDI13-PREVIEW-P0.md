@@ -42,7 +42,7 @@ Stopper puis reprendre après chaque changement afin que le résultat soit facil
 - **CI / Chromium headless** : preuve logicielle du chemin d'exécution uniquement.
 - **Écoute navigateur** : preuve humaine subjective, à consigner séparément.
 - **Audio mesuré** : non réalisé par ce paquet ; nécessite une capture/mesure audio dédiée.
-- **MIDI matériel** : non validé ; le routage externe par piste n'est pas encore implémenté.
+- **MIDI matériel** : non validé. Le routage logiciel par piste existe (`midi.enabled` + port + canal, chemin dédié `i5Midi13Send`, sans repli sur les routes V2) et n'est testé qu'avec des ports factices.
 - **Indépendance instrumentale** : non démontrée ; Acid 1/2 et Lead 1/2 utilisent encore un mapping provisoire vers les voix historiques.
 - **Export SMF 13 pistes** : non disponible dans ce P0.
 - **Sauvegarde/rechargement runtime** : données MIDI13 persistées à tester séparément ; reconstruction des destinations instrumentales non démontrée.
@@ -50,6 +50,6 @@ Stopper puis reprendre après chaque changement afin que le résultat soit facil
 ## Règles de sécurité
 - Ne pas fusionner cette PR.
 - Ne pas promouvoir le paquet en version stable.
-- Ne pas écraser un projet utilisateur avec l'action Initialiser.
-- Ne pas connecter de port MIDI externe en supposant que les routes MIDI13 sont prêtes.
+- Initialiser est non destructif : une piste canonique existante garde phrase, paramètres, routage et identifiants ; seules les pistes absentes sont créées. La régénération passe par `Midi13Project.regenerateTrack(S, roleId, options)` (action explicite et ciblée, sans bouton dans ce P0).
+- Les pistes MIDI13 n'émettent du MIDI que si `midi.enabled === true` et si le port nommé existe ; sinon aucun message n'est envoyé (jamais de repli sur le port V2 par défaut). Matériel non validé.
 - V2 reste le comportement par défaut.

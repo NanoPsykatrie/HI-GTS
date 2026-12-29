@@ -97,5 +97,24 @@ ok(R.disposed && R.size === 0 && throws(() => R.register({}), /disposed/) &&
   throws(() => R.dispatchAudio(eventA, 9, .125), /disposed/),
   'dispose est idempotent, vide le registre et interdit les opérations ultérieures');
 
+/* C — dispatch EFFECTIF : un moteur qui refuse l'événement ne doit pas être compté comme routé. */
+{
+  const RR = GTS3.createInstrumentRegistry();
+  RR.register({ instrumentId: 'ok-i', trackId: 'ok-t', roles: ['acid'], audio: { trigger: () => ({ engineId: 'acid' }) } });
+  RR.register({ instrumentId: 'rej-i', trackId: 'rej-t', roles: ['acid'], audio: { trigger: () => ({ rejected: true }) } });
+  RR.register({ instrumentId: 'mute-i', trackId: 'mute-t', roles: ['acid'], audio: { trigger: () => false } });
+  RR.register({ instrumentId: 'void-i', trackId: 'void-t', roles: ['acid'], audio: { trigger: () => undefined } });
+  const ev = (i, t) => ({ id: 'acid', roleId: 'acid', trackId: t, instrumentId: i, note: 60 });
+  const a = RR.dispatchAudio(ev('ok-i', 'ok-t'), 0, .1);
+  ok(a.routed && a.detail && a.detail.engineId === 'acid', 'C-reg1 : le résultat du trigger est exposé dans detail');
+  const b = RR.dispatchAudio(ev('rej-i', 'rej-t'), 0, .1);
+  ok(!b.routed && b.reason === 'audio-rejected', 'C-reg2 : trigger() => { rejected:true } => routed:false, reason audio-rejected');
+  ok(RR.list().find(x => x.instrumentId === 'rej-i').dispatches === 0, 'C-reg3 : un rejet n’incrémente pas dispatches');
+  ok(RR.dispatchAudio(ev('mute-i', 'mute-t'), 0, .1).routed === true, 'C-reg4b : trigger() === false (piste muette) reste routé : contrat DrumKit inchangé');
+  ok(RR.dispatchAudio(ev('void-i', 'void-t'), 0, .1).routed, 'C-reg4 : trigger() sans valeur reste routé (compatibilité)');
+  const d = RR.dispatch(ev('rej-i', 'rej-t'), 0, .1);
+  ok(!d.audio.routed && d.instrumentId === null, 'C-reg5 : dispatch() global reflète le rejet');
+}
+
 console.log('Résumé InstrumentRegistry : ' + pass + ' réussite(s), ' + fail + ' échec(s)');
 if (fail) process.exit(1);
