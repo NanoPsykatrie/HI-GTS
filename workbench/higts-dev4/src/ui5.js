@@ -182,7 +182,13 @@ scheduleTick = function (tk, t0) {
   if (!internal || !ac || I5.snd !== 'gts') return i5_scheduleTick(tk, t0);
   const runTick = () => {
     const sd = stepSec(S.bpm), when = t0 + swingOff(S, tk) * sd;
-    const events = tickEvents(S, PS.P, PS.B, tk);
+    let canonical = null;
+    if (Array.isArray(S.v3tracks) && GTS3.TrackModel) {
+      const roles = new Set(GTS3.TrackModel.CANONICAL_ROLES);
+      const tracks = S.v3tracks.filter(t => t && roles.has(t.roleId));
+      if (tracks.length) canonical = GTS3.TrackModel.eventsAtTick(tracks, tk, S.seed);
+    }
+    const events = canonical || tickEvents(S, PS.P, PS.B, tk);
     const audioEvents = events.filter(e => !i5Targets().has(e.id));
     if (audioEvents.length) {
       I5D.events += audioEvents.length;
@@ -190,12 +196,29 @@ scheduleTick = function (tk, t0) {
       if (late > 0) { I5D.late += audioEvents.length; if (late > I5D.maxLateMs) I5D.maxLateMs = late; }
       i5Engine();
       I5.runtime.processEvents(S, audioEvents, tk, when, sd);
+      if (canonical) audioEvents.forEach(e => {
+        const legacy = Object.assign({}, e);
+        if (e.roleId === 'snare') legacy.id = 'perc';
+        else if (e.roleId === 'clap') legacy.id = 'clap';
+        else if (e.roleId === 'closed_hat') legacy.id = 'hat';
+        else if (e.roleId === 'open_hat') legacy.id = 'hat';
+        else if (e.roleId === 'shaker'||e.roleId === 'percussion'||e.roleId === 'cymbals') legacy.id = 'perc';
+        else if (e.roleId === 'acid_1'||e.roleId === 'acid_2'||e.roleId === 'bass') legacy.id = 'acid';
+        else if (e.roleId === 'lead_1'||e.roleId === 'lead_2') legacy.id = 'lead';
+        i5_voice(legacy, when + (Number.isFinite(+e.offset) ? +e.offset : 0) * sd, sd);
+      });
     }
     events.forEach(e => midiSend(e, when, sd)); // MIDI séquenceur/export conservent les événements, même en takeover audio
     if (typeof v4Tick === 'function') v4Tick(tk, t0); // conserve Start/Clock/CC du wrapper V3 MIDI
     if (PS.P && tk > 0 && tk % 16 === 0) uiDirty = true;
   };
   if (typeof v4WithBpm === 'function') v4WithBpm(runTick); else runTick();
+};
+
+const i5_stopPlay = stopPlay;
+stopPlay = function () {
+  i5_stopPlay();
+  if (I5.eng && typeof I5.eng.allNotesOff === 'function') I5.eng.allNotesOff();
 };
 
 /* Les deux façades pilotent les mêmes paramètres Acid : Synthé GTS et Son de l'écoute. */
