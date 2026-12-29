@@ -1,0 +1,103 @@
+#!/usr/bin/env node
+'use strict';
+/* Contrat et propriétés structurelles des 13 générateurs — Node, sans audio. */
+const { load } = require('./load.js');
+const { E, GTS3 } = load();
+const M=GTS3.Midi13Generators, roles=GTS3.TrackModel.CANONICAL_ROLES;
+let pass=0,fail=0;
+const ok=(v,s)=>{if(v){pass++;console.log('ok   ',s);}else{fail++;console.error('FAIL ',s);}};
+const make=(role,style='acid',seed=123,bpm)=>M.generate({roleId:role,trackId:role,styleId:style,bpm:bpm||M.STYLES[style].bpm,seed,length:32,params:{dens:.8,accent:.4,slide:.3}});
+const sig=x=>JSON.stringify(x.steps);
+const attacks=x=>x.steps.map((s,i)=>s.on?i:-1).filter(i=>i>=0);
+const throws=(fn,re)=>{try{fn();return false;}catch(e){return !re||re.test(String(e.message));}};
+ok(!!M&&roles.join()===M.ROLES.join(),'le module couvre exactement les 13 rôles canoniques');
+const all=roles.map(r=>make(r));
+ok(all.every(x=>x.steps.length===32&&x.steps.some(s=>s.on)),'chaque rôle génère des événements sur 32 pas');
+ok(all.every(x=>x.steps.every(s=>typeof s.on==='boolean'&&Number.isInteger(s.note)&&s.note>=0&&s.note<=127&&Number.isFinite(s.velocity)&&s.velocity>=1&&s.velocity<=127&&Number.isFinite(s.duration)&&s.duration>=.01&&s.probability>=0&&s.probability<=100&&Number.isInteger(s.ratchet)&&s.ratchet>=1&&s.ratchet<=16)),'tous les événements respectent les limites MIDI et TrackModel');
+ok(sig(make('acid_1'))===sig(make('acid_1')),'même rôle, style, tempo et graine : résultat déterministe');
+ok(sig(make('acid_1','acid',123))!==sig(make('acid_1','acid',124)),'une graine différente peut modifier la phrase');
+ok(sig(make('acid_1'))!==sig(make('acid_2')),'Acid 1 et Acid 2 ont des phrases distinctes');
+ok(sig(make('lead_1'))!==sig(make('lead_2')),'Lead 1 et Lead 2 ont des phrases distinctes');
+ok(sig(make('bass'))!==sig(make('acid_1')),'Bass et Acid ont des phrases distinctes');
+const snare=make('snare'), clap=make('clap');
+ok(sig(snare)!==sig(clap)&&snare.steps.some((s,i)=>s.on&&clap.steps[i].on&&s.note!==clap.steps[i].note),'Snare et Clap conservent des phrases et notes propres à leur rôle');
+ok(attacks(make('closed_hat')).join()!==attacks(make('open_hat')).join(),'Closed Hat et Open Hat ont des placements distincts');
+const styles=['acid','hardtek','tribe','core'];
+const expectedKick={
+  acid:[0,4,8,12], hardtek:[0,3,6,8,11,14],
+  tribe:[0,5,8,13], core:[0,4,7,8,12,15]
+};
+for(const style of styles){
+  const kick=make('kick',style);
+  const actual=new Set(attacks(kick).map(i=>i%16));
+  ok(expectedKick[style].every(i=>actual.has(i)),
+    'Kick applique réellement les ancrages rythmiques du style '+style);
+}
+for(const style of styles){
+  const acidDiv=M.STYLES[style].acidDiv, leadDiv=M.STYLES[style].leadDiv;
+  const acidCells=attacks(make('acid_1',style));
+  const leadCells=attacks(make('lead_1',style));
+  ok(acidCells.length>0&&acidCells.every(i=>i%acidDiv===0),
+    'Acid applique la division rythmique '+acidDiv+' du style '+style+' indépendamment du seed');
+  ok(leadCells.length>0&&leadCells.every(i=>i%leadDiv===0),
+    'Lead applique la division rythmique '+leadDiv+' du style '+style+' indépendamment du seed');
+  const scale=M.STYLES[style].scale;
+  const transposition={bass:0,acid_1:0,acid_2:5,lead_1:0,lead_2:2};
+  const melodic=Object.keys(transposition);
+  const valid=melodic.every(role=>{
+    const allowed=new Set(scale.map(pc=>(pc+transposition[role])%12));
+    const notes=make(role,style).steps.filter(s=>s.on).map(s=>s.note%12);
+    return notes.length>0&&notes.every(pc=>allowed.has(pc));
+  });
+  ok(valid,'les notes mélodiques de '+style+' respectent la gamme et les transpositions de rôle');
+}
+const styleKickSignatures=styles.map(style=>attacks(make('kick',style)).join(','));
+ok(new Set(styleKickSignatures).size===4,
+  'les quatre styles produisent leurs propres placements de Kick, au-delà du seed seul');
+const tribeClap=make('clap','tribe');
+ok(tribeClap.steps[11].on&&tribeClap.steps[11].offset>0,
+  'le swing Tribe est appliqué au backbeat décalé du Clap');
+ok(sig(make('acid_1','acid',123,120))!==sig(make('acid_1','acid',123,190)),'le tempo fait partie du contexte de génération');
+
+const boundary=(length)=>M.generate({roleId:'kick',length}).steps.length;
+ok(boundary(0)===1,'la longueur 0 est bornée à 1 pas');
+ok(boundary(1)===1,'la longueur minimale 1 est respectée');
+ok(boundary(256)===256,'la longueur maximale 256 est respectée');
+ok(boundary(300)===256,'les longueurs supérieures sont bornées à 256 pas');
+const acidWith=(params)=>JSON.stringify(M.generate({roleId:'acid_1',styleId:'acid',seed:123,length:32,params}).steps);
+const leadWith=(dens)=>M.generate({roleId:'lead_1',styleId:'acid',seed:123,length:32,params:{dens}}).steps;
+const leadLow=leadWith(.05).filter(s=>s.on).length, leadHigh=leadWith(1).filter(s=>s.on).length;
+ok(leadHigh>leadLow,'dens augmente effectivement la densité de Lead à graine constante');
+const percussionRoles=['shaker','cymbals','percussion'];
+const percussionSigs=percussionRoles.map(role=>sig(make(role)));
+ok(new Set(percussionSigs).size===3,
+  'Shaker, Cymbals et Percussion produisent trois structures distinctes');
+const shakerNotes=new Set(make('shaker').steps.filter(s=>s.on).map(s=>s.note));
+const cymbalNotes=new Set(make('cymbals').steps.filter(s=>s.on).map(s=>s.note));
+ok([...shakerNotes].every(n=>n===70)&&[...cymbalNotes].every(n=>n===49||n===51),
+  'Shaker et Cymbals conservent leurs familles de notes instrumentales');
+ok(make('kick').steps.filter(s=>s.on).every(s=>s.note===36)&&
+   make('bass').steps.filter(s=>s.on).every(s=>s.note!==36),
+  'Kick et Bass conservent des registres/fonctions de notes distincts');
+ok(acidWith({dens:.1,accent:.4,slide:.3})!==acidWith({dens:.8,accent:.4,slide:.3}),'dens modifie effectivement la phrase Acid');
+ok(acidWith({dens:.8,accent:.1,slide:.3})!==acidWith({dens:.8,accent:.9,slide:.3}),'accent modifie effectivement les accents Acid');
+ok(acidWith({dens:.8,accent:.4,slide:0})!==acidWith({dens:.8,accent:.4,slide:1}),'slide modifie effectivement les slides Acid');
+const bpmLow=M.generate({roleId:'acid_1',bpm:1}), bpmHigh=M.generate({roleId:'acid_1',bpm:999});
+ok(bpmLow.meta.bpm===60&&bpmHigh.meta.bpm===240,'le BPM est borné entre 60 et 240');
+
+const S=E.newState(), before=JSON.stringify(S);
+for(const role of roles){
+  const g=make(role);
+  const model=GTS3.TrackModel.sanitize([{
+    trackId:'test-'+role,instrumentId:'inst-'+role,roleId:role,
+    pattern:{length:32,steps:g.steps},midi:{enabled:true,port:'test',channel:1}
+  }]);
+  ok(model.ok&&model.tracks[0].pattern.steps.length===32,'sortie '+role+' acceptée par TrackModel.sanitize');
+}
+ok(JSON.stringify(S)===before,'le générateur ne modifie aucun état V2');
+const a=make('acid_1'), b=make('acid_1');a.steps[0].on=!a.steps[0].on;
+ok(a.steps!==b.steps&&a.steps[0]!==b.steps[0],'chaque appel renvoie des objets indépendants');
+ok(throws(()=>M.generate({roleId:'unknown'}),/inconnu/),'un rôle non canonique est rejeté explicitement');
+ok(throws(()=>M.generate({roleId:'kick',length:0}),null)===false,'les longueurs invalides sont bornées sans exception');
+console.log('Résumé MIDI13 generators : '+pass+' réussite(s), '+fail+' échec(s)');
+if(fail)process.exit(1);
