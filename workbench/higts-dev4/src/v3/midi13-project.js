@@ -25,8 +25,14 @@ GTS3.Midi13Project = (() => {
     const bpm = options.bpm === undefined ? S.bpm : options.bpm;
     const seed = options.seed === undefined ? S.seed : options.seed;
     const length = Math.max(1,Math.min(256,Math.round(Number(options.length) || DEFAULT_LENGTH)));
+    const preserve = options.preserveExisting === true;
+    let created = 0, preserved = 0;
     const tracks = ROLES.map((role,index) => {
       const old = byRole.get(role);
+      // Initialisation non destructive : une piste canonique existante est conservée telle quelle
+      // (identifiants, phrase, paramètres, mixage, routage). Seules les pistes absentes sont créées.
+      if (preserve && old) { preserved++; return clone(old); }
+      if (!old) created++;
       const trackId = old ? old.trackId : 'midi13-track-' + role;
       const instrumentId = old ? old.instrumentId : 'midi13-instrument-' + role;
       const params = paramsFor(role, options.paramsByRole && options.paramsByRole[role] || old && old.generator && old.generator.params);
@@ -61,7 +67,7 @@ GTS3.Midi13Project = (() => {
     existing.filter(t => t && !ROLES.includes(t.roleId)).forEach(t => tracks.push(clone(t)));
     const clean = GTS3.TrackModel.sanitize(tracks);
     if (!clean.ok) throw new TypeError('Midi13Project.build : '+clean.error);
-    return { tracks:clean.tracks, report:{ roleCount:ROLES.length, totalTrackCount:clean.tracks.length, styleId, bpm:generatedBpm(bpm,styleId), seed:Number(seed)||0, length, notes:clean.notes } };
+    return { tracks:clean.tracks, report:{ roleCount:ROLES.length, created, preserved, totalTrackCount:clean.tracks.length, styleId, bpm:generatedBpm(bpm,styleId), seed:Number(seed)||0, length, notes:clean.notes } };
   }
 
   function generatedBpm(value, styleId) {
@@ -70,8 +76,10 @@ GTS3.Midi13Project = (() => {
     return Math.max(60,Math.min(240,Number.isFinite(n)?n:style.bpm));
   }
 
+  /* apply() = initialisation : ne régénère jamais une piste canonique déjà présente.
+     La régénération est l'action explicite et ciblée regenerateTrack(). */
   function apply(S, options) {
-    const result = build(S, options);
+    const result = build(S, Object.assign({}, options, { preserveExisting:true }));
     S.v3tracks = result.tracks;
     S.genVersion = 3;
     if (GTS3.dna && !S.dna) S.dna = GTS3.dna.sanitize(null, []);

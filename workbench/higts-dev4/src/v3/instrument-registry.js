@@ -58,8 +58,16 @@ GTS3.createInstrumentRegistry = function (options) {
   function dispatchAudio(event, when, stepDuration) {
     assertActive();
     const m = match(event); if (!m.entry || !m.entry.audio) return { routed: false, reason: m.reason || 'no-audio-engine' };
-    m.entry.audio.trigger(event, when, stepDuration); m.entry.dispatches++;
-    return { routed: true, instrumentId: m.entry.instrumentId, target: 'audio' };
+    const detail = m.entry.audio.trigger(event, when, stepDuration);
+    // Un moteur peut refuser explicitement l'événement en renvoyant { rejected: true } : il n'est alors pas compté
+    // comme routé. Les autres retours (undefined, false pour une piste muette, objet de détail) restent « routés ».
+    if (detail && typeof detail === 'object' && detail.rejected === true) {
+      return { routed: false, reason: 'audio-rejected', instrumentId: m.entry.instrumentId };
+    }
+    m.entry.dispatches++;
+    const out = { routed: true, instrumentId: m.entry.instrumentId, target: 'audio' };
+    if (detail !== undefined) out.detail = detail;
+    return out;
   }
 
   function dispatchMidi(event, when, stepDuration) {
