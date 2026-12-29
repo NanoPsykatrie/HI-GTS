@@ -82,6 +82,12 @@ GTS3.Midi13Project = (() => {
     if (!ROLES.includes(roleId)) throw new TypeError('MIDI13 rôle inconnu : '+roleId);
     const all = build(S, options);
     const current = Array.isArray(S.v3tracks) ? S.v3tracks.slice() : [];
+    if (!current.some(t => t && ROLES.includes(t.roleId))) {
+      S.v3tracks = all.tracks;
+      S.genVersion = 3;
+      if (GTS3.dna && !S.dna) S.dna = GTS3.dna.sanitize(null, []);
+      return { roleId, trackCount:S.v3tracks.length, initialized:true };
+    }
     const replacement = all.tracks.find(t=>t.roleId===roleId);
     const at = current.findIndex(t=>t.roleId===roleId);
     if (at < 0) current.push(replacement); else current[at] = replacement;
