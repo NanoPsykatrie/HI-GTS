@@ -97,6 +97,12 @@ console.log('== M3 propriété des notes et identité des adaptateurs');
   ok(!bytesOf(B).includes('128,60,0'), 'M3 remplacement : aucun Note-Off envoyé au nouvel adaptateur B');
   ok(q.ledger.length === 0, 'M3 remplacement : ledger vidé seulement après fermeture réussie'); }
 { T = 0; const q = new M.SendQueue({ now, horizonMs: 60 });
+  const A = GTS3.ports.mockOut('Route'), B = GTS3.ports.mockOut('Route'); q.setPort('Route', A);
+  q.push('Route', [0x90, 65, 100], 0, { owner: 'acid_1' }); q.push('Route', [0x80, 65, 0], 100, { owner: 'acid_1' }); q.pump();
+  q.setPort('Route', B); T = 100; q.pump();
+  ok(bytesOf(A).includes('128,65,0'), 'M3 Note-Off déjà programmé après remplacement : reste lié à l’adaptateur d’origine');
+  ok(!bytesOf(B).includes('128,65,0'), 'M3 Note-Off programmé : jamais redirigé vers le nouvel adaptateur'); }
+{ T = 0; const q = new M.SendQueue({ now, horizonMs: 60 });
   const A = GTS3.ports.mockOut('Route'); q.setPort('Route', A);
   q.push('Route', [0x90, 61, 100], 0, { owner: 'acid_1' }); q.pump(); q.removePort('Route'); q.stopAll();
   ok(bytesOf(A).includes('128,61,0'), 'M3 déconnexion logique : fermeture via la référence d’adaptateur d’origine');
