@@ -8,7 +8,7 @@
 
 ## Lancement
 1. Extraire `HI-GTS-MIDI13-PREVIEW-P0.zip`.
-2. Ouvrir un terminal dans le dossier `workbench/higts-dev4` du dépôt extrait.
+2. Ouvrir un terminal dans le dossier extrait qui contient directement `index.html`.
 3. Lancer `python -m http.server 8000`.
 4. Ouvrir `http://localhost:8000/index.html?midi13Preview=1` dans Chromium/Chrome.
 5. Le panneau « Essai MIDI13 · expérimental » doit apparaître.
