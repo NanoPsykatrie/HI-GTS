@@ -88,5 +88,34 @@ console.log('== W avertissements de configuration');
   const w = M.warnings(c, { outputs: ['X'], inputs: ['X'] }, S); ok(w.some(x => /même nom/.test(x)) && w.some(x => /renvoyée/.test(x)) && w.some(x => /absent/.test(x)) && w.some(x => /Conflit : ACID \+ LEAD/.test(x)), 'W boucle possible, pas de Thru, port absent, conflit mélodique détectés');
   ok(!w.some(x => /KICK \+ CLAP/.test(x)), 'W batterie partagée sur un canal : pas un conflit'); ok(M.warnings(M.sanitizeConf({ sync: { mode: 'master' } }, []), {}, S).some(x => /sans sortie/.test(x)), 'W maître sans sortie signalé');
   const bad = M.sanitizeConf({ sync: { mode: 'zzz', lossMs: 1, outputs: [1, 'a', 'a'] }, routes: { banjo: { port: 'x' } } }, []); ok(bad.sync.mode === 'internal' && bad.sync.lossMs === 100 && bad.sync.outputs.join() === 'a' && !bad.routes.banjo, 'W configuration hostile assainie'); }
+console.log('== M3 propriété des notes et identité des adaptateurs');
+{ T = 0; const q = new M.SendQueue({ now, horizonMs: 60 });
+  const A = GTS3.ports.mockOut('Route'), B = GTS3.ports.mockOut('Route');
+  q.setPort('Route', A); q.push('Route', [0x90, 60, 100], 0, { owner: 'acid_1' }); q.pump();
+  q.setPort('Route', B); q.stopAll();
+  ok(bytesOf(A).includes('128,60,0'), 'M3 remplacement : Note-Off renvoyé à l’adaptateur A qui a reçu le Note-On');
+  ok(!bytesOf(B).includes('128,60,0'), 'M3 remplacement : aucun Note-Off envoyé au nouvel adaptateur B');
+  ok(q.ledger.length === 0, 'M3 remplacement : ledger vidé seulement après fermeture réussie'); }
+{ T = 0; const q = new M.SendQueue({ now, horizonMs: 60 });
+  const A = GTS3.ports.mockOut('Route'), B = GTS3.ports.mockOut('Route'); q.setPort('Route', A);
+  q.push('Route', [0x90, 65, 100], 0, { owner: 'acid_1' }); q.push('Route', [0x80, 65, 0], 100, { owner: 'acid_1' }); q.pump();
+  q.setPort('Route', B); T = 100; q.pump();
+  ok(bytesOf(A).includes('128,65,0'), 'M3 Note-Off déjà programmé après remplacement : reste lié à l’adaptateur d’origine');
+  ok(!bytesOf(B).includes('128,65,0'), 'M3 Note-Off programmé : jamais redirigé vers le nouvel adaptateur'); }
+{ T = 0; const q = new M.SendQueue({ now, horizonMs: 60 });
+  const A = GTS3.ports.mockOut('Route'); q.setPort('Route', A);
+  q.push('Route', [0x90, 61, 100], 0, { owner: 'acid_1' }); q.pump(); q.removePort('Route'); q.stopAll();
+  ok(bytesOf(A).includes('128,61,0'), 'M3 déconnexion logique : fermeture via la référence d’adaptateur d’origine');
+  ok(q.ledger.length === 0, 'M3 déconnexion logique : état fermé retiré du ledger'); }
+{ T = 0; const q = new M.SendQueue({ now, horizonMs: 60 });
+  const A = GTS3.ports.mockOut('Route'); q.setPort('Route', A);
+  q.push('Route', [0x90, 62, 100], 0, { owner: 'acid_1' }); q.push('Route', [0x90, 63, 100], 0, { owner: 'lead_1' }); q.pump();
+  eq(q.stopOwner('acid_1'), 1, 'M3 stopOwner ferme une note appartenant à la piste demandée');
+  ok(bytesOf(A).includes('128,62,0') && !bytesOf(A).includes('128,63,0'), 'M3 stopOwner ne ferme pas la note de l’autre piste');
+  q.stopAll(); ok(bytesOf(A).includes('128,63,0'), 'M3 stopAll ferme ensuite la note restante'); }
+{ T = 0; const q = new M.SendQueue({ now, horizonMs: 60 });
+  const A = GTS3.ports.mockOut('Route'); A.send = () => { throw new Error('disconnected'); }; q.setPort('Route', A);
+  q.push('Route', [0x90, 64, 100], 0, { owner: 'acid_1' }); q.pump();
+  ok(q.stats.sendErrors === 1 && q.ledger.length === 0, 'M3 échec Note-On : erreur comptée, aucune note fantôme dans le ledger'); }
 fin();
 function J(o) { return JSON.stringify(o); }
