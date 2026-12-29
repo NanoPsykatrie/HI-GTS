@@ -21,7 +21,7 @@ GTS3.midi = (function (V, U) {
   SendQueue.prototype.removePort = function (name) { this.ports.delete(name); this.q = this.q.filter(m => m.port !== name); };
   SendQueue.prototype.push = function (port, bytes, ts, meta) {
     if (!validBytes(bytes)) { this.stats.invalid++; return false; }
-    this.q.push({ port, bytes: bytes.slice(), ts, seq: this.seq++, meta: meta || null }); return true;
+    this.q.push({ port, adapter: this.ports.get(port) || null, bytes: bytes.slice(), ts, seq: this.seq++, meta: meta || null }); return true;
   };
   SendQueue.prototype.cancel = function (pred) { const n = this.q.length; this.q = this.q.filter(m => !pred(m)); return n - this.q.length; };
   SendQueue.prototype.pending = function () { return this.q.length; };
@@ -36,34 +36,44 @@ GTS3.midi = (function (V, U) {
       const key = m.port + '|' + m.bytes.join(',') + '|' + m.ts;
       if (!isRealtime(m.bytes) && seen.has(key)) { this.stats.deduped++; continue; }      // même message, même port, même instant : envoi en double évité
       seen.add(key);
-      const p = this.ports.get(m.port);
-      if (!p) { this.stats.missing++; continue; }                                         // port absent : on n'envoie PAS ailleurs
+      const p = m.adapter;
+      if (!p || this.ports.get(m.port) !== p) { this.stats.missing++; continue; }                                         // port absent : on n'envoie PAS ailleurs
       const c = p.caps || {};
       if (isRealtime(m.bytes) && !((m.bytes[0] === 0xF8 && c.clock) || (m.bytes[0] !== 0xF8 && c.transport))) { this.stats.blocked++; continue; }
       if ((m.bytes[0] & 0xF0) === 0xB0 && c.cc === false) { this.stats.blocked++; continue; }
       if (((m.bytes[0] & 0xF0) === 0x90 || (m.bytes[0] & 0xF0) === 0x80) && c.note === false) { this.stats.blocked++; continue; }
-      p.send(m.bytes, m.ts); this.stats.sent++;
-      if (isNoteOn(m.bytes)) this.ledger.push({ port: m.port, ch: m.bytes[0] & 15, note: m.bytes[1], on: m.ts, off: false });
-      else if (isNoteOff(m.bytes)) { const l = this.ledger.find(x => !x.off && x.port === m.port && x.ch === (m.bytes[0] & 15) && x.note === m.bytes[1]); if (l) l.off = true; }
+      try { p.send(m.bytes, m.ts); this.stats.sent++; }
+      catch (err) { this.stats.sendErrors = (this.stats.sendErrors || 0) + 1; continue; }
+      if (isNoteOn(m.bytes)) this.ledger.push({ port: m.port, adapter: p, owner: m.meta && m.meta.owner || null, ch: m.bytes[0] & 15, note: m.bytes[1], on: m.ts, off: false });
+      else if (isNoteOff(m.bytes)) { const l = this.ledger.find(x => !x.off && x.adapter === p && x.ch === (m.bytes[0] & 15) && x.note === m.bytes[1] && (!m.meta || !m.meta.owner || x.owner === m.meta.owner)); if (l) l.off = true; }
     }
     if (this.ledger.length > 512) this.ledger = this.ledger.filter(l => !l.off);
     return due.length;
   };
-  /* Arrêt propre : file abandonnée ; Note-Off pour toute note sans Note-Off envoyé ; CC123 sur les 16 canaux des ports qui ont reçu des notes.
-     Un Note-On déjà CONFIÉ au port avec un horodatage futur (≤ horizon) jouera quand même : son Note-Off est donc horodaté sur le même instant
-     (note de durée nulle, comme la v2.2) ; un Note-Off immédiat partirait AVANT lui et la note resterait bloquée. CC123 : après la dernière de ces notes. */
+  /* Fermeture ciblée : chaque note est renvoyée à l'adaptateur qui a réellement reçu son Note-On.
+     Aucun CC123 global : une piste ne doit pas interrompre les autres propriétaires du même port. */
+  SendQueue.prototype.stopOwner = function (owner) {
+    if (owner === undefined || owner === null) return 0;
+    this.q = this.q.filter(m => !(m.meta && m.meta.owner === owner));
+    const now = this.now(); let closed = 0;
+    this.ledger.forEach(l => {
+      if (l.off || l.owner !== owner) return;
+      try { l.adapter.send([0x80 | l.ch, l.note, 0]); l.off = true; closed++; }
+      catch (err) { this.stats.sendErrors = (this.stats.sendErrors || 0) + 1; }
+    });
+    this.ledger = this.ledger.filter(l => !l.off);
+    return closed;
+  };
   SendQueue.prototype.stopAll = function () {
     this.q = [];
-    const now = this.now(), usedPorts = new Map();
-    const send = (p, b, ts) => { if (ts !== undefined && ts > now) p.send(b, ts); else p.send(b); };
+    let closed = 0;
     this.ledger.forEach(l => {
-      const p = this.ports.get(l.port), fut = l.on > now ? l.on : undefined;
-      if (!usedPorts.has(l.port)) usedPorts.set(l.port, undefined);
-      if (fut !== undefined && (usedPorts.get(l.port) === undefined || fut > usedPorts.get(l.port))) usedPorts.set(l.port, fut);
-      if (!l.off) { if (p) send(p, [0x80 | l.ch, l.note, 0], fut); l.off = true; }
+      if (l.off) return;
+      try { l.adapter.send([0x80 | l.ch, l.note, 0]); l.off = true; closed++; }
+      catch (err) { this.stats.sendErrors = (this.stats.sendErrors || 0) + 1; }
     });
-    usedPorts.forEach((lastTs, n) => { const p = this.ports.get(n); if (p && (p.caps || {}).cc !== false) for (let c = 0; c < 16; c++) send(p, [0xB0 | c, 123, 0], lastTs); });
-    this.ledger = [];
+    this.ledger = this.ledger.filter(l => !l.off);
+    return closed;
   };
 
   /* ---- Configuration MIDI du projet (S.v3midi), assainie ---- */
