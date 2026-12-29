@@ -28,7 +28,15 @@ const SEEDS = Array.from({ length: 100 }, (_, i) => i + 1);
 const LENGTH = 32;
 const PARAMS = Object.freeze({ dens: 0.72, accent: 0.35, slide: 0.25 });
 const GENERATOR_PATH = path.join(ROOT, 'src/v3/midi13-generators.js');
-const generatorSha256 = crypto.createHash('sha256').update(fs.readFileSync(GENERATOR_PATH)).digest('hex');
+const GENERATOR_BLOB_SHA_EXPECTED = '2c36f3444180f39b59c9ee7f3477266a4deb40fa';
+const generatorBytes = fs.readFileSync(GENERATOR_PATH);
+const generatorSha256 = crypto.createHash('sha256').update(generatorBytes).digest('hex');
+const generatorBlobSha = crypto.createHash('sha1')
+  .update(Buffer.concat([Buffer.from('blob ' + generatorBytes.length + '\\0'), generatorBytes]))
+  .digest('hex');
+if (generatorBlobSha !== GENERATOR_BLOB_SHA_EXPECTED) {
+  throw new Error('Source midi13-generators.js inattendue : blob ' + generatorBlobSha + ' (attendu ' + GENERATOR_BLOB_SHA_EXPECTED + ')');
+}
 
 function mean(a) { return a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0; }
 function median(a) {
@@ -177,7 +185,8 @@ const output = {
   status: 'BASELINE_FIXTURES_GENERATED_BY_SCRIPT_WHEN_EXECUTED',
   sourceReference: '8553a45621225839772814a24a583bc52b19ed29',
   generatorSha256,
-  generatorBlobShaExpected: '2c36f3444180f39b59c9ee7f3477266a4deb40fa',
+  generatorBlobSha,
+  generatorBlobShaExpected: GENERATOR_BLOB_SHA_EXPECTED,
   roleCount: ROLES.length,
   styleCount: STYLES.length,
   seedCountPerConfiguration: SEEDS.length,
