@@ -61,7 +61,7 @@ GTS3.Midi13Project = (() => {
     existing.filter(t => t && !ROLES.includes(t.roleId)).forEach(t => tracks.push(clone(t)));
     const clean = GTS3.TrackModel.sanitize(tracks);
     if (!clean.ok) throw new TypeError('Midi13Project.build : '+clean.error);
-    return { tracks:clean.tracks, report:{ roleCount:clean.tracks.length, styleId, bpm:generatedBpm(bpm,styleId), seed:Number(seed)||0, length, notes:clean.notes } };
+    return { tracks:clean.tracks, report:{ roleCount:ROLES.length, totalTrackCount:clean.tracks.length, styleId, bpm:generatedBpm(bpm,styleId), seed:Number(seed)||0, length, notes:clean.notes } };
   }
 
   function generatedBpm(value, styleId) {
