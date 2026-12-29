@@ -36,6 +36,7 @@ run v3-instrument-disposal node tests/v3/test-instrument-disposal.js
 run v3-instrument-runtime node tests/v3/test-instrument-runtime.js
 run v3-track-model node tests/v3/test-track-model.js
 run v3-midi13-generators node tests/v3/test-midi13-generators.js
+run v3-midi13-baseline bash -lc 'node tests/v3/midi13-baseline.js > /tmp/hi-gts-midi13-baseline.json && node -e "const x=require(\"/tmp/hi-gts-midi13-baseline.json\"); if(x.configurationCount!==52||x.fixtureCount!==5200||x.roleCount!==13||x.styleCount!==4) process.exit(1); console.log(x.fixtureCount+\" fixtures / \"+x.configurationCount+\" configurations\")"'
 run v3-midi13-project node tests/v3/test-midi13-project.js
 run v3-midi13-scheduler node tests/v3/test-midi13-scheduler.js
 run v3-instance-model node tests/v3/test-instance-model.js
