@@ -18,7 +18,13 @@ GTS3.midi = (function (V, U) {
     this.stats = { sent: 0, blocked: 0, deduped: 0, missing: 0, invalid: 0, sendErrors: 0, noteConflicts: 0 };
     this.suppressedNotes = new Map();
   }
-  SendQueue.prototype.setPort = function (name, out) { const bad = GTS3.ports.validate('midiOut', out); if (bad.length) throw new Error('port « ' + name + ' » invalide : ' + bad.join(', ')); this.ports.set(name, out); };
+  SendQueue.prototype.setPort = function (name, out) {
+    const bad = GTS3.ports.validate('midiOut', out);
+    if (bad.length) throw new Error('port « ' + name + ' » invalide : ' + bad.join(', '));
+    const previous = this.ports.get(name);
+    if (previous && previous !== out) this.stopPort(name); // fermer via l'ancien adaptateur avant remplacement.
+    this.ports.set(name, out);
+  };
   SendQueue.prototype.removePort = function (name) {
     // Une suppression de port est une transition de cycle de vie : annuler les messages
     // encore en file et fermer les notes déjà parties sur l'adaptateur d'origine.
@@ -68,7 +74,7 @@ GTS3.midi = (function (V, U) {
         if (!matchedNote) continue; // ne jamais émettre un Note-Off orphelin qui couperait la note d'une autre piste.
       }
       try { p.send(m.bytes, m.ts); this.stats.sent++; }
-      catch (err) { this.stats.sendErrors++; continue; }
+      catch (err) { this.stats.sendErrors++; if (matchedNote) matchedNote.unresolved = true; continue; }
       if (isNoteOn(m.bytes)) this.ledger.push({ port: m.port, adapter: p, owner: m.meta && m.meta.owner || null, noteId: eventId, ch: m.bytes[0] & 15, note: m.bytes[1], on: m.ts, off: false });
       else if (isNoteOff(m.bytes) && matchedNote) matchedNote.off = true;
     }
@@ -87,8 +93,8 @@ GTS3.midi = (function (V, U) {
       try {
         if (l.on > now) l.adapter.send([0x80 | l.ch, l.note, 0], l.on);
         else l.adapter.send([0x80 | l.ch, l.note, 0]);
-        l.off = true; closed++;
-      } catch (err) { this.stats.sendErrors = (this.stats.sendErrors || 0) + 1; }
+        l.off = true; l.unresolved = false; closed++;
+      } catch (err) { this.stats.sendErrors++; l.unresolved = true; }
     });
     this.ledger = this.ledger.filter(l => !l.off);
     return closed;
