@@ -103,23 +103,26 @@ function midiPump(){
   for(const m of due){midiOut.send(m.data,m.ts);if(m.k)m.led.onSent=true;else m.led.offSent=true;if(m.ts>midiLastTs)midiLastTs=m.ts;}
   if(midiLedger.length>256)midiLedger=midiLedger.filter(l=>!(l.offSent&&l.off<now-250));
 }
-/* Arrêt : (1) la file logicielle est abandonnée (ce qui n'est jamais parti ne partira pas) ; (2) clear() si l'API existe ;
-   (3) un Note-Off pour toute note dont le Note-On est parti et dont le Note-Off n'est pas déjà passé : horodaté sur le Note-On s'il est encore futur
-   (il sera joué juste après lui, durée nulle) et sans clear(), immédiat sinon ; (4) CC123 sur les 16 canaux (comme en v2.1). */
+/* Arrêt : abandonner la file logicielle et fermer uniquement les notes V2 suivies.
+   Aucun clear() ni CC123 global : la sortie peut être partagée avec MIDI13 ou un autre logiciel.
+   Si le Note-Off échoue, l'entrée reste au ledger et l'arrêt n'est pas déclaré complet. */
 function midiStopAll(){
-  const out=midiOut,q=midiQ;midiQ=[];
+  const out=midiOut;
+  midiQ=[];
   if(!out){midiLedger=[];return;}
-  const now=performance.now();let cleared=false;
-  if(typeof out.clear==='function'){try{out.clear();cleared=true;}catch(e){}}
-  const seen=new Set();
+  const now=performance.now(),seen=new Set();
   for(const l of midiLedger){
-    if(!l.onSent||(l.offSent&&l.off<=now))continue;
-    const ts=(!cleared&&l.on>now)?l.on:0,key=l.ch+':'+l.note+':'+ts;
-    if(seen.has(key))continue;seen.add(key);
-    out.send([0x80|l.ch,l.note,0],ts);
+    if(!l.onSent||l.offSent)continue;
+    const ts=l.on>now?l.on:undefined,key=l.ch+':'+l.note+':'+(ts===undefined?'now':ts);
+    if(seen.has(key))continue;
+    seen.add(key);
+    try{
+      if(ts===undefined)out.send([0x80|l.ch,l.note,0]);
+      else out.send([0x80|l.ch,l.note,0],ts);
+      l.offSent=true;
+    }catch(e){}
   }
-  for(let c=0;c<16;c++)out.send([0xB0|c,123,0]);
-  midiLedger=[];
+  midiLedger=midiLedger.filter(l=>!l.offSent);
 }
 /* v2 : l'état d'évolution PS est créé à chaque Lecture (copie des pistes ; S n'est jamais modifié) et les
    événements viennent de tickEvents(), la MÊME fonction que l'export : ce qu'on entend = ce qu'on exporte. */
