@@ -91,32 +91,16 @@ GTS3.midi = (function (V, U) {
   SendQueue.prototype.stopAll = function () {
     this.q = [];
     const now = this.now(); let closed = 0;
-    // Arrêt global historique : fermer les notes puis envoyer CC123 sur chaque
-    // adaptateur ayant reçu une note. Le CC123 reste réservé à stopAll ; stopOwner
-    // et stopPort restent strictement ciblés pour ne pas couper les autres pistes.
-    const usedAdapters = new Map();
+    // Stop global : fermer uniquement les notes suivies dans le ledger.
+    // Ne pas diffuser CC123 sur les 16 canaux d'un port partagé : cela pourrait
+    // interrompre des notes appartenant à d'autres pistes ou à d'autres logiciels.
     this.ledger.forEach(l => {
       if (l.off) return;
       try {
-        const future = l.on > now ? l.on : undefined;
-        if (future !== undefined) {
-          const previous = usedAdapters.get(l.adapter);
-          if (previous === undefined || future > previous) usedAdapters.set(l.adapter, future);
-        } else if (!usedAdapters.has(l.adapter)) usedAdapters.set(l.adapter, undefined);
-        if (future !== undefined) l.adapter.send([0x80 | l.ch, l.note, 0], future);
+        if (l.on > now) l.adapter.send([0x80 | l.ch, l.note, 0], l.on);
         else l.adapter.send([0x80 | l.ch, l.note, 0]);
         l.off = true; closed++;
       } catch (err) { this.stats.sendErrors = (this.stats.sendErrors || 0) + 1; }
-    });
-    usedAdapters.forEach((lastTs, adapter) => {
-      const caps = adapter.caps || {};
-      if (caps.cc === false) return;
-      for (let channel = 0; channel < 16; channel++) {
-        try {
-          if (lastTs !== undefined && lastTs > now) adapter.send([0xB0 | channel, 123, 0], lastTs);
-          else adapter.send([0xB0 | channel, 123, 0]);
-        } catch (err) { this.stats.sendErrors = (this.stats.sendErrors || 0) + 1; }
-      }
     });
     this.ledger = this.ledger.filter(l => !l.off);
     return closed;
