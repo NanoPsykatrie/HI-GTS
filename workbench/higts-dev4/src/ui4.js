@@ -57,6 +57,16 @@ startPlay = function () {
    On conserve le Note-Off V2 ciblé, mais on masque temporairement clear() et les CC123 globaux.
    audio.js reste strictement inchangé (manifeste V2). */
 function v4StopLegacyWithoutGlobalPanic() {
+  const q = V4.q;
+  const midi13RouteActive = !!(q && Array.isArray(S.v3tracks) && S.v3tracks.some(t =>
+    t && t.midi && t.midi.enabled === true && typeof t.midi.port === 'string' &&
+    t.midi.port && q.ports.has(t.midi.port)));
+  const v3OwnsOutput = midi13RouteActive ||
+    !!(q && ((q.ledger && q.ledger.length) || (typeof q.pending === 'function' && q.pending() > 0) ||
+      (V4.conf && V4.conf.routes && Object.values(V4.conf.routes).some(r => r && r.port))));
+  // Mode V2 seul : conserver strictement le Stop historique, clear()/CC123 compris.
+  if (!v3OwnsOutput) { v4_stopPlay(); return; }
+  // Une sortie peut être partagée avec V3 : ne jamais lui appliquer un panic global V2.
   const out = midiOut;
   if (!out) { v4_stopPlay(); return; }
   midiOut = {
