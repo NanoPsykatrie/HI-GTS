@@ -155,5 +155,17 @@ console.log('== M5 collision de note sur même port/canal');
   q.stopOwner('acid_1');
   eq(A.sent.filter(x => (x.bytes[0] & 0xF0) === 0x80).length, 1, 'M5 fermeture ciblée de la note réellement ouverte');
 }
+console.log('== M6 fermeture impossible : état unresolved conservé');
+{ T = 0; const q = new M.SendQueue({ now, horizonMs: 60 }); const A = GTS3.ports.mockOut('Route'); q.setPort('Route', A);
+  q.push('Route', [0x90, 72, 100], 0, { owner: 'acid_1', noteId: 'acid-unresolved-1' }); q.pump();
+  A.send = () => { throw new Error('disconnected'); };
+  eq(q.stopOwner('acid_1'), 0, 'M6 fermeture impossible : aucun succès revendiqué');
+  ok(q.ledger.length === 1 && q.ledger[0].unresolved === true, 'M6 ledger conserve la note non confirmée fermée');
+  eq(q.stats.sendErrors, 1, 'M6 erreur de fermeture comptée');
+  const B = GTS3.ports.mockOut('Route'); q.setPort('Route', B);
+  ok(q.ledger.length === 1 && q.ledger[0].adapter === A, 'M6 remplacement : l’ancienne note reste attachée à l’ancien adaptateur');
+  q.stopAll();
+  ok(!B.sent.some(x => (x.bytes[0] & 0xF0) === 0x80), 'M6 aucun Note-Off ancien redirigé vers le nouvel adaptateur');
+}
 fin();
 function J(o) { return JSON.stringify(o); }
