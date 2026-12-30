@@ -101,7 +101,9 @@ ok(manager.get('acid-1').engine !== manager.get('acid-2').engine &&
 manager.current.processTick(state, 0, 5, 0.1, 123);
 ok(manager.get('acid-1').engine.calls.length === 1 && manager.get('acid-2').engine.calls.length === 1 &&
   manager.get('acid-1').engine.calls[0].event.roleId === 'acid_1' &&
-  manager.get('acid-2').engine.calls[0].event.roleId === 'acid_2',
+  manager.get('acid-2').engine.calls[0].event.roleId === 'acid_2' &&
+  manager.get('acid-1').engine.calls[0].event.id === 'acid' &&
+  manager.get('acid-2').engine.calls[0].event.id === 'acid',
   'les événements du scheduler sont dispatchés vers le propriétaire canonique exact');
 ok(manager.setParam('acid-1', 'acid.cut', 0.91) &&
   manager.get('acid-1').engine.getParams()['acid.cut'] === 0.91 &&
