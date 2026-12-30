@@ -778,3 +778,28 @@ The most recent conversation-based summary had underemphasized PRs #108–#110. 
 7. Only claim audio independence after OfflineAudioContext/browser signal measurements and later human listening.
 
 **Governance:** no merge of #120, no main/baseline promotion, no release or trial ZIP. Start P1 on a dedicated branch based on a verified exact parent; retain PR #120 as Draft until Nano explicitly authorizes further disposition.
+
+
+## 18. P1 independent MIDI13 instrument runtime — kickoff (2026-12-30)
+
+**P0 closure:** #120 exact HEAD `88f4adfca5d332ec9e21e694d5c841e761b0cba3` has two completed SUCCESS runs: push `52825220680` / job `163520763147`; PR `52825229065` / job `163520788874`. Both ran integrated regression, standalone P0 packaging and upload. P0 CI validation complete; no audio listening or physical MIDI proof.
+
+**P1 contract PR #121:**
+- Draft, open, unmerged: https://github.com/NanoPsykatrie/HI-GTS/pull/121
+- Branch: `feat/p1-midi13-independent-instrument-runtime-2026-12-30`
+- Base: #120 HEAD `88f4adfca5d332ec9e21e694d5c841e761b0cba3`
+- HEAD: `78176cf276afa355f737254a2d9c16ee0b7f3f46`
+- One file added: `workbench/higts-dev4/docs/P1-MIDI13-INDEPENDENT-INSTRUMENT-RUNTIME-CONTRACT.md` (41 lines).
+- Documentation-only contract; no production code changed and no P1 runtime implementation claimed.
+- Scope: first prove Acid 1/2 as separate engine instances, then expand role families; preserve existing GTS scheduler, V2, GHI and Dual Acid; explicit role-to-engine capabilities, independent params, transactional persistence/hydration, owner-aware dispatch and lifecycle.
+- Required gates: two distinct engine/output instances; parameter isolation; event ownership/timing; save/reload; disposal isolation; regression CI; then measured audio and later listening/hardware.
+
+**Direct source observations that motivate P1:**
+- InstanceModel only registers `gts-synth` and only binds `roleId='acid'`.
+- instrument-factory only accepts `engineId='gts-synth'` and Acid role; it has per-instance hosts/gain/registry support but no general role-aware engine mapping.
+- MIDI13 canonical tracks have role identities and generator patterns but initially set `instrument.engineId=null`; MIDI13Project does not instantiate role engines.
+- ui5.js `I5_MIDI13_DEST` still maps the 13 roles to six shared legacy destinations and `i5SyncMidi13Registry` wraps those destinations rather than creating independent engines.
+- MIDI13 UI exposes regenerate, MIDI enable, channel and port, not a complete per-role instrument-control panel.
+- These are code observations only, not runtime/audio proof.
+
+**Next implementation action:** inspect exact registry/runtime APIs and existing Dual Acid boot/hydration call sites; then create a narrowly scoped P1 implementation commit on the #121 branch (or a child implementation PR) only after confirming the minimal integration seam. Start with two Acid instances, add focused tests before expanding roles. No merge, main promotion, release or trial ZIP without Nano's explicit approval.
