@@ -741,6 +741,7 @@ The most recent conversation-based summary had underemphasized PRs #108–#110. 
 - The current I5_MIDI13_DEST dispatch in src/ui5.js maps canonical roles onto six legacy synth destinations: kick, acid, perc, clap, hat, lead. Bass and both Acid roles share acid; both Lead roles share lead; Snare/Shaker/Cymbals/Percussion share perc; closed/open hats share hat.
 - The live scheduler test demonstrates 13 distinct trackId / instrumentId / roleId identities reaching the runtime. That is not proof of 13 independent audio engines.
 - InstanceModel currently defines only gts-synth; its binding validation is Acid-only. The instrument-factory is an instance lifecycle primitive, but the canonical MIDI13 dispatch is not yet using it to create 13 role-appropriate independent engines.
+- The current MIDI13 UI exposes per-track regenerate, MIDI enable, channel and port, but not a full set of independently editable role-specific sound/generator controls. Generator data carries dens/accent/slide defaults, but that is not yet a complete per-track control surface with verified effect on separate engines.
 - MIDI13 routing tests use fake ports and verify per-track channel/port Note-On/Off logic. They do not prove physical MIDI hardware output.
 - Therefore #120 is a P0 persistence/mode milestone, not completion of the main product objective.
 
