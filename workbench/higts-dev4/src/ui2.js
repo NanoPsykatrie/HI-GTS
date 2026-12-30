@@ -74,7 +74,7 @@ function fname(ext){
 function bindPanels(){
   let morphUndone=false;
   const doMorph=v=>{if(structBlocked('Morph')){syncMorphUi();return;}if(!morphUndone){pushUndo();morphUndone=true;}S.morph=v;morphTo(S,S.A,S.B,v/100);syncAll();syncMorphUi();changed();};
-  const regen=()=>{if(S.genVersion===3)v3All();else generateAll(S);sel=null;refreshControls();syncAll();changed();};/*V3 accroche : Tout générer / style / seed*/
+  const regen=()=>{if(S.midi13&&S.midi13.mode==='midi13')v3All();else generateAll(S);sel=null;refreshControls();syncAll();changed();};/*V3 accroche : Tout générer / style / seed*/
   const fill=(id,items)=>items.forEach(([v,l])=>$(id).append(h('option',{value:v,text:l})));
   fill('style',Object.keys(STYLES).map(k=>[k,STYLES[k].label]));
   fill('root',NOTE_NAMES.map((n,i)=>[i,n]));
@@ -116,7 +116,7 @@ function bindPanels(){
     $(id).onchange=e=>{
       if(structBlocked('Caractère')){e.target.value=Math.round(S.char[k]*100);$(id+'V').textContent=e.target.value+" %";return;}
       pushUndo();S.char[k]=+e.target.value/100;
-      if(ENGINES[S.style]||S.genVersion===3){if(S.genVersion===3)v3All();else generateAll(S);sel=null;syncAll();}/*V3 accroche : Caractère*/
+      if(ENGINES[S.style]||(S.midi13&&S.midi13.mode==='midi13')){if(S.midi13&&S.midi13.mode==='midi13')v3All();else generateAll(S);sel=null;syncAll();}/*V3 accroche : Caractère*/
       changed();
     };
   });

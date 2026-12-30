@@ -142,6 +142,7 @@ function i5SyncMidi13Registry() {
    - Note-On et Note-Off partent du même port, sur le même canal (1..16 -> statut 0..15). */
 let I5_MIDI13_EVENT_SEQ = 0;
 function i5Midi13Send(e, when, sd) {
+  if (!S.midi13 || S.midi13.mode !== 'midi13') return false;
   if (!ac || typeof V4 === 'undefined' || !V4.q) return false;
   const track = Array.isArray(S.v3tracks) ? S.v3tracks.find(t => t && t.trackId === e.trackId && t.instrumentId === e.instrumentId) : null;
   if (!track || !track.midi || track.midi.enabled !== true) return false;
@@ -159,7 +160,7 @@ const I5_MIDI13_OWNER_STATE = new Map();
 function i5Midi13ReconcileOwners() {
   if (typeof V4 === 'undefined' || !V4.q || typeof V4.q.stopOwner !== 'function' || typeof S === 'undefined' || !S) return;
   const roles = new Set(GTS3.TrackModel.CANONICAL_ROLES);
-  const tracks = Array.isArray(S.v3tracks) ? S.v3tracks.filter(t => t && roles.has(t.roleId)) : [];
+  const tracks = S.midi13 && S.midi13.mode==='midi13' && Array.isArray(S.v3tracks) ? S.v3tracks.filter(t => t && roles.has(t.roleId)) : [];
   const anySolo = tracks.some(t => t.mixer && t.mixer.solo);
   const live = new Set();
   tracks.forEach(track => {
@@ -264,19 +265,15 @@ voice = function (e, when, sd) {
 const i5_scheduleTick = scheduleTick;
 scheduleTick = function (tk, t0) {
   const roles = GTS3.TrackModel ? new Set(GTS3.TrackModel.CANONICAL_ROLES) : null;
-  const canonicalTracks = roles && Array.isArray(S.v3tracks)
+  const canonicalTracks = roles && S.midi13 && S.midi13.mode === 'midi13' && Array.isArray(S.v3tracks)
     ? S.v3tracks.filter(t => t && roles.has(t.roleId)) : [];
-  // Sans AudioContext, conserver le scheduler historique. En revanche, en mode GTS
-  // audio, garder le pipeline V3 même sans pistes MIDI13 canoniques : Dual Acid
-  // intercepte ce pipeline pour neutraliser uniquement l'ancien Acid audio, et GHI
-  // dépend du registre/runtime V3 pour les six rôles historiques.
+  // Préserver le runtime V3 historique pour GHI et l'interception Acid legacy.
+  // Sans AudioContext, ou sans MIDI13 et sans moteur GTS actif, garder le scheduler historique.
   const audioEnabled = !!(internal && I5.snd === 'gts');
   if (!ac || (!canonicalTracks.length && !audioEnabled)) return i5_scheduleTick(tk, t0);
   const runTick = () => {
     i5Midi13ReconcileOwners();
     const sd = stepSec(S.bpm), when = t0 + swingOff(S, tk) * sd;
-    // MIDI13 canonique si présent ; sinon les événements historiques passent eux aussi
-    // par le runtime V3 (compatibilité GHI et interception Dual Acid).
     const canonical = canonicalTracks.length > 0;
     const events = canonical
       ? GTS3.TrackModel.eventsAtTick(canonicalTracks, tk, S.seed)
@@ -290,14 +287,13 @@ scheduleTick = function (tk, t0) {
       if (canonical) i5SyncMidi13Registry();
       I5.runtime.processEvents(S, audioEvents, tk, when, sd);
     }
-    // Les pistes MIDI13 ont leur dispatcher dédié ; les pistes historiques conservent midiSend().
+    // MIDI13 utilise son dispatcher dédié ; les pistes historiques gardent midiSend().
     events.forEach(e => canonical ? i5Midi13Send(e, when, sd) : midiSend(e, when, sd));
-    if (typeof v4Tick === 'function') v4Tick(tk, t0); // conserve Start/Clock/CC du wrapper V3 MIDI
+    if (typeof v4Tick === 'function') v4Tick(tk, t0);
     if (PS.P && tk > 0 && tk % 16 === 0) uiDirty = true;
   };
   if (typeof v4WithBpm === 'function') v4WithBpm(runTick); else runTick();
 };
-
 const i5_stopPlay = stopPlay;
 stopPlay = function () {
   i5_stopPlay();
@@ -465,15 +461,15 @@ function i5Init() {
 }
 setTimeout(i5Init, 0);                                                                   // après le démarrage de l'application (ui2.js, dernière ligne) : v3panel et v4panel existent
 
-/* Preview MIDI13 strictement opt-in : absent en mode normal, V2 reste le défaut.
-   Activation : ajouter ?midi13Preview=1 à l'URL de l'application de test. */
+/* Mode persistant explicite : V2 par défaut ; MIDI13 n'est activé que par une action ou un projet restauré. */
 function i5Midi13PreviewMount() {
-  if (new URLSearchParams(location.search).get('midi13Preview') !== '1') return;
+  S.midi13 = GTS3.sanitizeMidi13Mode(S.midi13, S.genVersion===3?'midi13':'v2');
   const panel = document.createElement('section');
   panel.className = 'panel';
   panel.id = 'i5midi13-preview';
-  panel.innerHTML = '<h2>HI-GTS · séquenceur MIDI13</h2>' +
-    '<p class="hint">Contrôle explicite des 13 patterns canoniques. Cette interface génère et stocke S.v3tracks ; elle ne remplace pas encore la grille V2 ni ne revendique 13 moteurs audio indépendants.</p>' +
+  panel.innerHTML = '<h2>HI-GTS · mode séquenceur</h2>' +
+    '<p class="hint">Le mode V2 conserve les données MIDI13 sans les jouer. Le mode MIDI13 active les 13 pistes canoniques et leur scheduler.</p>' +
+    '<div class="row"><button id="i5m13-mode-v2" class="btn" type="button">Séquenceur V2</button><button id="i5m13-mode-midi13" class="btn pri" type="button">Séquenceur MIDI13 · 13 pistes</button></div>' +
     '<div class="row" style="align-items:end">' +
     '<div class="f"><label class="lbl" for="i5m13-style">Style</label><select id="i5m13-style"><option value="acid">Acid Tekno</option><option value="hardtek">Hardtek</option><option value="tribe">Mental / Tribe</option><option value="core">AcidCore</option></select></div>' +
     '<div class="f"><label class="lbl" for="i5m13-bpm">BPM</label><input id="i5m13-bpm" type="number" step="1"></div>' +
@@ -502,9 +498,20 @@ function i5Midi13PreviewMount() {
     }
     return null;
   };
-  const persist = () => { if (typeof changed === 'function') changed(); if (typeof syncAll === 'function') syncAll(); };
+  const isMidi13 = () => !!(S.midi13 && S.midi13.mode==='midi13');
+  const flush = () => { if(typeof flushProjectSave==='function') flushProjectSave(); else if(typeof changed==='function') changed(); };
+  const persist = () => { if(typeof changed==='function') changed(); if(typeof syncAll==='function') syncAll(); flush(); };
+  const setMode = mode => {
+    if(playing) { stopPlay(); clearPlayhead(); }
+    if(mode==='midi13') { if(!Array.isArray(S.v3tracks)||!GTS3.TrackModel.CANONICAL_ROLES.every(r=>S.v3tracks.some(t=>t.roleId===r))) GTS3.Midi13Project.apply(S,readOptions()); S.midi13=GTS3.sanitizeMidi13Mode({mode:'midi13',styleId:currentStyle()}); S.genVersion=3; }
+    else { S.midi13=GTS3.sanitizeMidi13Mode({mode:'v2',styleId:currentStyle()}); S.genVersion=2; }
+    persist(); render();
+  };
   const render = () => {
     const tracks = Array.isArray(S.v3tracks) ? S.v3tracks.filter(t => GTS3.TrackModel.CANONICAL_ROLES.includes(t.roleId)) : [];
+    $p('i5m13-tracks').hidden = !isMidi13();
+    $p('i5m13-mode-v2').setAttribute('aria-pressed',String(!isMidi13()));
+    $p('i5m13-mode-midi13').setAttribute('aria-pressed',String(isMidi13()));
     $p('i5m13-tracks').textContent = '';
     GTS3.TrackModel.CANONICAL_ROLES.forEach((role,index) => {
       const t = tracks.find(x => x.roleId === role);
@@ -529,23 +536,25 @@ function i5Midi13PreviewMount() {
       row.append(label,regen,enabled,document.createTextNode('MIDI'),ch,port);
       $p('i5m13-tracks').append(row);
     });
-    status.textContent=tracks.length+'/13 pistes canoniques · '+(playing?'transport actif':'transport arrêté')+' · données MIDI13 stockées séparément de S.tracks';
+    status.textContent=isMidi13()?tracks.length+'/13 pistes MIDI13 actives · '+(playing?'transport actif':'transport arrêté'):'Mode V2 actif · '+tracks.length+' pistes MIDI13 conservées mais non jouées';
   };
-  styleInput.value='acid';
-  bpmInput.value=String(styles.acid.bpm);
+  styleInput.value=S.midi13&&styles[S.midi13.styleId]?S.midi13.styleId:'acid';
+  bpmInput.value=String(styles[styleInput.value].bpm);
   seedInput.value=String(Number(S.seed)||0);
+  $p('i5m13-mode-v2').addEventListener('click',()=>setMode('v2'));
+  $p('i5m13-mode-midi13').addEventListener('click',()=>setMode('midi13'));
   styleInput.addEventListener('change',()=>{bpmInput.value=String(clampBpm(styles[currentStyle()].bpm));});
   bpmInput.addEventListener('change',()=>{bpmInput.value=String(clampBpm(bpmInput.value));});
   $p('i5midi13-init').addEventListener('click',()=>{try{const r=GTS3.Midi13Project.apply(S,readOptions());persist();render();status.textContent='Initialisation : '+r.created+' créée(s), '+r.preserved+' conservée(s).';}catch(e){status.textContent='Erreur initialisation : '+String(e);}});
   $p('i5m13-generate').addEventListener('click',()=>{
     try {
       const o=readOptions(), built=GTS3.Midi13Project.build(S,Object.assign({},o,{preserveExisting:false}));
-      S.v3tracks=built.tracks; S.genVersion=3; S.bpm=o.bpm; S.seed=o.seed; S.style=o.styleId;
+      S.v3tracks=built.tracks; S.genVersion=3; S.midi13=GTS3.sanitizeMidi13Mode({mode:'midi13',styleId:o.styleId}); S.bpm=o.bpm; S.seed=o.seed; S.style=o.styleId;
       persist(); render();
       status.textContent='13 patterns régénérés · '+o.styleId+' · '+o.bpm+' BPM · seed '+o.seed+' · '+built.report.created+' créées / '+built.report.preserved+' conservées.';
     } catch(e){status.textContent='Erreur génération : '+String(e);}
   });
-  $p('i5midi13-start').addEventListener('click',()=>{if(!Array.isArray(S.v3tracks)||!GTS3.TrackModel.CANONICAL_ROLES.every(r=>S.v3tracks.some(t=>t.roleId===r))){status.textContent='Initialise les 13 pistes avant la lecture.';return;}I5.snd='gts';startPlay();render();});
+  $p('i5midi13-start').addEventListener('click',()=>{if(!isMidi13()){status.textContent='Active le mode MIDI13 avant la lecture.';return;}if(!Array.isArray(S.v3tracks)||!GTS3.TrackModel.CANONICAL_ROLES.every(r=>S.v3tracks.some(t=>t.roleId===r))){status.textContent='Initialise les 13 pistes avant la lecture.';return;}I5.snd='gts';startPlay();render();});
   $p('i5midi13-stop').addEventListener('click',()=>{stopPlay();render();});
   render();
   setInterval(render,1000);

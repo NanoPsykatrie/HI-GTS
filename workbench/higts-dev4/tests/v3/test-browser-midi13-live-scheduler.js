@@ -15,12 +15,14 @@ const ok = (v, label) => { if (v) { pass++; console.log('ok     ' + label); } el
   page.on('pageerror', e => errors.push(String(e)));
 
   await page.goto(BASE);
-  await page.waitForSelector('#i5panel');
-  ok(await page.locator('#i5midi13-init').count() === 0, 'V2 par défaut : commande MIDI13 absente sans opt-in');
-
-  await page.goto(BASE + '?midi13Preview=1');
   await page.waitForSelector('#i5midi13-init');
-  ok(await page.locator('#i5midi13-start').count() === 1, 'mode essai explicite : commandes Initialiser/Lecture/Stop visibles');
+  const initialMode = await page.evaluate(() => S.midi13 && S.midi13.mode);
+  ok(initialMode === 'v2', 'V2 par défaut sans paramètre URL');
+  ok(await page.locator('#i5m13-mode-v2').count() === 1 && await page.locator('#i5m13-mode-midi13').count() === 1, 'sélecteur V2/MIDI13 visible sans opt-in');
+  ok(await page.locator('#i5m13-tracks').isHidden(), 'les contrôles des 13 pistes sont masqués en V2');
+  await page.click('#i5m13-mode-midi13');
+  await page.waitForTimeout(20);
+  ok(await page.locator('#i5midi13-start').count() === 1, 'mode MIDI13 explicite expose Initialiser/Lecture/Stop');
 
   const beforeV2 = await page.evaluate(() => {
     I5.snd = 'gts';
@@ -68,6 +70,12 @@ const ok = (v, label) => { if (v) { pass++; console.log('ok     ' + label); } el
     window.tickEvents = function (...args) {
       window.__midi13V2TickCalls++;
       return originalTickEvents.apply(null, args);
+    };
+    const originalCanonicalEvents = GTS3.TrackModel.eventsAtTick.bind(GTS3.TrackModel);
+    window.__midi13CanonicalCalls = 0;
+    GTS3.TrackModel.eventsAtTick = function (...args) {
+      window.__midi13CanonicalCalls++;
+      return originalCanonicalEvents(...args);
     };
     let stopCalls = 0;
     const originalAllNotesOff = engine.allNotesOff.bind(engine);
@@ -139,6 +147,25 @@ const ok = (v, label) => { if (v) { pass++; console.log('ok     ' + label); } el
   await page.waitForTimeout(40);
   const soloEvents = await page.evaluate(start => window.__midi13Observed.slice(start).flatMap(x => x.events), soloStartCount);
   ok(soloEvents.every(e => e.roleId === 'acid_1'), 'Solo filtre les événements dans le transport réel');
+
+  // Retour V2 : les pistes MIDI13 restent dormantes, mais le runtime GTS historique
+  // continue d'utiliser tickEvents sans appeler le générateur canonique MIDI13.
+  await page.click('#i5m13-mode-v2');
+  const beforeV2Runtime = await page.evaluate(() => ({
+    ticks: window.__midi13V2TickCalls,
+    canonical: window.__midi13CanonicalCalls
+  }));
+  await page.evaluate(() => { I5.snd = 'gts'; startPlay(); });
+  await page.waitForTimeout(260);
+  await page.evaluate(() => stopPlay());
+  const afterV2Runtime = await page.evaluate(() => ({
+    mode: S.midi13.mode,
+    ticks: window.__midi13V2TickCalls,
+    canonical: window.__midi13CanonicalCalls
+  }));
+  ok(afterV2Runtime.mode === 'v2', 'le mode explicite reste V2 pendant la lecture historique');
+  ok(afterV2Runtime.ticks > beforeV2Runtime.ticks, 'le scheduler V2 historique continue via tickEvents');
+  ok(afterV2Runtime.canonical === beforeV2Runtime.canonical, 'aucun événement MIDI13 canonique n’est planifié en V2');
   ok(errors.length === 0, 'aucune exception JavaScript navigateur' + (errors.length ? ' : ' + errors.join(' | ') : ''));
 
   await browser.close();
