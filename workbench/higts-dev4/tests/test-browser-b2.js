@@ -75,23 +75,23 @@ function analyse(log) {
   // (c)(d) arrêt
   const results = {};
   for (const wc of [false, true]) {
-    const tag = wc ? 'avec clear()' : 'sans clear()'; let stuck = 0, maxAfter = 0, sumOn = 0, runs = 0, maxLate = 0, onsAfter = 0, onsAfterAudible = 0;
+    const tag = wc ? 'avec clear()' : 'sans clear()'; let stuck = 0, maxAfter = 0, sumOn = 0, runs = 0, maxLate = 0, onsAfter = 0, onsAfterAudible = 0, clearCalls = 0;
     for (const style of ['core', 'acid']) for (const wait of [1310, 1377, 1451, 1529, 1603, 1747]) {
       const r = await run(wc, async p => { await p.selectOption('#style', style); await p.evaluate(() => { S.evo.on = 0; S.swing = 54; }); await play(p, wait); await stop(p); await p.waitForTimeout(900); return { log: await p.evaluate(() => window.__log) }; });
-      const a = analyse(r.log), st = a.stop[0]; runs++;
+      const a = analyse(r.log), st = a.stop[0]; runs++; clearCalls += r.log.filter(x => x.k === 'clear').length;
       stuck += a.iv.filter(v => v.off === Infinity).length;
       for (const v of a.iv) { if (v.off === Infinity) continue; const after = Math.max(0, v.off - Math.max(v.on, st)); if (v.off > st) maxAfter = Math.max(maxAfter, after); }
       for (const v of a.iv) if (v.on > st + 1) { onsAfter++; if (v.off - v.on > 1) onsAfterAudible++; }
       if (r.errs.length) { console.log('erreur page', r.errs[0]); fail++; }
     }
-    results[tag] = { stuck, maxAfter, onsAfter, onsAfterAudible, runs };
+    results[tag] = { stuck, maxAfter, onsAfter, onsAfterAudible, clearCalls, runs };
     info(`arrêt ${tag} (${runs} essais, modèle) : notes bloquées=${stuck} ; son maximal après Stop=${maxAfter.toFixed(0)} ms ; Note-On délivrés après Stop=${onsAfter} dont audibles (durée > 1 ms)=${onsAfterAudible}`);
   }
   for (const [tag, r] of Object.entries(results)) {
     ok(r.stuck === 0, `B2-3 [${tag}] : aucune note bloquée après Stop (modèle)`);
     ok(r.maxAfter <= 40, `B2-4 [${tag}] : durée maximale de son après Stop ≤ 40 ms dans le modèle (observé ${r.maxAfter.toFixed(0)} ms)`);
   }
-  ok(results['avec clear()'].onsAfter <= results['sans clear()'].onsAfter, `B2-5 : avec clear(), pas plus de Note-On délivrés après Stop (${results['avec clear()'].onsAfter}) que sans (${results['sans clear()'].onsAfter}) — RISQUE RÉSIDUEL sans clear() : ${results['sans clear()'].onsAfter} Note-On encore délivrés (de durée nulle dans le modèle)`);
+  ok(results['avec clear()'].clearCalls === 0 && results['sans clear()'].clearCalls === 0, `B2-5 : aucun clear() global n'est appelé sur une sortie potentiellement partagée (observés ${results['avec clear()'].clearCalls} / ${results['sans clear()'].clearCalls})`);
   // redémarrage après arrêt
   {
     let bad = 0, worst = 1e9;
