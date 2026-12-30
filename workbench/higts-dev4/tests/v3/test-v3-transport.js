@@ -166,6 +166,11 @@ console.log('== M6 fermeture impossible : état unresolved conservé');
   eq(q.stats.sendErrors, 1, 'M6 erreur de fermeture comptée');
   const B = GTS3.ports.mockOut('Route'); q.setPort('Route', B);
   ok(q.ledger.length === 1 && q.ledger[0].adapter === A, 'M6 remplacement : l’ancienne note reste attachée à l’ancien adaptateur');
+  q.push('Route', [0x90, 72, 90], 0, { owner: 'lead_1', noteId: 'lead-after-reconnect' });
+  q.push('Route', [0x80, 72, 0], 10, { owner: 'lead_1', noteId: 'lead-after-reconnect' });
+  q.pump();
+  eq(B.sent.length, 0, 'M6 tant que l’ancienne note est unresolved sur le même port logique, le même pitch reste bloqué');
+  eq(q.stats.noteConflicts, 1, 'M6 conflit de reconnexion détecté');
   q.stopAll();
   ok(!B.sent.some(x => (x.bytes[0] & 0xF0) === 0x80), 'M6 aucun Note-Off ancien redirigé vers le nouvel adaptateur');
 }
