@@ -803,3 +803,34 @@ The most recent conversation-based summary had underemphasized PRs #108–#110. 
 - These are code observations only, not runtime/audio proof.
 
 **Next implementation action:** inspect exact registry/runtime APIs and existing Dual Acid boot/hydration call sites; then create a narrowly scoped P1 implementation commit on the #121 branch (or a child implementation PR) only after confirming the minimal integration seam. Start with two Acid instances, add focused tests before expanding roles. No merge, main promotion, release or trial ZIP without Nano's explicit approval.
+
+## 19. P1-A canonical MIDI13 Acid 1/2 implementation candidate (2026-12-30)
+
+**PR #121:** https://github.com/NanoPsykatrie/HI-GTS/pull/121
+- Title: `feat(p1): bind canonical MIDI13 Acid 1/2 to independent runtime`
+- Draft / open / unmerged.
+- Branch: `feat/p1-midi13-independent-instrument-runtime-2026-12-30`
+- Base: P0 #120 exact HEAD `88f4adfca5d332ec9e21e694d5c841e761b0cba3`
+- Latest verified branch HEAD at this register update: `94f7fe38915a840914894042285a47c8282f8c12`
+- Current workflow run for latest HEAD: PR run `52827067406`, job `163527067037`, queued at last check. Earlier run `52826961097` was superseded/cancelled. Do not mark CI green until run `52827067406` finishes SUCCESS.
+
+**Implementation changes present on branch:**
+- `src/v3/instance-model.js`: binding accepts legacy `acid` and canonical `acid_1` / `acid_2`; other roles remain rejected by this P1-A scope.
+- `src/v3/instrument-factory.js`: factory accepts canonical Acid roles. A per-instance dispatch adapter preserves canonical event identity in the registry and maps only the DSP-facing event `id` to the existing GTS Synth Acid voice, because `GTS3.synth.trigger()` recognizes the legacy voice identifier `acid`. This is a local adapter per engine instance, not a shared routing destination.
+- `src/ui7-dual-acid.js`: the existing Dual Acid action binds the two canonical MIDI13 Acid tracks to separate descriptors when both canonical roles exist; legacy standalone Acid pair creation remains available when the canonical pair is absent. UI rendering and Acid-role detection include `acid_1` and `acid_2`.
+- Existing `createAcidRuntimeManager`, existing scheduler, TrackModel identity events and registry ownership are reused; no second scheduler introduced.
+
+**Tests added / extended:**
+- `tests/v3/test-instance-model.js`: accepts separate canonical ACID 1/2 bindings.
+- `tests/v3/test-dual-acid-runtime.js`: verifies canonical roles hydrate to distinct engines and GainNodes, events preserve canonical `roleId` while the DSP adapter supplies `id='acid'`, cutoff isolation and disposal.
+- New `tests/v3/test-browser-midi13-acid-runtime.js`: UI binding, canonical serialization/reload, live scheduler dispatch, independent engines/outputs, signal RMS and cutoff isolation.
+- `tests/run-all.sh`: includes the new browser test.
+
+**Important technical correction found during implementation:** merely allowing `acid_1` / `acid_2` in the registry would not trigger sound, because the current GTS Synth engine only dispatches its Acid voice when `event.id === 'acid'`. The factory now performs a per-instance DSP adapter mapping while preserving canonical track/instrument identity for registry matching and observability. This must remain covered by unit and browser tests.
+
+**Evidence/status:**
+- Source implementation: present on branch.
+- Runtime/integration: test coverage added; exact-HEAD CI run `52827067406` was queued at last check, so validation is pending.
+- Audio: browser RMS test is planned as software signal evidence only. No human listening or hardware MIDI proof.
+- Scope remains only ACID 1/2. The other 11 canonical roles still do not have independent role-appropriate production engines.
+- No merge, baseline promotion, tag, release or trial ZIP authorized.
