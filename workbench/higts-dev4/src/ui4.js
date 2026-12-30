@@ -53,8 +53,23 @@ startPlay = function () {
   if (V4.q) V4.q.cancel(m => m.meta && m.meta.idle);                                              // dev.3 : l'horloge d'attente laisse la place à celle de la lecture
   v4_startPlay(); V4.ccLast.clear(); v4SendInit();
 };
+/* Le Stop V3 ne doit pas laisser le panic V2 (clear + CC123/16 canaux) toucher une sortie partagée.
+   On conserve le Note-Off V2 ciblé, mais on masque temporairement clear() et les CC123 globaux.
+   audio.js reste strictement inchangé (manifeste V2). */
+function v4StopLegacyWithoutGlobalPanic() {
+  const out = midiOut;
+  if (!out) { v4_stopPlay(); return; }
+  midiOut = {
+    send(bytes, ts) {
+      if (bytes && (bytes[0] & 0xF0) === 0xB0 && bytes[1] === 123) return;
+      if (ts === undefined) return out.send(bytes);
+      return out.send(bytes, ts);
+    }
+  };
+  try { v4_stopPlay(); } finally { midiOut = out; }
+}
 stopPlay = function () {
-  v4_stopPlay();
+  v4StopLegacyWithoutGlobalPanic();
   if (!V4.q) return;
   if (V4.ctrl.mode === 'master' && V4.master.running) V4.master.stop(performance.now());
   V4.q.pump(m => m.meta && m.meta.k === 'transport'); V4.q.stopAll(); V4.ccLast.clear(); V4.armed = false;
