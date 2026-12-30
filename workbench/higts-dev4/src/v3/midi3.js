@@ -61,7 +61,7 @@ GTS3.midi = (function (V, U) {
       const eventId = m.meta && m.meta.noteId !== undefined && m.meta.noteId !== null ? String(m.meta.noteId) : null;
       let matchedNote = null;
       if (isNoteOn(m.bytes)) {
-        const collision = this.ledger.some(x => !x.off && x.adapter === p && x.ch === (m.bytes[0] & 15) && x.note === m.bytes[1]);
+        const collision = this.ledger.some(x => !x.off && (x.adapter === p || x.port === m.port) && x.ch === (m.bytes[0] & 15) && x.note === m.bytes[1]);
         if (collision) {
           this.stats.noteConflicts++;
           if (eventId) this.suppressedNotes.set(eventId, { owner: m.meta && m.meta.owner, port: m.port });
