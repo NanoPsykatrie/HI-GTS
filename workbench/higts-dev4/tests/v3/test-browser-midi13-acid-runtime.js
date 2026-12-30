@@ -71,6 +71,12 @@ const ok = (value, label) => { if (value) { pass++; console.log('ok     ' + labe
     return {
       hosts: hosts.map(host => ({ roleId: host.roleId, trackId: host.trackId, instanceId: host.instanceId })),
       distinct: !!a && !!b && a.engine !== b.engine && a.gainNode !== b.gainNode,
+      dspDistinct: (() => {
+        const an = a && a.engine && a.engine._acidNodes && a.engine._acidNodes();
+        const bn = b && b.engine && b.engine._acidNodes && b.engine._acidNodes();
+        return !!an && !!bn && a.engine.state !== b.engine.state && a.engine.P !== b.engine.P &&
+          ['cutSrc', 'envSrc', 'f1', 'f2'].every(key => an[key] && bn[key] && an[key] !== bn[key]);
+      })(),
       dispatches: V3DUAL.manager.current.registry.list().map(entry => entry.dispatches)
     };
   });
@@ -78,13 +84,16 @@ const ok = (value, label) => { if (value) { pass++; console.log('ok     ' + labe
     runtime.hosts.some(host => host.roleId === 'acid_2'),
     'runtime live hydrate les deux rôles canoniques et leurs propriétaires');
   ok(runtime.distinct, 'moteurs et sorties Audio distincts pour Acid 1 et Acid 2');
+  ok(runtime.dspDistinct, 'états DSP Acid distincts : paramètres, enveloppes et filtres propres à chaque moteur');
   ok(runtime.dispatches.length === 2 && runtime.dispatches.every(count => count > 0),
     'le scheduler existant envoie des événements aux deux instances');
   const legacyAcidDispatches = await page.evaluate(() => window.__legacyAcidDispatches);
   ok(legacyAcidDispatches === 0, 'aucun doublon Acid ne passe par le moteur legacy partagé');
 
   await page.evaluate(() => {
-    window.__acidAnalyzers = V3DUAL.manager.list().map(host => {
+    window.__acidAnalyzers = V3DUAL.manager.list().map(summary => {
+      const host = V3DUAL.manager.get(summary.instanceId);
+      if (!host || !host.gainNode) throw new Error('host interne absent pour ' + summary.instanceId);
       const analyser = ac.createAnalyser();
       analyser.fftSize = 2048;
       host.gainNode.connect(analyser);
@@ -98,7 +107,7 @@ const ok = (value, label) => { if (value) { pass++; console.log('ok     ' + labe
     return Math.sqrt(data.reduce((sum, value) => sum + value * value, 0) / data.length);
   }));
   ok(rms.length === 2 && rms.every(value => Number.isFinite(value) && value > 1e-5),
-    'les deux sorties Acid canoniques produisent un signal logiciel mesurable (RMS ' +
+    'les deux sorties Acid canoniques produisent un signal logiciel mesurable (présence, pas preuve anti-cross-talk ; RMS ' +
       rms.map(value => value.toExponential(2)).join(' / ') + ')');
 
   const paramIsolation = await page.evaluate(() => {
