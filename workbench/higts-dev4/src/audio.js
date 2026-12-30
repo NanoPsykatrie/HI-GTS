@@ -82,7 +82,7 @@ function midiInit(){if(!midiOut)return 0;let n=0;S.tracks.forEach(t=>initMsgs(t)
    l'heure tombe dans les MIDI_HORIZON_MS prochaines millisecondes, TOUJOURS avec leur horodatage exact (le timing nominal ne change pas).
    Un registre (midiLedger) mémorise ce qui a réellement été envoyé pour pouvoir le fermer à l'arrêt.
    Limites assumées (voir docs/14) : un Note-On déjà confié au navigateur dans l'horizon peut encore être joué après Stop (il est alors suivi d'un
-   Note-Off de même horodatage, donc de durée nulle) ; clear() (Web MIDI) n'existe pas partout et vide TOUT le port : à utiliser avec une sortie dédiée.
+   Note-Off de même horodatage, donc de durée nulle) ; aucun clear() global n'est utilisé car il viderait aussi les messages d'autres clients.
    Constante PROVISOIRE (D2) : à comparer sur matériel (30 / 60 / 90 / 120 ms). Un horizon plus court = arrêt plus net mais moins de marge si l'onglet est ralenti. */
 const MIDI_HORIZON_MS=60;
 let midiQ=[],midiLedger=[],midiSeq=0,midiLastTs=0;
@@ -90,32 +90,43 @@ function midiSend(e,when,sd){
   if(!midiOut||!ac)return;
   const ms=performance.now()+(when-ac.currentTime)*1000,off=ms+e.dur*sd*1000;
   const c=clamp(e.ch|0,1,16)-1,nt=clamp(e.note|0,0,127),vl=clamp(e.vel|0,1,127);   // bornes de sécurité (B4) : aucun effet sur un état valide
-  const led={ch:c,note:nt,on:ms,off,onSent:false,offSent:false};
+  const led={adapter:midiOut,ch:c,note:nt,on:ms,off,onSent:false,offSent:false};
   midiLedger.push(led);
   midiQ.push({ts:ms,k:1,data:[0x90|c,nt,vl],led,seq:midiSeq++},{ts:off,k:0,data:[0x80|c,nt,0],led,seq:midiSeq++});
 }
 function midiPump(){
-  if(!midiOut||!midiQ.length)return;
+  if(!midiQ.length)return;
   const now=performance.now(),lim=now+MIDI_HORIZON_MS,due=[],rest=[];
   for(const m of midiQ)(m.ts<=lim?due:rest).push(m);
   midiQ=rest;
   due.sort((a,b)=>a.ts-b.ts||a.k-b.k||a.seq-b.seq);          // à horodatage égal : Note-Off avant Note-On, puis ordre d'appel
-  for(const m of due){midiOut.send(m.data,m.ts);if(m.k)m.led.onSent=true;else m.led.offSent=true;if(m.ts>midiLastTs)midiLastTs=m.ts;}
+  for(const m of due){
+    const out=m.led.adapter;
+    if(!out)continue;
+    if(!m.k&&!m.led.onSent){m.led.offSent=true;continue;}
+    try{
+      out.send(m.data,m.ts);
+      if(m.k)m.led.onSent=true;else m.led.offSent=true;
+      if(m.ts>midiLastTs)midiLastTs=m.ts;
+    }catch(e){m.led.sendError=true;}
+  }
   if(midiLedger.length>256)midiLedger=midiLedger.filter(l=>!(l.offSent&&l.off<now-250));
 }
 /* Arrêt : abandonner la file logicielle et fermer uniquement les notes V2 suivies.
    Aucun clear() ni CC123 global : la sortie peut être partagée avec MIDI13 ou un autre logiciel.
    Si le Note-Off échoue, l'entrée reste au ledger et l'arrêt n'est pas déclaré complet. */
 function midiStopAll(){
-  const out=midiOut;
   midiQ=[];
-  if(!out){midiLedger=[];return;}
-  const now=performance.now(),seen=new Set();
+  const now=performance.now(),seen=new Map();
   for(const l of midiLedger){
     if(!l.onSent||l.offSent)continue;
-    const ts=l.on>now?l.on:undefined,key=l.ch+':'+l.note+':'+(ts===undefined?'now':ts);
-    if(seen.has(key))continue;
-    seen.add(key);
+    const out=l.adapter;
+    if(!out){l.stopError=true;continue;}
+    const ts=l.on>now?l.on:undefined;
+    let keys=seen.get(out);if(!keys){keys=new Set();seen.set(out,keys);}
+    const key=l.ch+':'+l.note+':'+(ts===undefined?'now':ts);
+    if(keys.has(key)){l.offSent=true;continue;}
+    keys.add(key);
     try{
       if(ts===undefined)out.send([0x80|l.ch,l.note,0]);
       else out.send([0x80|l.ch,l.note,0],ts);
