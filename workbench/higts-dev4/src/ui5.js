@@ -157,7 +157,7 @@ function i5Midi13Send(e, when, sd) {
    par cette piste avant que ses prochains événements soient filtrés/routés ailleurs. */
 const I5_MIDI13_OWNER_STATE = new Map();
 function i5Midi13ReconcileOwners() {
-  if (typeof V4 === 'undefined' || !V4.q || typeof V4.q.stopOwner !== 'function') return;
+  if (typeof V4 === 'undefined' || !V4.q || typeof V4.q.stopOwner !== 'function' || typeof S === 'undefined' || !S) return;
   const roles = new Set(GTS3.TrackModel.CANONICAL_ROLES);
   const tracks = Array.isArray(S.v3tracks) ? S.v3tracks.filter(t => t && roles.has(t.roleId)) : [];
   const anySolo = tracks.some(t => t.mixer && t.mixer.solo);
