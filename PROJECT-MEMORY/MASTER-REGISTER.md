@@ -811,8 +811,8 @@ The most recent conversation-based summary had underemphasized PRs #108–#110. 
 - Draft / open / unmerged.
 - Branch: `feat/p1-midi13-independent-instrument-runtime-2026-12-30`
 - Base: P0 #120 exact HEAD `88f4adfca5d332ec9e21e694d5c841e761b0cba3`
-- Latest verified branch HEAD at this register update: `94f7fe38915a840914894042285a47c8282f8c12`
-- Current workflow run for latest HEAD: PR run `52827067406`, job `163527067037`, queued at last check. Earlier run `52826961097` was superseded/cancelled. Do not mark CI green until run `52827067406` finishes SUCCESS.
+- Latest verified branch HEAD at this register update: `96a386f541691805b4b1cf2ec80dad627e7c62af`
+- Workflow run `52827067406` / job `163527067037` was running against the preceding HEAD `94f7fe38915a840914894042285a47c8282f8c12` when the final shared-Acid dispatch guard was committed. It is not proof for current HEAD `96a386f541691805b4b1cf2ec80dad627e7c62af`. Await a new exact-HEAD run and SUCCESS before marking CI green.
 
 **Implementation changes present on branch:**
 - `src/v3/instance-model.js`: binding accepts legacy `acid` and canonical `acid_1` / `acid_2`; other roles remain rejected by this P1-A scope.
