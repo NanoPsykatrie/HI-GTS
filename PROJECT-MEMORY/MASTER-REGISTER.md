@@ -887,3 +887,21 @@ The most recent conversation-based summary had underemphasized PRs #108–#110. 
 - P1-A remains NOT VALIDATED as an adversarial independent-audio milestone. Still missing: waveform cross-talk invariance under opposing parameter/voice changes; Note-Off/AllNotesOff isolation; intentionally shared-state negative mock; destructive lifecycle and failure-injection/retry tests.
 - Grok/DeepSeek audit consensus: original `96a386f` is test-only as a commit diff; full PR tree includes production code, but the test-only commit alone does not prove P1 integration. Grok and ChatGPT independently inspected `src/synth3.js` and found Acid voice state `A`, parameters `P`, engine state and AudioNodes allocated inside each `GTS3.synth.create()` closure. This is strong structural evidence that `id:'acid'` remapping is local to each engine, not proof of adversarial waveform independence.
 - No merge, baseline promotion, user hardware retest or release authorized.
+
+
+## 22. P0-D1 isolation V2 / MIDI13 — PR #122 ouverte, CI non déclenchée
+
+- Autorisation utilisateur : appliquer le patch P0-D1 sur une branche dédiée, PR Draft empilée sur #121 ; laisser `index.html` et `dist/` au chantier D7.
+- Base exacte : PR #121 branch `feat/p1-midi13-independent-instrument-runtime-2026-12-30`, HEAD `453bd508ba7dcbee7c5ebefd6acf89de355b78c9`.
+- Branche créée : `fix/p0-d1-v2-midi13-isolation-2026-12-30`.
+- Commit : `7bd44651cdacd47a22576e3890cfcb739d6a20a8`, message `fix(p0): isolate canonical Acid runtime from V2 mode`.
+- PR #122 : https://github.com/NanoPsykatrie/HI-GTS/pull/122 ; Draft/open/unmerged ; base #121 branch above; head SHA exact `7bd44651cdacd47a22576e3890cfcb739d6a20a8`.
+- Diff verified against #121 HEAD: 1 commit, 4 files, +181/−2:
+  1. `workbench/higts-dev4/src/ui5.js` — calls `v3DualOnModeChange()` after explicit mode change.
+  2. `workbench/higts-dev4/src/ui7-dual-acid.js` — filters canonical `acid_1/acid_2` from runtime tracks outside MIDI13; panic + rehydrate on mode change; mode-key detection for import/undo; avoid rehydrating an empty eligible set on every tick.
+  3. `workbench/higts-dev4/tests/run-all.sh` — registers the new browser test.
+  4. `workbench/higts-dev4/tests/v3/test-browser-midi13-v2-isolation.js` — 146-line browser test for V2 legacy continuity, dormant canonical descriptors, MIDI13 restart, MIDI13→V2 note closure/silence/descriptor retention, reload, and legacy Dual Acid control.
+- No `index.html`, `dist/`, generated preview, or other artifacts changed. No changes to #118 or main. No merge, baseline promotion, release, ZIP or hardware test.
+- Claude's supplied preparation report states: red control on faulty `453bd50` (13 pass / 5 fail), patched test 18/18, full `run-all.sh` 64 pass / 0 fail on its local copy. These are reported by Claude, not independently reproduced by ChatGPT or CI yet.
+- **CI blocker discovered:** `.github/workflows/higts-dev4.yml` pull_request base-branch allowlist does not include #121's base branch `feat/p1-midi13-independent-instrument-runtime-2026-12-30`; its push-branch allowlist also does not include the new D1 branch. Exact-head Actions query for `7bd44651...` returned zero workflow runs and zero check runs; commit status is pending with no statuses. Thus PR #122 currently has no CI evidence. Need decide whether to add a narrowly scoped push trigger/branch allowlist entry or another permitted way to run the suite. Do not claim CI success.
+- Next gate: resolve CI triggering, then require exact-head run-all success including new 18-assertion browser suite and all existing V2/GHI/Dual Acid/MIDI13 regressions. Keep D2-D7 and P2 issues separate.
