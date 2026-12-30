@@ -718,3 +718,35 @@ All listed PRs were observed **open, draft, unmerged** at the time of this check
 ### 15.4 Governance correction
 
 The most recent conversation-based summary had underemphasized PRs #108–#110. Those are not disposable experiments: #110 contains the current verified preview artifact and successful integrated workflow. Preserve this chain alongside the later lifecycle corrections #112/#114 and the separate Dual Acid/V2 workstreams.
+
+## 16. MIDI13 explicit mode P0 — current continuation (2026-12-30)
+
+**PR #120** “fix(p0): persist explicit V2 / MIDI13 sequencer mode” remains Draft and unmerged.
+- Branch: fix/p0-explicit-v2-midi13-mode-2026-12-30.
+- Base: #119 branch fix/midi13-audio-regression-guard-2026-12-30, SHA 04005ef2607550a4fefd87b9155c3c80a285c4e7.
+- Current HEAD: 88f4adfca5d332ec9e21e694d5c841e761b0cba3; comparison to base = 3 commits ahead, 0 behind.
+- Previous HEAD 376c9914ab1d6c678169e2a3f769e300ff718d46 failed both push/PR runs 52697505821 and 52697509464 (same test failure).
+- Actual failure output: “migration V3 historique sans midi13 → MIDI13” returned {"mode":"v2","n":13,"hidden":true}. The 13 dormant tracks survived, but mode was V2.
+- Corrected diagnosis: removing the pagehide listener did not isolate the fixture because the anonymous visibilitychange listener in src/ui1.js could still call flushProjectSave() during reload and overwrite the injected legacy V3 fixture with the live V2 state.
+- New test-only commit 88f4adfca5d332ec9e21e694d5c841e761b0cba3 changes only workbench/higts-dev4/tests/v3/test-browser-midi13-mode-persistence.js: V3 and V2 legacy fixtures are injected in separate fresh Playwright pages via addInitScript before app boot. This avoids pagehide/visibilitychange listeners from a previously running page. Production code is unchanged in this commit.
+- CI on exact HEAD 88f4adf: push run 52825220680 and PR run 52825229065 were in progress at last check. Do not claim green until both finish and logs are checked. Artifact packaging/upload is downstream of the integrated suite and had not started at last check.
+- PR description now documents the test failure cause, corrected fixture isolation, current exact HEAD and validation limitations. It also explicitly records the product-scope boundary below.
+
+**P0 status / evidence**
+- P0 scope: explicit persistent S.midi13.mode, legacy V3 migration to MIDI13, V2 migration retaining dormant MIDI13 tracks without scheduling them, V2/MIDI13 UI visibility and scheduler selection, immediate save and lifecycle flush.
+- Existing suite logs from failed HEAD 376c9914 showed the rest of the integrated suite passing, including v2-intact 11, V3 portability 63, V3 unit 126, compat 59, transport 88, GHI integration 67, event pipeline 31, event identity 16, registry 28, disposal 11, runtime 13, TrackModel 23, MIDI13 generators 162, MIDI13 project 26, MIDI13 scheduler 22, Dual Acid Runtime 13, Acid Disposal 18, Acid Staging 25, Drum 808 16, DrumKit factory 70, browser Dual Acid 12, live scheduler 25, MIDI13 routing 17, MIDI13 dispatch 34, drum routing 24, and HIGTS browser 26. The sole reported red test was the mode-persistence legacy V3 fixture test. These results belong to the failed old HEAD and must not be used as validation for 88f4adf.
+- 88f4adf still requires both new CI runs to finish. No real MIDI hardware, DAW or human audio listening is validated by these browser tests.
+
+**Critical product gap — do not confuse 13 track identities with 13 autonomous instruments**
+- The current I5_MIDI13_DEST dispatch in src/ui5.js maps canonical roles onto six legacy synth destinations: kick, acid, perc, clap, hat, lead. Bass and both Acid roles share acid; both Lead roles share lead; Snare/Shaker/Cymbals/Percussion share perc; closed/open hats share hat.
+- The live scheduler test demonstrates 13 distinct trackId / instrumentId / roleId identities reaching the runtime. That is not proof of 13 independent audio engines.
+- InstanceModel currently defines only gts-synth; its binding validation is Acid-only. The instrument-factory is an instance lifecycle primitive, but the canonical MIDI13 dispatch is not yet using it to create 13 role-appropriate independent engines.
+- MIDI13 routing tests use fake ports and verify per-track channel/port Note-On/Off logic. They do not prove physical MIDI hardware output.
+- Therefore #120 is a P0 persistence/mode milestone, not completion of the main product objective.
+
+**Main objective remains unchanged**
+- 13 canonical instrument tracks must generate role- and style-appropriate MIDI phrases, with truly independent instrument instances/controls, applied parameter changes, per-track MIDI channel/port routing, reliable save/reload and preserved V2 compatibility.
+- After P0 passes, next implementation should be a narrow P1 integration of the existing instance/factory/runtime contract with canonical MIDI13 tracks. Preserve the existing scheduler; do not build a parallel sequencer or start a general rewrite.
+- P1 acceptance must test (a) unique live engine instance per independent track where required, (b) changing one track's parameters cannot alter another, (c) engine/track identity survives save/reload and rebinds correctly, (d) role-specific sound destination and generator behavior, (e) per-track MIDI routing, and (f) no V2/GHI/Dual Acid regression.
+- Evidence ladder remains: code present → runtime invoked → integration tested → signal measured → human listened / hardware checked. Never collapse these levels.
+- No merge, baseline promotion, tag, release or trial ZIP without Nano's explicit approval.
