@@ -49,7 +49,7 @@ function v3DualHydrate() {
 
 function v3DualHasAcid() {
   return !!(V3DUAL.ready && V3DUAL.manager && V3DUAL.manager.current &&
-    V3DUAL.manager.claimRoles().includes('acid'));
+    V3DUAL.manager.claimRoles().some(role => role === 'acid' || role === 'acid_1' || role === 'acid_2'));
 }
 
 function v3DualPreviewStatus(instanceId) {
@@ -264,6 +264,26 @@ function v3DualSourcePattern() {
 function v3DualCreatePair() {
   if (!S) return;
   if (playing) { msg('Arrête la lecture avant de modifier les instances Dual Acid.'); return; }
+  const canonical = ['acid_1', 'acid_2'].map(role => (S.v3tracks || []).find(track => track && track.roleId === role));
+  if (canonical.every(Boolean)) {
+    S.v3instances = Array.isArray(S.v3instances) ? S.v3instances.slice() : [];
+    canonical.forEach((track, index) => {
+      const instanceId = track.instrumentId;
+      const existing = S.v3instances.find(instance => instance.instanceId === instanceId);
+      if (existing && existing.engineId !== 'gts-synth') throw new Error('Moteur non compatible pour ' + track.roleId);
+      if (!existing) {
+        const params = { 'acid.cut': index === 0 ? 0.68 : 0.32 };
+        S.v3instances.push({ instanceId, engineId: 'gts-synth', params });
+      }
+      track.instrument = Object.assign({}, track.instrument || {}, { family: 'synth', engineId: 'gts-synth' });
+    });
+    V3DUAL.dirty = true;
+    changed();
+    v3DualRender();
+    msg('ACID 1 et ACID 2 canoniques reliés à deux instances indépendantes. Lance la lecture pour les hydrater.');
+    return;
+  }
+  if (canonical.some(Boolean)) { msg('Les deux pistes canoniques ACID 1 et ACID 2 doivent être présentes avant leur liaison.'); return; }
   const stamp = Date.now().toString(36);
   const pattern = v3DualSourcePattern();
   S.v3instances = Array.isArray(S.v3instances) ? S.v3instances.slice() : [];
@@ -363,7 +383,7 @@ function v3DualRender() {
   const instances = Array.isArray(S.v3instances) ? S.v3instances : [];
   tracks.forEach(track => {
     const instance = instances.find(x => x.instanceId === track.instrumentId);
-    if (!instance || track.roleId !== 'acid') return;
+    if (!instance || !['acid', 'acid_1', 'acid_2'].includes(track.roleId)) return;
     const schemaCut = GTS3.synth.BYID['acid.cut'];
     const schemaRes = GTS3.synth.BYID['acid.res'];
     const cut = instance.params['acid.cut'] === undefined ? schemaCut.def : instance.params['acid.cut'];
@@ -388,7 +408,7 @@ function v3DualRender() {
     h('h2', {}, 'Dual Acid runtime ', h('span', { class: 'v3tag', text: 'instances V3 indépendantes' })),
     h('p', { class: 'hint', text: 'Chaque piste V3 possède son propre moteur, ses paramètres, son pattern et son gain. Les autres pistes continuent sur le chemin historique.' }),
     h('div', { class: 'row' },
-      h('button', { class: 'btn', type: 'button', text: 'Créer deux Acid indépendants', disabled: !!playing, onclick: v3DualCreatePair }),
+      h('button', { class: 'btn', type: 'button', text: 'Créer / lier les deux Acid indépendants', disabled: !!playing, onclick: v3DualCreatePair }),
       h('span', { class: 'v3tag', text: instances.length + ' instance(s) persistée(s) · ' + (V3DUAL.ready ? 'runtime prêt' : 'runtime non hydraté') })
     ),
     ...rows
