@@ -23,10 +23,10 @@ x=await p.evaluate(()=>({mode:S.midi13.mode,gen:S.genVersion,n:S.v3tracks.filter
 ok(x.mode==='v2'&&x.gen===2&&x.n===13&&x.hidden,'rechargement V2 ne réactive pas MIDI13 dormant');
  
 // Migration d'un ancien fichier V3 sans le nouveau champ explicite.
-await p.evaluate(()=>{const o=JSON.parse(localStorage.getItem('pgl1'));o.v=3;o.genVersion=3;delete o.midi13;localStorage.setItem('pgl1',JSON.stringify(o));});
+await p.evaluate(()=>{window.removeEventListener('pagehide',flushProjectSave);const o=JSON.parse(localStorage.getItem('pgl1'));o.v=3;o.genVersion=3;delete o.midi13;localStorage.setItem('pgl1',JSON.stringify(o));});
 await p.reload();await p.waitForSelector('#i5m13-mode-v2');
 x=await p.evaluate(()=>({mode:S.midi13.mode,n:S.v3tracks.filter(t=>GTS3.TrackModel.CANONICAL_ROLES.includes(t.roleId)).length,hidden:document.querySelector('#i5m13-tracks').hidden}));
-ok(x.mode==='midi13'&&x.n===13&&!x.hidden,'migration V3 historique sans midi13 → MIDI13');
+ok(x.mode==='midi13'&&x.n===13&&!x.hidden,'migration V3 historique sans midi13 → MIDI13'); if(!(x.mode==='midi13'&&x.n===13&&!x.hidden)) console.error('Détails migration V3 : '+JSON.stringify(x));
 
 // Migration d'un ancien fichier V2 avec pistes V3 dormantes, mais sans champ explicite.
 await p.evaluate(()=>{const o=JSON.parse(localStorage.getItem('pgl1'));o.v=2;o.genVersion=2;delete o.midi13;localStorage.setItem('pgl1',JSON.stringify(o));});
