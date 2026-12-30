@@ -19,6 +19,7 @@ on:
       - test/midi13-live-scheduler-stop-p0-1-2026-12-29
       - fix/midi13-lifecycle-reconcile-2026-12-29
       - fix/midi13-lifecycle-hardening-2026-12-30
+      - fix/midi13-audio-independent-bpm-contract-2026-12-30
     paths:
       - 'workbench/higts-dev4/**'
       - 'build.js'
