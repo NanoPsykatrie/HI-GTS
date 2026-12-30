@@ -120,6 +120,8 @@ console.log('== M3 propriété des notes et identité des adaptateurs');
 // Régressions P0 MIDI13 : ownership strict, déduplication isolée et retrait de port.
 console.log('== M4 isolation stricte des propriétaires MIDI');
 { T = 0; const q = new M.SendQueue({ now, horizonMs: 60 }); const A = GTS3.ports.mockOut('Route'); q.setPort('Route', A);
+  q.push('Route', [0xB0, 74, 64], 0, { owner: 'acid_1' }); q.push('Route', [0xB0, 74, 64], 0, { owner: 'lead_1' }); q.pump();
+  eq(A.sent.filter(x => x.bytes[0] === 0xB0).length, 2, 'M4 déduplication : deux propriétaires distincts conservent leurs messages identiques');
   q.push('Route', [0x90, 67, 100], 0, { owner: 'acid_1' }); q.push('Route', [0x90, 68, 100], 0, { owner: 'lead_1' }); q.pump();
   eq(A.sent.filter(x => x.bytes[0] === 0x90).length, 2, 'M4 deux propriétaires sur deux notes : les Note-On sont conservés');
   q.push('Route', [0x80, 67, 0], 1); q.pump();
