@@ -131,8 +131,13 @@ ok(make('kick').steps.filter(s=>s.on).every(s=>s.note===36)&&
 ok(acidWith({dens:.1,accent:.4,slide:.3})!==acidWith({dens:.8,accent:.4,slide:.3}),'dens modifie effectivement la phrase Acid');
 ok(acidWith({dens:.8,accent:.1,slide:.3})!==acidWith({dens:.8,accent:.9,slide:.3}),'accent modifie effectivement les accents Acid');
 ok(acidWith({dens:.8,accent:.4,slide:0})!==acidWith({dens:.8,accent:.4,slide:1}),'slide modifie effectivement les slides Acid');
-const bpmLow=M.generate({roleId:'acid_1',bpm:1}), bpmHigh=M.generate({roleId:'acid_1',bpm:999});
-ok(bpmLow.meta.bpm===60&&bpmHigh.meta.bpm===240,'le BPM est borné entre 60 et 240');
+const bpmBounds={acid:[133,143],hardtek:[165,175],tribe:[155,170],core:[145,165]};
+for(const style of styles){
+  const low=M.generate({roleId:'acid_1',styleId:style,bpm:1}).meta.bpm;
+  const high=M.generate({roleId:'acid_1',styleId:style,bpm:999}).meta.bpm;
+  ok(low===bpmBounds[style][0]&&high===bpmBounds[style][1],
+    'le BPM respecte les bornes propres au style '+style+' ('+bpmBounds[style].join('–')+')');
+}
 
 const S=E.newState(), before=JSON.stringify(S);
 for(const role of roles){
