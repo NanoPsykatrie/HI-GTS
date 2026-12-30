@@ -120,7 +120,7 @@ function midiStopAll(){
       if(ts===undefined)out.send([0x80|l.ch,l.note,0]);
       else out.send([0x80|l.ch,l.note,0],ts);
       l.offSent=true;
-    }catch(e){}
+    }catch(e){l.stopError=true;}
   }
   midiLedger=midiLedger.filter(l=>!l.offSent);
 }
