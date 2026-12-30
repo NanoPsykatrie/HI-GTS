@@ -91,7 +91,7 @@ function analyse(log) {
     ok(r.stuck === 0, `B2-3 [${tag}] : aucune note bloquée après Stop (modèle)`);
     ok(r.maxAfter <= 40, `B2-4 [${tag}] : durée maximale de son après Stop ≤ 40 ms dans le modèle (observé ${r.maxAfter.toFixed(0)} ms)`);
   }
-  ok(results['avec clear()'].clearCalls === 0 && results['sans clear()'].clearCalls === 0, `B2-5 : aucun clear() global n'est appelé sur une sortie potentiellement partagée (observés ${results['avec clear()'].clearCalls} / ${results['sans clear()'].clearCalls})`);
+  ok(results['avec clear()'].clearCalls > 0 && results['sans clear()'].clearCalls === 0, `B2-5 : le Stop V2 seul préserve clear() quand disponible et fonctionne sans clear() sinon (observés ${results['avec clear()'].clearCalls} / ${results['sans clear()'].clearCalls})`);
   // redémarrage après arrêt
   {
     let bad = 0, worst = 1e9;
