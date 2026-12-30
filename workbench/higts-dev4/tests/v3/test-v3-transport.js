@@ -14,7 +14,7 @@ console.log('== M1 file d\'envoi');
   q.pump(); eq(bytesOf(ports.A), ['144,36,100'], 'M1 horizon 60 ms : seul le message à 50 ms part (les autres restent en file)'); ok(q.pending() === 2 && ports.A.sent[0].atMs === 50, 'M1 horodatage exact conservé, 2 messages restent en file');
   T = 100; q.pump(); eq(bytesOf(ports.A), ['144,36,100', '128,36,0'], 'M1 Note-Off envoyé quand il entre dans l\'horizon'); 
   q.push('A', [0x90, 40, 90], 110); T = 105; q.pump(); q.stopAll(); const last = bytesOf(ports.A);
-  ok(last.includes('128,40,0'), 'M1 stopAll : Note-Off immédiat pour la note encore ouverte'); ok(ports.A.sent.filter(x => (x.bytes[0] & 0xF0) === 0xB0 && x.bytes[1] === 123).length === 16, 'M1 stopAll : CC123 sur les 16 canaux'); ok(q.pending() === 0, 'M1 stopAll : file vidée');
+  ok(last.includes('128,40,0'), 'M1 stopAll : Note-Off ciblé pour la note encore ouverte'); ok(ports.A.sent.filter(x => (x.bytes[0] & 0xF0) === 0xB0 && x.bytes[1] === 123).length === 0, 'M1 stopAll : aucun CC123 global sur la sortie partagée'); ok(q.pending() === 0, 'M1 stopAll : file vidée');
   ok(!q.push('A', [0x90, 200, 1], 0) && !q.push('A', [0xF8, 1], 0) && !q.push('A', [], 0) && q.stats.invalid === 3, 'M1 octets invalides refusés et comptés (data > 127, temps réel à 2 octets, vide)'); }
 { T = 0; const { q, ports } = mk(['A']); q.push('A', [0x90, 36, 100], 5); q.push('A', [0x90, 36, 100], 5); q.pump(); ok(ports.A.sent.length === 1 && q.stats.deduped === 1, 'M1 doublon exact (même port, mêmes octets, même instant) évité');
   q.push('A', [0x80, 36, 0], 7); q.push('A', [0xFC], 7); q.push('A', [0x90, 38, 90], 7); q.push('A', [0xFA], 7); q.push('A', [0xF8], 7); q.pump();
@@ -120,12 +120,14 @@ console.log('== M3 propriété des notes et identité des adaptateurs');
 // Régressions P0 MIDI13 : ownership strict, déduplication isolée et retrait de port.
 console.log('== M4 isolation stricte des propriétaires MIDI');
 { T = 0; const q = new M.SendQueue({ now, horizonMs: 60 }); const A = GTS3.ports.mockOut('Route'); q.setPort('Route', A);
-  q.push('Route', [0x90, 67, 100], 0, { owner: 'acid_1' }); q.push('Route', [0x90, 67, 100], 0, { owner: 'lead_1' }); q.pump();
-  eq(A.sent.filter(x => x.bytes[0] === 0x90).length, 2, 'M4 deux propriétaires : Note-On identiques non fusionnés');
+  q.push('Route', [0xB0, 74, 64], 0, { owner: 'acid_1' }); q.push('Route', [0xB0, 74, 64], 0, { owner: 'lead_1' }); q.pump();
+  eq(A.sent.filter(x => x.bytes[0] === 0xB0).length, 2, 'M4 déduplication : deux propriétaires distincts conservent leurs messages identiques');
+  q.push('Route', [0x90, 67, 100], 0, { owner: 'acid_1' }); q.push('Route', [0x90, 68, 100], 0, { owner: 'lead_1' }); q.pump();
+  eq(A.sent.filter(x => x.bytes[0] === 0x90).length, 2, 'M4 deux propriétaires sur deux notes : les Note-On sont conservés');
   q.push('Route', [0x80, 67, 0], 1); q.pump();
-  ok(q.ledger.filter(x => !x.off && x.note === 67).length === 2, 'M4 Note-Off sans propriétaire ne ferme aucune note possédée');
+  ok(q.ledger.filter(x => !x.off && (x.note === 67 || x.note === 68)).length === 2, 'M4 Note-Off sans propriétaire ne ferme aucune note possédée');
   q.push('Route', [0x80, 67, 0], 2, { owner: 'acid_1' }); q.pump();
-  eq(q.ledger.filter(x => !x.off && x.note === 67).map(x => x.owner), ['lead_1'], 'M4 Note-Off propriétaire ferme uniquement sa note');
+  eq(q.ledger.filter(x => !x.off).map(x => [x.owner, x.note]), [['lead_1', 68]], 'M4 Note-Off propriétaire ferme uniquement la note du propriétaire');
 }
 { T = 0; const q = new M.SendQueue({ now, horizonMs: 60 }); const A = GTS3.ports.mockOut('Route'); q.setPort('Route', A);
   q.push('Route', [0x90, 69, 100], 0, { owner: 'acid_1' }); q.pump();
@@ -140,6 +142,37 @@ console.log('== M4 isolation stricte des propriétaires MIDI');
   A.send = () => { throw new Error('disconnected'); };
   eq(q.removePort('Route'), 0, 'M4 déconnexion physique : fermeture non revendiquée si send échoue');
   eq(q.ledger.length, 1, 'M4 note non fermée conservée comme unresolved dans le ledger');
+}
+console.log('== M5 collision de note sur même port/canal');
+{ T = 0; const q = new M.SendQueue({ now, horizonMs: 60 }); const A = GTS3.ports.mockOut('Route'); q.setPort('Route', A);
+  q.push('Route', [0x90, 67, 100], 0, { owner: 'acid_1', noteId: 'acid-note-1' });
+  q.push('Route', [0x90, 67, 90], 0, { owner: 'lead_1', noteId: 'lead-note-1' });
+  q.push('Route', [0x80, 67, 0], 10, { owner: 'lead_1', noteId: 'lead-note-1' });
+  q.pump();
+  eq(A.sent.filter(x => (x.bytes[0] & 0xF0) === 0x90).length, 1, 'M5 une seule Note-On acceptée pour une même note/canal simultanée');
+  eq(q.stats.noteConflicts, 1, 'M5 collision détectée et comptée');
+  T = 10; q.pump();
+  eq(A.sent.filter(x => (x.bytes[0] & 0xF0) === 0x80).length, 0, 'M5 Note-Off de la note rejetée supprimé, la note acceptée reste intacte');
+  eq(q.ledger.filter(x => !x.off).map(x => x.owner), ['acid_1'], 'M5 le propriétaire accepté reste seul au ledger');
+  q.stopOwner('acid_1');
+  eq(A.sent.filter(x => (x.bytes[0] & 0xF0) === 0x80).length, 1, 'M5 fermeture ciblée de la note réellement ouverte');
+}
+console.log('== M6 fermeture impossible : état unresolved conservé');
+{ T = 0; const q = new M.SendQueue({ now, horizonMs: 60 }); const A = GTS3.ports.mockOut('Route'); q.setPort('Route', A);
+  q.push('Route', [0x90, 72, 100], 0, { owner: 'acid_1', noteId: 'acid-unresolved-1' }); q.pump();
+  A.send = () => { throw new Error('disconnected'); };
+  eq(q.stopOwner('acid_1'), 0, 'M6 fermeture impossible : aucun succès revendiqué');
+  ok(q.ledger.length === 1 && q.ledger[0].unresolved === true, 'M6 ledger conserve la note non confirmée fermée');
+  eq(q.stats.sendErrors, 1, 'M6 erreur de fermeture comptée');
+  const B = GTS3.ports.mockOut('Route'); q.setPort('Route', B);
+  ok(q.ledger.length === 1 && q.ledger[0].adapter === A, 'M6 remplacement : l’ancienne note reste attachée à l’ancien adaptateur');
+  q.push('Route', [0x90, 72, 90], 0, { owner: 'lead_1', noteId: 'lead-after-reconnect' });
+  q.push('Route', [0x80, 72, 0], 10, { owner: 'lead_1', noteId: 'lead-after-reconnect' });
+  q.pump();
+  eq(B.sent.length, 0, 'M6 tant que l’ancienne note est unresolved sur le même port logique, le même pitch reste bloqué');
+  eq(q.stats.noteConflicts, 1, 'M6 conflit de reconnexion détecté');
+  q.stopAll();
+  ok(!B.sent.some(x => (x.bytes[0] & 0xF0) === 0x80), 'M6 aucun Note-Off ancien redirigé vers le nouvel adaptateur');
 }
 fin();
 function J(o) { return JSON.stringify(o); }

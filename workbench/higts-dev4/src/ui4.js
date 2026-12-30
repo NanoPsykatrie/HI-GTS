@@ -53,8 +53,33 @@ startPlay = function () {
   if (V4.q) V4.q.cancel(m => m.meta && m.meta.idle);                                              // dev.3 : l'horloge d'attente laisse la place à celle de la lecture
   v4_startPlay(); V4.ccLast.clear(); v4SendInit();
 };
+/* Le Stop V3 ne doit pas laisser le panic V2 (clear + CC123/16 canaux) toucher une sortie partagée.
+   On conserve le Note-Off V2 ciblé, mais on masque temporairement clear() et les CC123 globaux.
+   audio.js reste strictement inchangé (manifeste V2). */
+function v4StopLegacyWithoutGlobalPanic() {
+  const q = V4.q;
+  const midi13RouteActive = !!(q && Array.isArray(S.v3tracks) && S.v3tracks.some(t =>
+    t && t.midi && t.midi.enabled === true && typeof t.midi.port === 'string' &&
+    t.midi.port && q.ports.has(t.midi.port)));
+  const v3OwnsOutput = midi13RouteActive ||
+    !!(q && ((q.ledger && q.ledger.length) || (typeof q.pending === 'function' && q.pending() > 0) ||
+      (V4.conf && V4.conf.routes && Object.values(V4.conf.routes).some(r => r && r.port))));
+  // Mode V2 seul : conserver strictement le Stop historique, clear()/CC123 compris.
+  if (!v3OwnsOutput) { v4_stopPlay(); return; }
+  // Une sortie peut être partagée avec V3 : ne jamais lui appliquer un panic global V2.
+  const out = midiOut;
+  if (!out) { v4_stopPlay(); return; }
+  midiOut = {
+    send(bytes, ts) {
+      if (bytes && (bytes[0] & 0xF0) === 0xB0 && bytes[1] === 123) return;
+      if (ts === undefined) return out.send(bytes);
+      return out.send(bytes, ts);
+    }
+  };
+  try { v4_stopPlay(); } finally { midiOut = out; }
+}
 stopPlay = function () {
-  v4_stopPlay();
+  v4StopLegacyWithoutGlobalPanic();
   if (!V4.q) return;
   if (V4.ctrl.mode === 'master' && V4.master.running) V4.master.stop(performance.now());
   V4.q.pump(m => m.meta && m.meta.k === 'transport'); V4.q.stopAll(); V4.ccLast.clear(); V4.armed = false;

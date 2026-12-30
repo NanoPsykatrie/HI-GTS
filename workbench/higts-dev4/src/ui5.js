@@ -140,6 +140,7 @@ function i5SyncMidi13Registry() {
    - piste absente ou midi.enabled !== true : aucun message ;
    - port vide, inconnu de la file V4 ou égal au port V2 par défaut : message abandonné, jamais redirigé ;
    - Note-On et Note-Off partent du même port, sur le même canal (1..16 -> statut 0..15). */
+let I5_MIDI13_EVENT_SEQ = 0;
 function i5Midi13Send(e, when, sd) {
   if (!ac || typeof V4 === 'undefined' || !V4.q) return false;
   const track = Array.isArray(S.v3tracks) ? S.v3tracks.find(t => t && t.trackId === e.trackId && t.instrumentId === e.instrumentId) : null;
@@ -148,7 +149,7 @@ function i5Midi13Send(e, when, sd) {
   if (typeof port !== 'string' || !port || port === '__default__' || !V4.q.ports.has(port)) return false;
   const ms = v4Ms(when), off = ms + e.dur * sd * 1000;
   const ch = clamp(track.midi.channel | 0, 1, 16) - 1, nt = clamp(e.note | 0, 0, 127), vl = clamp(e.vel | 0, 1, 127);
-  const meta = { owner: track.trackId, roleId: track.roleId }; V4.q.push(port, [0x90 | ch, nt, vl], ms, meta); V4.q.push(port, [0x80 | ch, nt, 0], off, meta);
+  const meta = { owner: track.trackId, roleId: track.roleId, noteId: 'midi13-' + (++I5_MIDI13_EVENT_SEQ) }; V4.q.push(port, [0x90 | ch, nt, vl], ms, meta); V4.q.push(port, [0x80 | ch, nt, 0], off, meta);
   return true;
 }
 /* Réconcilie le cycle de vie MIDI13 avec l'état canonique des pistes.
@@ -156,7 +157,7 @@ function i5Midi13Send(e, when, sd) {
    par cette piste avant que ses prochains événements soient filtrés/routés ailleurs. */
 const I5_MIDI13_OWNER_STATE = new Map();
 function i5Midi13ReconcileOwners() {
-  if (typeof V4 === 'undefined' || !V4.q || typeof V4.q.stopOwner !== 'function') return;
+  if (typeof V4 === 'undefined' || !V4.q || typeof V4.q.stopOwner !== 'function' || typeof S === 'undefined' || !S) return;
   const roles = new Set(GTS3.TrackModel.CANONICAL_ROLES);
   const tracks = Array.isArray(S.v3tracks) ? S.v3tracks.filter(t => t && roles.has(t.roleId)) : [];
   const anySolo = tracks.some(t => t.mixer && t.mixer.solo);
@@ -169,8 +170,8 @@ function i5Midi13ReconcileOwners() {
       (!anySolo || !!(track.mixer && track.mixer.solo));
     const signature = JSON.stringify([midi.enabled === true, midi.port || '', Number(midi.channel) || 1]);
     const previous = I5_MIDI13_OWNER_STATE.get(owner);
-    if (previous && (previous.signature !== signature || (previous.active && !active))) V4.q.stopOwner(owner);
-    I5_MIDI13_OWNER_STATE.set(owner, { active, signature });
+    if (previous && (previous.track !== track || previous.signature !== signature || (previous.active && !active))) V4.q.stopOwner(owner);
+    I5_MIDI13_OWNER_STATE.set(owner, { active, signature, track });
   });
   for (const owner of I5_MIDI13_OWNER_STATE.keys()) {
     if (live.has(owner)) continue;
@@ -178,6 +179,8 @@ function i5Midi13ReconcileOwners() {
     I5_MIDI13_OWNER_STATE.delete(owner);
   }
 }
+// Réconciliation indépendante du transport : mute/solo/disable/route/suppression restent actifs à l'arrêt.
+setInterval(i5Midi13ReconcileOwners, 25);
 
 /* Macros « Son de l'écoute » : volume global et overlays instrumentaux appliqués séparément. */
 const I5_PREVIEW_IDS = [['acid.cut', 'cut', 0.5], ['acid.res', 'res', 0.55], ['lead.dly', 'dly', 0.25]];
