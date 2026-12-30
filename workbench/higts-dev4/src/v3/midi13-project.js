@@ -82,6 +82,7 @@ GTS3.Midi13Project = (() => {
     const result = build(S, Object.assign({}, options, { preserveExisting:true }));
     S.v3tracks = result.tracks;
     S.genVersion = 3;
+    S.midi13 = GTS3.sanitizeMidi13Mode({mode:'midi13',styleId:result.report.styleId});
     if (GTS3.dna && !S.dna) S.dna = GTS3.dna.sanitize(null, []);
     return result.report;
   }
@@ -93,6 +94,7 @@ GTS3.Midi13Project = (() => {
     if (!current.some(t => t && ROLES.includes(t.roleId))) {
       S.v3tracks = all.tracks;
       S.genVersion = 3;
+      S.midi13 = GTS3.sanitizeMidi13Mode({mode:'midi13',styleId:(options&&options.styleId)||S.style});
       if (GTS3.dna && !S.dna) S.dna = GTS3.dna.sanitize(null, []);
       return { roleId, trackCount:S.v3tracks.length, initialized:true };
     }
@@ -105,6 +107,7 @@ GTS3.Midi13Project = (() => {
     if (!clean.ok) throw new TypeError(clean.error);
     S.v3tracks = clean.tracks;
     S.genVersion = 3;
+    S.midi13 = GTS3.sanitizeMidi13Mode({mode:'midi13',styleId:(options&&options.styleId)||S.style});
     if (GTS3.dna && !S.dna) S.dna = GTS3.dna.sanitize(null, []);
     return { roleId, trackCount:S.v3tracks.length };
   }

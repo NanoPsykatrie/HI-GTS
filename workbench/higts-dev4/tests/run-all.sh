@@ -85,6 +85,7 @@ if node -e "require('playwright')" 2>/dev/null; then
   run v3-browser-dev3  node tests/v3/test-browser-dev3.js
   run v3-browser-midi13-live-scheduler node tests/v3/test-browser-midi13-live-scheduler.js
   run v3-browser-midi13-routing node tests/v3/test-browser-midi13-routing.js
+  run v3-browser-midi13-mode-persistence node tests/v3/test-browser-midi13-mode-persistence.js
   run v3-browser-midi13-dispatch node tests/v3/test-browser-midi13-dispatch.js
   run v3-browser-drum-routing node tests/v3/test-browser-drum-routing.js
   run v3-c-harness     node tests/v3/test-c-harness.js

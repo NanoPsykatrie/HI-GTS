@@ -6,8 +6,10 @@
    - P0/P1 : S.v3instances (descripteurs d'instances d'instruments) est valide par GTS3.InstanceModel et lie a S.v3tracks
      (v3tracks[].instrumentId === instanceId). Les noeuds audio et voix ne sont JAMAIS serialises. */
 function gtsInstanceSchema() { return GTS3.synth && GTS3.synth.BYID ? GTS3.synth.BYID : null; }
+GTS3.sanitizeMidi13Mode = function(raw, legacy) { const o=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{}; return {mode:o.mode==='midi13'||o.mode==='v2'?o.mode:(legacy==='midi13'?'midi13':'v2'),styleId:['acid','hardtek','tribe','core'].includes(o.styleId)?o.styleId:'acid'}; };
 GTS3.toProject = function (S) {
   const o = GTS3.util.deep(S);
+  o.midi13 = GTS3.sanitizeMidi13Mode(S.midi13, S.genVersion===3?'midi13':'v2');
   if (S.v3midi) o.v3midi = GTS3.midi.sanitizeConf(S.v3midi, []);
   if (S.v3ghi) o.v3ghi = GTS3.GHIConfig.sane(S.v3ghi);
   let tracksForBind = null;
@@ -47,7 +49,7 @@ GTS3.canonicalProjectJSON = function (S) {
 };
 GTS3.exportV2 = function (S) {
   const o = GTS3.util.deep(S);
-  delete o.genVersion; delete o.dna; delete o.v3; delete o.v3midi; delete o.v3ghi; delete o.v3tracks; delete o.v3instances; o.v = 2;
+  delete o.genVersion; delete o.dna; delete o.v3; delete o.v3midi; delete o.v3ghi; delete o.v3tracks; delete o.v3instances; delete o.midi13; o.v = 2;
   return o;
 };
 /* sanitizeProject(o) -> {ok, error, state, notes, isV3}  - enveloppe de sanitizeState V2 (qui reste inchangee). */
@@ -69,11 +71,12 @@ GTS3.sanitizeProject = function (o) {
   };
   if (!wantsV3) {
     if ((o.genVersion === undefined || o.genVersion === 2) &&
-        (o.dna !== undefined || o.v3midi !== undefined || o.v3ghi !== undefined || o.v3tracks !== undefined || o.v3instances !== undefined)) {
-      const c = GTS3.util.deep(o), dna = c.dna, mc = c.v3midi, gc = c.v3ghi, tm = c.v3tracks, ins = c.v3instances;
-      delete c.dna; delete c.genVersion; delete c.v3midi; delete c.v3ghi; delete c.v3tracks; delete c.v3instances;
+        (o.dna !== undefined || o.v3midi !== undefined || o.v3ghi !== undefined || o.v3tracks !== undefined || o.v3instances !== undefined || o.midi13 !== undefined)) {
+      const c = GTS3.util.deep(o), dna = c.dna, mc = c.v3midi, gc = c.v3ghi, tm = c.v3tracks, ins = c.v3instances, mode = c.midi13;
+      delete c.dna; delete c.genVersion; delete c.v3midi; delete c.v3ghi; delete c.v3tracks; delete c.v3instances; delete c.midi13;
       const r = V.sanitizeState(c); if (!r.ok) return r;
       if (o.genVersion === 2) r.state.genVersion = 2;
+      if (mode !== undefined) r.state.midi13 = GTS3.sanitizeMidi13Mode(mode, 'v2');
       if (dna !== undefined) r.state.dna = GTS3.dna.sanitize(dna, r.notes);
       if (mc !== undefined) r.state.v3midi = GTS3.midi.sanitizeConf(mc, r.notes);
       if (gc !== undefined) r.state.v3ghi = GTS3.GHIConfig.sane(gc);
@@ -88,10 +91,10 @@ GTS3.sanitizeProject = function (o) {
       }
       r.isV3 = false; return r;
     }
-    const r = V.sanitizeState(o); r.isV3 = false; return r;
+    const r = V.sanitizeState(o); if(r.ok && o.midi13 !== undefined) r.state.midi13=GTS3.sanitizeMidi13Mode(o.midi13,'v2'); r.isV3 = false; return r;
   }
-  const copy = GTS3.util.deep(o), dna = copy.dna, mconf = copy.v3midi, ghc = copy.v3ghi, tm = copy.v3tracks, ins = copy.v3instances;
-  delete copy.dna; delete copy.genVersion; delete copy.v3; delete copy.v3midi; delete copy.v3ghi; delete copy.v3tracks; delete copy.v3instances;
+  const copy = GTS3.util.deep(o), dna = copy.dna, mconf = copy.v3midi, ghc = copy.v3ghi, tm = copy.v3tracks, ins = copy.v3instances, mode = copy.midi13;
+  delete copy.dna; delete copy.genVersion; delete copy.v3; delete copy.v3midi; delete copy.v3ghi; delete copy.v3tracks; delete copy.v3instances; delete copy.midi13;
   copy.v = 2;
   const r = V.sanitizeState(copy);
   if (!r.ok) return r;
@@ -110,6 +113,7 @@ GTS3.sanitizeProject = function (o) {
     if (!ir.ok) return { ok: false, error: ir.error, notes };
   }
   r.state.genVersion = 3;
+  r.state.midi13 = GTS3.sanitizeMidi13Mode(mode,'midi13');
   r.notes = notes; r.isV3 = true;
   return r;
 };

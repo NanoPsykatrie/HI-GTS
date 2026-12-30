@@ -12,6 +12,9 @@ function h(tag,props,...kids){
   return e;
 }
 function changed(){if(typeof updCycle==='function')updCycle();clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('pgl1',GTS3.canonicalProjectJSON(S));}catch(e){if(typeof msg==='function')msg('Sauvegarde automatique impossible : '+(e&&e.message?e.message:'erreur de sérialisation')+'.');}},400);} /* V3: persistance canonique du projet et diagnostic d'échec */
+function flushProjectSave(){clearTimeout(saveT);saveT=null;try{localStorage.setItem('pgl1',GTS3.canonicalProjectJSON(S));return true;}catch(e){if(typeof msg==='function')msg('Sauvegarde immédiate impossible : '+(e&&e.message?e.message:'erreur de sérialisation')+'.');return false;}} /*V3*/
+window.addEventListener('pagehide',flushProjectSave); /*V3*/
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushProjectSave();}); /*V3*/
 const cols=()=>$('seq').clientWidth>=700?16:8;
 const mutAmt=()=>+$('muta').value/100;
 /* v2 : annuler / rétablir (40 niveaux) — instantanés JSON complets de S ; vidés par un nouveau geste. */
