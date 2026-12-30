@@ -66,7 +66,7 @@ const FAKE = () => {
   ok(ons(A).length > 3 && ons(A).every(x => x.d[0] === 0x90), 'ACID → SynthA : notes sur le canal 1 (0x90) (' + ons(A).length + ')');
   ok(!A.some(x => x.d[0] === 0xF8 || x.d[0] === 0xFA), 'mode interne : aucun temps réel émis malgré le routage');
   ok(ons(B).length === offs(B).length - 0 || offs(B).length >= ons(B).length, 'chaque Note-On de SynthB a son Note-Off après l\'arrêt (' + ons(B).length + ' / ' + offs(B).length + ')');
-  ok(B.filter(x => (x.d[0] & 0xF0) === 0xB0 && x.d[1] === 123).length === 16, 'arrêt : CC123 sur 16 canaux envoyé aux ports qui ont reçu des notes');
+  ok(B.filter(x => (x.d[0] & 0xF0) === 0xB0 && x.d[1] === 123).length === 0, 'arrêt : aucun CC123 global sur un port MIDI partagé');
   /* Contre-audit : un Note-On déjà confié au port avec un horodatage FUTUR (≤ 60 ms) joue après un Note-Off immédiat → note bloquée.
      Modèle Web MIDI : les messages sont joués dans l'ordre de leur heure effective (ts si futur, sinon l'instant d'envoi), à égalité dans l'ordre d'envoi. */
   const held = arr => { const ev2 = arr.map((x, i) => ({ t: (x.ts !== undefined && x.ts > x.at) ? x.ts : x.at, i, d: x.d })).sort((a, b) => a.t - b.t || a.i - b.i), on = new Set();
