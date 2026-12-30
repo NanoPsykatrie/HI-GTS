@@ -834,3 +834,43 @@ The most recent conversation-based summary had underemphasized PRs #108–#110. 
 - Audio: browser RMS test is planned as software signal evidence only. No human listening or hardware MIDI proof.
 - Scope remains only ACID 1/2. The other 11 canonical roles still do not have independent role-appropriate production engines.
 - No merge, baseline promotion, tag, release or trial ZIP authorized.
+
+
+## 20. P1-A hostile audit — source findings and test repair (2026-12-30)
+
+**Audit snapshot remains immutable:** `96a386f541691805b4b1cf2ec80dad627e7c62af`. Grok and DeepSeek missions are scoped to this exact tree; do not silently substitute the moving PR HEAD.
+
+**PR #121 current state:**
+- Draft, open, unmerged: https://github.com/NanoPsykatrie/HI-GTS/pull/121
+- Branch: `feat/p1-midi13-independent-instrument-runtime-2026-12-30`
+- Base: `fix/p0-explicit-v2-midi13-mode-2026-12-30`, base SHA `88f4adfca5d332ec9e21e694d5c841e761b0cba3`
+- Current HEAD after test-only follow-ups: `453bd508ba7dcbee7c5ebefd6acf89de355b78c9`
+- Follow-up commit `77927e158e128a6d88b8a1e7d825099a6b25e624`: corrected obsolete Dual Acid browser button selector.
+- Follow-up commit `453bd508ba7dcbee7c5ebefd6acf89de355b78c9`: changed browser analyzer setup from `manager.list()` summaries to `manager.get(instanceId)` full hosts; added assertions for per-engine state and Acid filter/envelope node identity; labels RMS as signal-presence evidence, not anti-cross-talk proof.
+- Original SHA `96a386f` remains present and is still the exact audit target; the two follow-up commits do not alter its contents.
+
+**Original CI evidence on the audit snapshot:**
+- Run `52827183548`, job `163527533098`: FAILURE, exit code 2.
+- `v3-browser-dual-acid`: obsolete button selector timed out.
+- `v3-browser-midi13-acid-runtime`: test attempted `gainNode.connect()` on objects from `manager.list()`; `list()` intentionally returns reduced summaries without `engine` or `gainNode`. The test crashed before RMS sampling.
+- Before the analyzer crash, seven browser assertions passed: canonical MIDI13 Acid initialization; two descriptor bindings; save/reload binding persistence; live hydration of both canonical roles; distinct engine/output objects; scheduler dispatch to both instances; zero Acid double-dispatches into the legacy shared engine.
+- Therefore no RMS value was produced on `96a386f`; do not cite RMS as evidence for that SHA.
+
+**Source-level DSP audit observations (not yet a signal measurement):**
+- Actual engine source is `workbench/higts-dev4/src/synth3.js`, not the checked-in generated `index.html`. CI's `tests/run-all.sh` runs `node build.js` before browser tests, so the generated page is rebuilt from source.
+- `GTS3.synth.create(ac)` allocates `P`, `state`, `PREVIEW`, noise buffer, master graph, strips, Acid voice closure `A`, oscillators, filters, envelopes and output nodes inside each call's local `create()` scope.
+- `src/ui7-dual-acid.js` supplies `createEngine: ctx => GTS3.synth.create(ctx)`; the factory calls it once per instance.
+- `src/v3/instrument-factory.js` creates a local adapter per host. For canonical roles it maps the DSP-facing event `id` to legacy `acid`, while the registry retains canonical `roleId`, `instrumentId` and `trackId`. In the inspected engine, `trigger()` selects its own closure-local Acid voice when `event.id === 'acid'`. Thus the remap alone does not demonstrate a shared DSP voice; actual cross-talk still needs adversarial testing.
+- New browser assertion uses `engine.state`, `engine.P`, and `_acidNodes()` references for distinct per-instance DSP state/filter nodes. This is structural runtime evidence, not yet proof that opposing parameter changes leave the other rendered waveform invariant.
+
+**Lifecycle risks found in source review; failure paths not yet reproduced:**
+- `createAcidRuntimeManager.hydrate()` publishes the staged runtime, then retires the previous runtime. If retirement fails, it returns `ok: true` with `cleanup.status: 'pending'`.
+- `src/ui7-dual-acid.js:v3DualHydrate()` sets `V3DUAL.ready` from `result.ok` and host count but does not inspect `result.cleanup.status`; no call to `retryCleanup()` was found in the UI module. A failed retirement could leave an old runtime pending while the new runtime is reported ready.
+- Public factory/manager `disposeInstance()` uses legacy `registry.unregister()`. In `src/v3/instrument-registry.js`, that method catches and reports target.dispose errors but deletes the registry entry regardless. The factory then removes the host. The detailed retryable path exists, but the public single-instance method does not use it.
+- `unregisterDetailed()` returns `alreadyRemoved: true` if the registry entry is absent; the factory's detailed disposal currently treats that as registry cleanup complete without an explicit fallback `engine.dispose()`. This deserves a failure-injection test.
+- Required adversarial tests: intentional shared-state mock; real OfflineAudioContext waveform invariance under opposing Acid 2 changes; Note-Off A/B and AllNotesOff isolation; dispose A while B plays; failed second-engine creation preserves old runtime; failed old-runtime retirement is surfaced/retried; registry-entry-missing disposal does not leak the engine.
+
+**Follow-up CI:**
+- Run `52833728465`, job `163549696405`, for current HEAD `453bd508...`: IN_PROGRESS at last check (integrated regression step running). No new CI result is established yet.
+
+**Status:** P1-A remains NOT VALIDATED as an independent audio milestone. Do not merge, promote baseline, release, package a ZIP, or request hardware retest. Browser/OfflineAudioContext evidence is not human listening or hardware MIDI proof.
