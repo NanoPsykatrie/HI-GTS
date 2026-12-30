@@ -83,9 +83,36 @@ const failed = manager.hydrate([
 ok(!failed.ok && manager.list().map(x => x.instanceId).join(',') === before,
   'un projet invalide échoue sans remplacer le runtime actif');
 
+const canonicalTracks = [
+  Object.assign(track('track-acid-1', 'acid-1', 47), { roleId: 'acid_1' }),
+  Object.assign(track('track-acid-2', 'acid-2', 54), { roleId: 'acid_2' })
+];
+const canonicalInstances = [
+  { instanceId: 'acid-1', engineId: 'gts-synth', params: { 'acid.cut': 0.68 } },
+  { instanceId: 'acid-2', engineId: 'gts-synth', params: { 'acid.cut': 0.32 } }
+];
+const canonicalHydrated = manager.hydrate(canonicalInstances, canonicalTracks);
+ok(canonicalHydrated.ok && manager.list().length === 2 &&
+  manager.get('acid-1').roleId === 'acid_1' && manager.get('acid-2').roleId === 'acid_2',
+  'hydratation des deux rôles canoniques ACID 1/2');
+ok(manager.get('acid-1').engine !== manager.get('acid-2').engine &&
+  manager.get('acid-1').gainNode !== manager.get('acid-2').gainNode,
+  'ACID 1 et ACID 2 possèdent des moteurs et sorties distincts');
+manager.current.processTick(state, 0, 5, 0.1, 123);
+ok(manager.get('acid-1').engine.calls.length === 1 && manager.get('acid-2').engine.calls.length === 1 &&
+  manager.get('acid-1').engine.calls[0].event.roleId === 'acid_1' &&
+  manager.get('acid-2').engine.calls[0].event.roleId === 'acid_2' &&
+  manager.get('acid-1').engine.calls[0].event.id === 'acid' &&
+  manager.get('acid-2').engine.calls[0].event.id === 'acid',
+  'les événements du scheduler sont dispatchés vers le propriétaire canonique exact');
+ok(manager.setParam('acid-1', 'acid.cut', 0.91) &&
+  manager.get('acid-1').engine.getParams()['acid.cut'] === 0.91 &&
+  manager.get('acid-2').engine.getParams()['acid.cut'] === 0.32,
+  'cutoff ACID 1 indépendant du cutoff ACID 2');
+
 manager.dispose();
-ok(manager.disposed && engines[1].disposed,
-  'dispose final libère les instances restantes');
+ok(manager.disposed && engines.slice(-2).every(engine => engine.disposed),
+  'dispose final libère les deux instances canoniques restantes');
 
 console.log('Résumé Dual Acid Runtime : ' + pass + ' réussite(s), ' + fail + ' échec(s)');
 if (fail) process.exit(1);

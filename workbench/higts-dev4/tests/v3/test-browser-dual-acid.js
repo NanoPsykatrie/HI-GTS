@@ -20,7 +20,7 @@ const URL = 'file://' + path.resolve(__dirname, '../..', 'index.html');
     acid.steps.forEach((s, i) => { s.on = i % 2 === 0; s.v = 105; s.l = 1; s.p = 100; });
     changed();
   });
-  await page.locator('#v3dualacid button').filter({ hasText: 'Créer deux Acid indépendants' }).click();
+  await page.locator('#v3dualacid button').filter({ hasText: 'Créer / lier les deux Acid indépendants' }).click();
   await page.evaluate(() => {
     S.v3tracks.forEach((t, i) => {
       t.pattern.steps.forEach((s, n) => {
