@@ -157,7 +157,7 @@ function v3DualRunLegacyWithoutAcidAudio(run) {
   if (!runtime || typeof runtime.processEvents !== 'function') return false;
   const originalProcessEvents = runtime.processEvents;
   runtime.processEvents = function (state, events, ...args) {
-    const audioOnly = Array.isArray(events) ? events.filter(e => e.id !== 'acid') : events;
+    const audioOnly = Array.isArray(events) ? events.filter(e => e.id !== 'acid' && e.roleId !== 'acid_1' && e.roleId !== 'acid_2') : events;
     if (Array.isArray(events) && audioOnly.length === 0) return;
     return originalProcessEvents.call(this, state, audioOnly, ...args);
   };
