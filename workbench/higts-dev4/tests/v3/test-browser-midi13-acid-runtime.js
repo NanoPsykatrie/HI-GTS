@@ -17,6 +17,7 @@ const ok = (value, label) => { if (value) { pass++; console.log('ok     ' + labe
   await page.waitForSelector('#i5midi13-init');
   await page.click('#i5m13-mode-midi13');
   await page.click('#i5midi13-init');
+  await page.waitForSelector('#v3dualacid');
   const initialized = await page.evaluate(() => ({
     roles: S.v3tracks.filter(track => ['acid_1', 'acid_2'].includes(track.roleId)).map(track => track.roleId),
     instancesBefore: (S.v3instances || []).length
@@ -71,6 +72,24 @@ const ok = (value, label) => { if (value) { pass++; console.log('ok     ' + labe
   ok(runtime.distinct, 'moteurs et sorties Audio distincts pour Acid 1 et Acid 2');
   ok(runtime.dispatches.length === 2 && runtime.dispatches.every(count => count > 0),
     'le scheduler existant envoie des événements aux deux instances');
+
+  await page.evaluate(() => {
+    window.__acidAnalyzers = V3DUAL.manager.list().map(host => {
+      const analyser = ac.createAnalyser();
+      analyser.fftSize = 2048;
+      host.gainNode.connect(analyser);
+      return analyser;
+    });
+  });
+  await page.waitForTimeout(250);
+  const rms = await page.evaluate(() => window.__acidAnalyzers.map(analyser => {
+    const data = new Float32Array(analyser.fftSize);
+    analyser.getFloatTimeDomainData(data);
+    return Math.sqrt(data.reduce((sum, value) => sum + value * value, 0) / data.length);
+  }));
+  ok(rms.length === 2 && rms.every(value => Number.isFinite(value) && value > 1e-5),
+    'les deux sorties Acid canoniques produisent un signal logiciel mesurable (RMS ' +
+      rms.map(value => value.toExponential(2)).join(' / ') + ')');
 
   const paramIsolation = await page.evaluate(() => {
     const a = V3DUAL.manager.get('midi13-instrument-acid_1');
