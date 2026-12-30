@@ -9,6 +9,7 @@ const ok=(v,s)=>{if(v){pass++;console.log('ok   ',s);}else{fail++;console.error(
 const S=E.newState(), legacy=JSON.stringify(S.tracks);
 const report=P.apply(S,{styleId:'acid',bpm:147,seed:812,length:32});
 ok(report.roleCount===13&&S.v3tracks.length===13,'initialise les 13 pistes canoniques');
+ok(report.bpm===143,'le BPM rapporté est le BPM réellement appliqué après clamp Acid Tekno (147 → 143)');
 ok(S.v3tracks.map(t=>t.roleId).join()===roles.join(),'respecte exactement l’ordre MIDI13 canonique');
 ok(S.v3tracks.every((t,i)=>t.trackId&&t.instrumentId&&t.pattern.steps.length===32&&t.midi.channel===i+1),'identités, patterns 32 pas et canaux par défaut indépendants');
 ok(S.v3tracks.every(t=>t.pattern.steps.some(s=>s.on)),'chaque piste reçoit une phrase non vide pour le preset de test');

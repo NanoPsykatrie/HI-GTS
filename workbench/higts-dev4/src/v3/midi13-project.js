@@ -73,7 +73,7 @@ GTS3.Midi13Project = (() => {
   function generatedBpm(value, styleId) {
     const style = GTS3.Midi13Generators.STYLES[styleId] || GTS3.Midi13Generators.STYLES.acid;
     const n = Number(value);
-    return Math.max(60,Math.min(240,Number.isFinite(n)?n:style.bpm));
+    return Math.max(style.minBpm,Math.min(style.maxBpm,Number.isFinite(n)?n:style.bpm));
   }
 
   /* apply() = initialisation : ne régénère jamais une piste canonique déjà présente.

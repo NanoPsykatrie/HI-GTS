@@ -80,6 +80,23 @@ const ok = (v, label) => { if (v) { pass++; console.log('ok     ' + label); } el
     const v2def = run();
     out.v2default = { v2q: v2def.v2q.length, queuedA: v2def.queued.filter(m => m.port === 'PortA' || m.port === 'PortB').length, total: total(v2def) };
     S.v3tracks = savedV3;
+
+    // 7. Le MIDI13 reste actif quand l'audio interne est coupé / en mode V2.
+    const savedInternal = internal, savedSnd = I5.snd;
+    S.v3tracks.forEach(t => { t.midi = { enabled: false, port: '', channel: t.midi.channel }; });
+    tr('kick').midi = { enabled: true, port: 'PortA', channel: 4 };
+    let audioCalls = 0;
+    const runtime = I5.runtime, originalProcess = runtime.processEvents.bind(runtime);
+    runtime.processEvents = function (...args) { audioCalls++; return originalProcess(...args); };
+    internal = false; I5.snd = 'v2';
+    const midiOnly = run();
+    out.audioDisabled = {
+      noteOn: midiOnly.queued.filter(m => (m.bytes[0] & 0xF0) === 0x90 && m.port === 'PortA').length,
+      noteOff: midiOnly.queued.filter(m => (m.bytes[0] & 0xF0) === 0x80 && m.port === 'PortA').length,
+      audioCalls
+    };
+    runtime.processEvents = originalProcess;
+    internal = savedInternal; I5.snd = savedSnd;
     return out;
   });
 
@@ -101,6 +118,8 @@ const ok = (v, label) => { if (v) { pass++; console.log('ok     ' + label); } el
   ok(R.collisionDisabled === 0, 'B13 : kick canonique désactivée malgré une route V2 « kick » => zéro message');
   ok(R.v2route.A === 2 && R.v2route.v2q > 0, 'D1 : V2 avec route V4 « kick » => Note-On/Off sur PortA ; les pistes V2 sans route gardent le port par défaut');
   ok(R.v2default.v2q >= 2 && R.v2default.queuedA === 0, 'D2 : événements V2 sans route : chemin historique V2 (midiOut par défaut)');
+  ok(R.audioDisabled.noteOn === 1 && R.audioDisabled.noteOff === 1 && R.audioDisabled.audioCalls === 0,
+    'P0 : MIDI13 continue vers son port dédié avec internal=false et I5.snd=v2, sans appel du moteur audio');
   ok(errors.length === 0, 'aucune exception JavaScript' + (errors.length ? ' : ' + errors.join(' | ') : ''));
   await browser.close();
   console.log('Résumé MIDI13 routage : ' + pass + ' réussite(s), ' + fail + ' échec(s)');

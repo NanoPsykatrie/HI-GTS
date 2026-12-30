@@ -8,10 +8,10 @@ GTS3.Midi13Generators = (() => {
     'percussion','acid_1','acid_2','lead_1','lead_2'
   ]);
   const STYLES = Object.freeze({
-    acid:    { bpm:147, kick:[0,4,8,12], back:[4,12], scale:[0,1,3,5,7,8,10], swing:.00, hatDiv:2, bassDiv:4, acidDiv:2, leadDiv:4 },
-    hardtek: { bpm:167, kick:[0,3,6,8,11,14], back:[4,12], scale:[0,2,3,5,7,8,10], swing:.00, hatDiv:1, bassDiv:3, acidDiv:3, leadDiv:4 },
-    tribe:   { bpm:163, kick:[0,5,8,13], back:[4,11], scale:[0,1,4,5,7,8,10], swing:.12, hatDiv:2, bassDiv:2, acidDiv:2, leadDiv:3 },
-    core:    { bpm:155, kick:[0,4,7,8,12,15], back:[4,12], scale:[0,1,3,5,6,7,8,10], swing:.04, hatDiv:1, bassDiv:2, acidDiv:2, leadDiv:4 }
+    acid:    { bpm:138, minBpm:133, maxBpm:143, kick:[0,4,8,12], back:[4,12], scale:[0,1,3,5,7,8,10], swing:.00, hatDiv:2, bassDiv:4, acidDiv:2, leadDiv:4 },
+    hardtek: { bpm:170, minBpm:165, maxBpm:175, kick:[0,3,6,8,11,14], back:[4,12], scale:[0,2,3,5,7,8,10], swing:.00, hatDiv:1, bassDiv:3, acidDiv:3, leadDiv:4 },
+    tribe:   { bpm:163, minBpm:155, maxBpm:170, kick:[0,5,8,13], back:[4,11], scale:[0,1,4,5,7,8,10], swing:.12, hatDiv:2, bassDiv:2, acidDiv:2, leadDiv:3 },
+    core:    { bpm:155, minBpm:145, maxBpm:165, kick:[0,4,7,8,12,15], back:[4,12], scale:[0,1,3,5,6,7,8,10], swing:.04, hatDiv:1, bassDiv:2, acidDiv:2, leadDiv:4 }
   });
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
   const finite=(n,d)=>Number.isFinite(Number(n))?Number(n):d;
@@ -27,7 +27,7 @@ GTS3.Midi13Generators = (() => {
     const styleId=x.styleId===undefined||x.styleId===null||x.styleId===''?'acid':x.styleId;
     if(!ROLES.includes(role)) throw new TypeError('MIDI13 roleId inconnu: '+role);
     if(!Object.prototype.hasOwnProperty.call(STYLES,styleId)) throw new TypeError('MIDI13 styleId inconnu: '+styleId);
-    const style=STYLES[styleId], bpm=clamp(finite(x.bpm,style.bpm),60,240);
+    const style=STYLES[styleId], bpm=clamp(finite(x.bpm,style.bpm),style.minBpm,style.maxBpm);
     const length=clamp(Math.round(finite(x.length,16)),1,256);
     const params=x.params&&typeof x.params==='object'?x.params:{};
     // Portée des contrôles : dens pilote la probabilité des rôles qui l'emploient ;
