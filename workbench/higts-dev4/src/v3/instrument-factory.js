@@ -130,7 +130,7 @@ GTS3.createInstrumentFactory = function (options) {
     if (!validId(b.trackId)) throw new TypeError('instance ' + instanceId + ' : trackId requis');
     const trackId = b.trackId.trim();
     const roleId = b.roleId === undefined ? 'acid' : b.roleId;
-    if (roleId !== 'acid') throw new TypeError('instance ' + instanceId + ' : role acid uniquement en P0/P1');
+    if (!['acid', 'acid_1', 'acid_2'].includes(roleId)) throw new TypeError('instance ' + instanceId + ' : rôle Acid P1 attendu (acid, acid_1 ou acid_2)');
     let gain = b.gain === undefined ? 1 : Number(b.gain);
     if (!Number.isFinite(gain)) throw new TypeError('instance ' + instanceId + ' : gain invalide');
     gain = clamp(gain, 0, 4);
