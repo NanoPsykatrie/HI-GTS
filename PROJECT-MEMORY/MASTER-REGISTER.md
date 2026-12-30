@@ -874,3 +874,16 @@ The most recent conversation-based summary had underemphasized PRs #108–#110. 
 - Run `52833728465`, job `163549696405`, for current HEAD `453bd508...`: IN_PROGRESS at last check (integrated regression step running). No new CI result is established yet.
 
 **Status:** P1-A remains NOT VALIDATED as an independent audio milestone. Do not merge, promote baseline, release, package a ZIP, or request hardware retest. Browser/OfflineAudioContext evidence is not human listening or hardware MIDI proof.
+
+
+## 21. P1-A CI repair verified — 2026-12-30
+
+- Current PR #121 HEAD: `453bd508ba7dcbee7c5ebefd6acf89de355b78c9`; base remains P0-A #120 HEAD `88f4adfca5d332ec9e21e694d5c841e761b0cba3`.
+- Follow-up CI run `52833728465`, job `163549696405`: SUCCESS; integrated regression step and package/upload steps all completed successfully.
+- The repaired browser tests pass: `v3-browser-dual-acid` 12/12; `v3-browser-midi13-acid-runtime` 12/12; MIDI13 scheduler 25/25; routing 17/17; mode persistence 9/9; dispatch 34/34. Relevant unit suites: Dual Acid Runtime 17/17; Acid Disposal 18/18; Acid Staging 25/25.
+- The MIDI13 Acid browser test now reaches RMS sampling for both host outputs. It also checks distinct engine/state/filter/envelope object references, dispatch to both instances, no legacy double-dispatch, and cutoff getter isolation. RMS is signal presence only; getter isolation is not waveform invariance or anti-cross-talk evidence.
+- Workflow generated/uploaded P0 preview artifact ID `18274383895`, SHA-256 `a379b52843c28f951dc2cfb2ece8f54cc0d96e5b8b5532bc4aa5fa95d18f758d`. CI artifact only; no release or baseline promotion.
+- PR #121 body updated to record the green run and evidence limits. PR remains Draft/open/unmerged.
+- P1-A remains NOT VALIDATED as an adversarial independent-audio milestone. Still missing: waveform cross-talk invariance under opposing parameter/voice changes; Note-Off/AllNotesOff isolation; intentionally shared-state negative mock; destructive lifecycle and failure-injection/retry tests.
+- Grok/DeepSeek audit consensus: original `96a386f` is test-only as a commit diff; full PR tree includes production code, but the test-only commit alone does not prove P1 integration. Grok and ChatGPT independently inspected `src/synth3.js` and found Acid voice state `A`, parameters `P`, engine state and AudioNodes allocated inside each `GTS3.synth.create()` closure. This is strong structural evidence that `id:'acid'` remapping is local to each engine, not proof of adversarial waveform independence.
+- No merge, baseline promotion, user hardware retest or release authorized.
