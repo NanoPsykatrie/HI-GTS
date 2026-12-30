@@ -15,7 +15,8 @@ GTS3.midi = (function (V, U) {
   function SendQueue(o) {
     this.now = o.now; this.horizon = o.horizonMs === undefined ? 60 : o.horizonMs;
     this.ports = new Map(); this.q = []; this.ledger = []; this.seq = 0; this.adapterIds = new WeakMap(); this.adapterSeq = 0;
-    this.stats = { sent: 0, blocked: 0, deduped: 0, missing: 0, invalid: 0 };
+    this.stats = { sent: 0, blocked: 0, deduped: 0, missing: 0, invalid: 0, sendErrors: 0, noteConflicts: 0 };
+    this.suppressedNotes = new Map();
   }
   SendQueue.prototype.setPort = function (name, out) { const bad = GTS3.ports.validate('midiOut', out); if (bad.length) throw new Error('port « ' + name + ' » invalide : ' + bad.join(', ')); this.ports.set(name, out); };
   SendQueue.prototype.removePort = function (name) {
@@ -51,10 +52,25 @@ GTS3.midi = (function (V, U) {
       if (isRealtime(m.bytes) && !((m.bytes[0] === 0xF8 && c.clock) || (m.bytes[0] !== 0xF8 && c.transport))) { this.stats.blocked++; continue; }
       if ((m.bytes[0] & 0xF0) === 0xB0 && c.cc === false) { this.stats.blocked++; continue; }
       if (((m.bytes[0] & 0xF0) === 0x90 || (m.bytes[0] & 0xF0) === 0x80) && c.note === false) { this.stats.blocked++; continue; }
+      const eventId = m.meta && m.meta.noteId !== undefined && m.meta.noteId !== null ? String(m.meta.noteId) : null;
+      let matchedNote = null;
+      if (isNoteOn(m.bytes)) {
+        const collision = this.ledger.some(x => !x.off && x.adapter === p && x.ch === (m.bytes[0] & 15) && x.note === m.bytes[1]);
+        if (collision) {
+          this.stats.noteConflicts++;
+          if (eventId) this.suppressedNotes.set(eventId, { owner: m.meta && m.meta.owner, port: m.port });
+          continue; // fail closed : un même port/canal/note ne peut avoir deux propriétaires simultanés.
+        }
+      } else if (isNoteOff(m.bytes)) {
+        if (eventId && this.suppressedNotes.has(eventId)) { this.suppressedNotes.delete(eventId); continue; }
+        const owner = m.meta && m.meta.owner !== undefined && m.meta.owner !== null ? m.meta.owner : null;
+        matchedNote = this.ledger.find(x => !x.off && x.adapter === p && x.ch === (m.bytes[0] & 15) && x.note === m.bytes[1] && (eventId ? x.noteId === eventId : x.owner === owner));
+        if (!matchedNote) continue; // ne jamais émettre un Note-Off orphelin qui couperait la note d'une autre piste.
+      }
       try { p.send(m.bytes, m.ts); this.stats.sent++; }
-      catch (err) { this.stats.sendErrors = (this.stats.sendErrors || 0) + 1; continue; }
-      if (isNoteOn(m.bytes)) this.ledger.push({ port: m.port, adapter: p, owner: m.meta && m.meta.owner || null, ch: m.bytes[0] & 15, note: m.bytes[1], on: m.ts, off: false });
-      else if (isNoteOff(m.bytes)) { const owner = m.meta && m.meta.owner !== undefined && m.meta.owner !== null ? m.meta.owner : null; const l = this.ledger.find(x => !x.off && x.adapter === p && x.ch === (m.bytes[0] & 15) && x.note === m.bytes[1] && x.owner === owner); if (l) l.off = true; }
+      catch (err) { this.stats.sendErrors++; continue; }
+      if (isNoteOn(m.bytes)) this.ledger.push({ port: m.port, adapter: p, owner: m.meta && m.meta.owner || null, noteId: eventId, ch: m.bytes[0] & 15, note: m.bytes[1], on: m.ts, off: false });
+      else if (isNoteOff(m.bytes) && matchedNote) matchedNote.off = true;
     }
     if (this.ledger.length > 512) this.ledger = this.ledger.filter(l => !l.off);
     return due.length;
@@ -64,6 +80,7 @@ GTS3.midi = (function (V, U) {
   /* Fermeture ciblée d'un port retiré : ne touche pas aux notes d'autres ports/propriétaires. */
   SendQueue.prototype.stopPort = function (name) {
     this.q = this.q.filter(m => m.port !== name);
+    for (const [id, state] of this.suppressedNotes) if (state.port === name) this.suppressedNotes.delete(id);
     const now = this.now(); let closed = 0;
     this.ledger.forEach(l => {
       if (l.off || l.port !== name) return;
@@ -79,6 +96,7 @@ GTS3.midi = (function (V, U) {
   SendQueue.prototype.stopOwner = function (owner) {
     if (owner === undefined || owner === null) return 0;
     this.q = this.q.filter(m => !(m.meta && m.meta.owner === owner));
+    for (const [id, state] of this.suppressedNotes) if (state.owner === owner) this.suppressedNotes.delete(id);
     const now = this.now(); let closed = 0;
     this.ledger.forEach(l => {
       if (l.off || l.owner !== owner) return;
@@ -90,6 +108,7 @@ GTS3.midi = (function (V, U) {
   };
   SendQueue.prototype.stopAll = function () {
     this.q = [];
+    this.suppressedNotes.clear();
     const now = this.now(); let closed = 0;
     // Stop global : fermer uniquement les notes suivies dans le ledger.
     // Ne pas diffuser CC123 sur les 16 canaux d'un port partagé : cela pourrait
