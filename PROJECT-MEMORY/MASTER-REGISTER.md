@@ -643,3 +643,78 @@ Après le run #143, comparaison directe du fichier `workbench/higts-dev4/src/ui2
 3. Arbitrer le mismatch Évolution : V3 Dual Acid joue base tandis que V2/MIDI joue pattern évolué.
 4. Effectuer test manuel navigateur puis studio ; écouter/mesurer audio et vérifier MIDI matériel séparément.
 5. Pour rendre l'entrée visible sur `main`, Nano devra approuver la PR #76 ; aucun merge n'est autorisé par cette mise à jour.
+
+
+## 15. Consolidation PC / mobile conversations — verified GitHub state (2026-12-30)
+
+**Purpose:** restore continuity after Nano noticed that recent PC and mobile conversations were not all visible together. This section records the recent workstreams that must not be lost. GitHub PRs and exact SHAs remain authoritative; adding conversations to one ChatGPT Project does not automatically merge their histories.
+
+### 15.1 MIDI13 runtime and preview chain — important recovered work
+
+The following PR ancestry was verified through GitHub metadata:
+
+`#105` pure MIDI13 generators @ `d46f30ca54873958ef537fd62b38da8262643990`
+→ `#106` canonical project adapter @ `eb5f3e6d03e580f3f7e82974f0048220eae89c4c`
+→ `#107` generator input contract @ `da9bcc4a6d69df6d7d4ccbc8dceb11af069f2643`
+→ `#108` scheduler runtime bridge @ `d40d79ed5cb4f17f012e200cd26db2e3dd9085f7`
+→ `#109` opt-in live preview / standalone packaging @ `5bdcf677e5d1ce5c63111143410c0c032056f8b7`
+→ `#110` non-destructive initialization, per-track MIDI routing and effective dispatch @ `0d9dff9eb65aa147a28d6bd0941eb2bcf50aa87d`
+→ `#112` adapter identity and owner-aware note cleanup @ `8553a45621225839772814a24a583bc52b19ed29`
+→ `#114` owner/port lifecycle reconciliation @ `98a1b893bdbd040f24e79adb477bedb4a15d6ab1`.
+
+All listed PRs were observed **open, draft, unmerged** at the time of this check. #111 is a parallel documentation contract branch based on #110. #113 is a parallel P2-A baseline fixture branch based on #112; it is not included in #114.
+
+**#108 evidence (PR body reported, GitHub workflow action_required):**
+- Scheduler bridge reads canonical `S.v3tracks` through the existing GTS scheduler; no second scheduler.
+- TrackModel tick events include solo filtering, tick and identities.
+- P0 mappings still use historical voices; no dedicated 13 independent instrument engines.
+- PR body reports unit/integration/Playwright tests and deterministic builds; listening and hardware are not done.
+- GitHub Actions run `52432419466` on #108 head concluded `action_required`; do not call the workflow green.
+
+**#109 evidence (PR body reported, GitHub workflow action_required on corrected head):**
+- Opt-in entry point `?midi13Preview=1`; V2 remains default.
+- Play/Stop use the existing transport; live Chromium test; standalone packaging and human test protocol.
+- PR body reports local suite pass and 20/20 live scheduler assertions, but corrected head workflow `52437526580` concluded `action_required`.
+- Do not claim a current GitHub Actions green run or a published artifact from #109 itself.
+
+**#110 — strongest current hands-on preview artifact recovered:**
+- GitHub Actions run ID `52442301210`, head `0d9dff9eb65aa147a28d6bd0941eb2bcf50aa87d`, completed **success**; job `162228074645` completed success, including integrated regression suite and standalone package upload.
+- PR body reports: full `tests/run-all.sh` 0 failures; `v2-intact` 11/11; DrumKit factory 70/70; MIDI routing 16; dispatch 34; live scheduler 20; deterministic two-build output.
+- Actual workflow artifact inspected: artifact ID `18112066909`, name `hi-gts-midi13-preview-p0-de22ede068ed4cd6afd272cf01e561da5d66de89`, SHA-256 `ccb5b7ca83f90db0daa44f157ca65505eaba796556702afeba3356b94b1e4e07`.
+- Downloaded artifact contained a nested `HI-GTS-MIDI13-PREVIEW-P0.zip`; its manifest identifies Git SHA `0d9dff9`, workflow run `52442301210`, and exact hashes:
+  - `index.html`: `ebb0133e51758faca4e47a98ebe6ec8f9d66f9b4a8fcf5c2205f4b195ae2ac34`
+  - `dist/artifact-fragment.html`: `a8bbf1e0eb22952a81258f025e47374a395dbbbe8136f7c14fb3fcae0fc8e207`
+  - `dist/gts3-engine.js`: `cec7a66a661207b6b6591129fcd4754a06838dd740b99a8068b9d83d8d05f3f4`
+  - test protocol: `5699d05e8ed3f6c6e51ab64ebe69930b4f759829520829920b906283a26f7a51`
+- The ZIP was extracted and its internal manifest checked; the outer ZIP integrity test passed. A flattened convenience ZIP was created locally for Nano at `HI-GTS-MIDI13-PREVIEW-P0-0d9dff9-flat.zip` (SHA-256 `f4d5f098a66963dcb96dc0dc81d23be23b9ab6401e0587cc72527b5247776eeb`). This is a convenience repack of the verified artifact contents, not a new GitHub release or a new build.
+- The human protocol says: serve the extracted directory with `python -m http.server 8000`; open `http://localhost:8000/index.html?midi13Preview=1`; test initialization, Play, Stop, resume, styles, at least 60 seconds listening per style, console and V2 fallback. Without the query parameter, normal V2 is expected.
+- Important limits from the same protocol and PR: MIDI ports tested with mocks only; no L2 measurement, no human listening evidence, no physical hardware MIDI validation. The 13 roles still share provisional historical voice mappings (including Bass→Acid and shared Acid/Lead voices); not 13 independent engines. No SMF export. No visible regenerate button. MIDI13 routing is opt-in and does not fall back to V2 default port.
+
+**#112 / #114 lifecycle work:**
+- #112 preserves adapter identity so Note-Offs return to the exact adapter that received Note-On; adds track-owned note cleanup.
+- #114 adds owner-aware deduplication, strict owner Note-Off matching, port-removal cleanup, and scheduler reconciliation for mute/disable/solo exclusion/track removal/route-channel changes.
+- #114 HEAD `98a1b893bdbd040f24e79adb477bedb4a15d6ab1`; base #112 HEAD `8553a45621225839772814a24a583bc52b19ed29`.
+- PR #114 body reports JS syntax and isolated V8 harness checks, but explicitly says full Node suite, build, browser, CI, hardware MIDI and audio are not validated. GitHub Actions lookup for this exact HEAD returned no workflow runs. No green CI claim.
+- This is a meaningful later source state than the #110 downloadable artifact. The artifact is specifically #110 SHA, not #114. Do not silently substitute one for the other.
+
+### 15.2 Other concurrent workstreams recovered — keep them separate
+
+- **Dual Acid preview controls:** PR #89, branch `fix/acid-preview-contract-a-efface-2026-12-28`, HEAD `1a33567b3a16beddecd4fe14b24d1316352b33cc`, open/draft. Run `52386987900` success on that SHA. PR #90 is stacked on #89 (HEAD `9f300f4f86c8641637f784987a79cec65c7b830e`) and fixes Dual Acid local preview priority; it remains a separate open draft. Do not imply #90's own CI was green without checking its exact SHA.
+- **V2 MIDI isolation:** PR #100 HEAD `9d29c08ac3995e604187a877d2600d9e0a5853ab`; PR #101 adds tests for existing engine and Learn isolation, HEAD `adbe9333b3d5df05b122ed0b5c401632d226f4f3`. Both open/draft.
+- **V2 / MIDI13 canonical track chain:** #102 canonical data contract HEAD `6c50c379770b7887bcfc289595be4f48383073e6`; #103 preview F1/F3 runtime fixes HEAD `ecdbf0d9b7c0dab0ef41f4896930d041f6a25531`; #104 deterministic 13-role generators HEAD `e75ceae45a664d132bbd1d79bb9c3b8535113786). These are separate branch ancestry from the later clean generator chain #105–#110; do not combine without an explicit ancestry/diff review.
+- **#113 P2-A baseline:** 13 roles × 4 styles × 100 seeds = 5,200 MIDI fixtures, 52 role/style configurations; source-blob provenance guard. HEAD `fb408c6b556e517aa269552394f122d593deb534`; run not found; PR explicitly says execution not verified. Comparisons across styles are observational only because style and BPM enter the generator seed.
+- **Dual Acid V2 isolation / F1-F3** remains represented by #94 and #103; preserve these results and limitations rather than assuming the latest MIDI13 chain supersedes them.
+
+### 15.3 Product direction and next engineering increment
+
+- Nano explicitly wants the **13 canonical instrument tracks** to generate instrument- and style-appropriate MIDI phrases with independent track controls and per-track routing to hardware/Ableton.
+- Preserve the existing V2 path and the existing GTS scheduler. Do not recreate the rejected separate “Projet MIDI-first V3 · 13 parties” sequencer panel as a parallel product.
+- The current #110 artifact is the earliest currently verified downloadable MIDI13 preview, not a stable release. The later #114 lifecycle head is newer source code but lacks a current green workflow/artifact.
+- The IGNITE-inspired idea remains a **new feature proposal, not implemented code**: per-track main phrase + variation/Fill, deterministic and role-aware, generated and played through the existing model/transport, persisted and independently testable. Do not add a parallel scheduler. Do not copy AGPL source code; reimplement the functional concept cleanly.
+- Before implementing Fill, inspect current #114 model/generator/scheduler/persistence files and choose a branch with verified ancestry. Tests must prove deterministic generation, per-track isolation, persistence round-trip and correct transport selection. Do not claim audible Fill until browser playback and listening are completed.
+- Near-term user-facing action: Nano can test the #110 artifact package while code work continues. Record the exact tested SHA and distinguish browser listening from MIDI hardware validation.
+- No merges, baseline promotion, tags, or stable release are authorized by this register update.
+
+### 15.4 Governance correction
+
+The most recent conversation-based summary had underemphasized PRs #108–#110. Those are not disposable experiments: #110 contains the current verified preview artifact and successful integrated workflow. Preserve this chain alongside the later lifecycle corrections #112/#114 and the separate Dual Acid/V2 workstreams.
