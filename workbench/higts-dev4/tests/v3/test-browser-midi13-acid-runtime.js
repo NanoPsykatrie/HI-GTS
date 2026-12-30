@@ -43,6 +43,14 @@ const ok = (value, label) => { if (value) { pass++; console.log('ok     ' + labe
     'save/reload canonique conserve les deux liaisons Acid');
 
   await page.evaluate(() => {
+    initAudio();
+    const legacyEngine = i5Engine();
+    window.__legacyAcidDispatches = 0;
+    const originalTrigger = legacyEngine.trigger.bind(legacyEngine);
+    legacyEngine.trigger = function (event, when, duration) {
+      if (event && event.id === 'acid') window.__legacyAcidDispatches++;
+      return originalTrigger(event, when, duration);
+    };
     S.v3tracks.forEach(track => {
       track.enabled = ['acid_1', 'acid_2'].includes(track.roleId);
       track.mixer.mute = false; track.mixer.solo = false;
@@ -72,6 +80,8 @@ const ok = (value, label) => { if (value) { pass++; console.log('ok     ' + labe
   ok(runtime.distinct, 'moteurs et sorties Audio distincts pour Acid 1 et Acid 2');
   ok(runtime.dispatches.length === 2 && runtime.dispatches.every(count => count > 0),
     'le scheduler existant envoie des événements aux deux instances');
+  const legacyAcidDispatches = await page.evaluate(() => window.__legacyAcidDispatches);
+  ok(legacyAcidDispatches === 0, 'aucun doublon Acid ne passe par le moteur legacy partagé');
 
   await page.evaluate(() => {
     window.__acidAnalyzers = V3DUAL.manager.list().map(host => {
