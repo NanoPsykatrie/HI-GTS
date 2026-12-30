@@ -3,6 +3,35 @@
    Les autres rôles restent sur le chemin V2/GTS Synth existant. */
 const V3DUAL = { manager: null, dirty: true, ready: false, panel: null, error: null, pending: new Map(), frame: 0, previewWinners: new Set(), previewLast: {} };
 
+/* P0-D1 — isolation V2 / MIDI13.
+   Les pistes canoniques acid_1 / acid_2 (et leurs instances) ne sont exécutées que si le mode explicite
+   du projet est MIDI13 (S.midi13.mode === 'midi13', cf. P0-A). En mode V2 elles restent dans S.v3tracks /
+   S.v3instances (sauvegardées, jamais supprimées) mais ne sont pas hydratées : aucun moteur, aucun trigger.
+   Le Dual Acid historique (rôle 'acid') n'est pas concerné. */
+const V3DUAL_CANONICAL_ACID = ['acid_1', 'acid_2'];
+function v3DualMode() { return S && S.midi13 && S.midi13.mode === 'midi13' ? 'midi13' : 'v2'; }
+function v3DualRuntimeTracks() {
+  const tracks = S && Array.isArray(S.v3tracks) ? S.v3tracks : [];
+  return v3DualMode() === 'midi13' ? tracks : tracks.filter(t => !(t && V3DUAL_CANONICAL_ACID.includes(t.roleId)));
+}
+function v3DualHasEligibleBinding() {
+  const ids = new Set((S && Array.isArray(S.v3instances) ? S.v3instances : []).map(i => i && i.instanceId));
+  return v3DualRuntimeTracks().some(t => t && ids.has(t.instrumentId));
+}
+function v3DualPanic() {
+  try {
+    const registry = V3DUAL.manager && V3DUAL.manager.current && V3DUAL.manager.current.registry;
+    if (registry) registry.allNotesOff();
+  } catch (e) { /* le runtime est de toute façon retiré par la ré-hydratation */ }
+}
+/* Appelé par le sélecteur de mode (ui5) : ferme les notes, puis neutralise (V2) ou reconstruit (MIDI13) le runtime. */
+function v3DualOnModeChange() {
+  v3DualPanic();
+  V3DUAL.dirty = true;
+  if (ac && V3DUAL.manager) v3DualHydrate();
+  v3DualRender();
+}
+
 function v3DualManager() {
   if (!ac) initAudio();
   if (!V3DUAL.manager || V3DUAL.manager.disposed) {
@@ -19,7 +48,7 @@ function v3DualManager() {
 function v3DualHydrate() {
   if (!S) return false;
   const instances = Array.isArray(S.v3instances) ? S.v3instances : [];
-  const tracks = Array.isArray(S.v3tracks) ? S.v3tracks : [];
+  const tracks = v3DualRuntimeTracks();
   if (!instances.length && !tracks.length) {
     if (V3DUAL.manager && V3DUAL.manager.current) {
       const empty = V3DUAL.manager.hydrate([], []);
@@ -33,6 +62,7 @@ function v3DualHydrate() {
     const m = v3DualManager();
     const result = m.hydrate(instances, tracks);
     V3DUAL.dirty = !result.ok;
+    if (result.ok) V3DUAL.modeKey = v3DualMode();
     V3DUAL.ready = !!result.ok && !!m.current && m.current.hostCount > 0;
     V3DUAL.error = result.ok ? null : result.error;
     if (result.ok) { v3DualApplyPreviewFx(); v3DualRender(); }
@@ -171,7 +201,8 @@ scheduleTick = function (tk, t0) {
   if (!internal || !ac || (typeof I5 !== 'undefined' && I5.snd !== 'gts') || !S || !Array.isArray(S.v3instances) || !S.v3instances.length) {
     return v3DualPreviousScheduleTick(tk, t0);
   }
-  if (V3DUAL.dirty || !V3DUAL.ready) v3DualHydrate();
+  if (V3DUAL.modeKey !== undefined && V3DUAL.modeKey !== v3DualMode()) { v3DualPanic(); V3DUAL.dirty = true; } // bascule de mode sans passer par le sélecteur (import, undo)
+  if (V3DUAL.dirty || (!V3DUAL.ready && v3DualHasEligibleBinding())) v3DualHydrate();
   const useV3 = v3DualHasAcid();
   if (!useV3) return v3DualPreviousScheduleTick(tk, t0);
 

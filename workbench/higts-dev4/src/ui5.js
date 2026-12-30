@@ -505,6 +505,7 @@ function i5Midi13PreviewMount() {
     if(playing) { stopPlay(); clearPlayhead(); }
     if(mode==='midi13') { if(!Array.isArray(S.v3tracks)||!GTS3.TrackModel.CANONICAL_ROLES.every(r=>S.v3tracks.some(t=>t.roleId===r))) GTS3.Midi13Project.apply(S,readOptions()); S.midi13=GTS3.sanitizeMidi13Mode({mode:'midi13',styleId:currentStyle()}); S.genVersion=3; }
     else { S.midi13=GTS3.sanitizeMidi13Mode({mode:'v2',styleId:currentStyle()}); S.genVersion=2; }
+    if(typeof v3DualOnModeChange==='function') v3DualOnModeChange(); // runtime Dual Acid canonique : neutralisé en V2, reconstruit en MIDI13
     persist(); render();
   };
   const render = () => {
