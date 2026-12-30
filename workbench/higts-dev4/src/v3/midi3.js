@@ -106,8 +106,8 @@ GTS3.midi = (function (V, U) {
     const now = this.now(); let closed = 0;
     this.ledger.forEach(l => {
       if (l.off || l.owner !== owner) return;
-      try { if (l.on > now) l.adapter.send([0x80 | l.ch, l.note, 0], l.on); else l.adapter.send([0x80 | l.ch, l.note, 0]); l.off = true; closed++; }
-      catch (err) { this.stats.sendErrors = (this.stats.sendErrors || 0) + 1; }
+      try { if (l.on > now) l.adapter.send([0x80 | l.ch, l.note, 0], l.on); else l.adapter.send([0x80 | l.ch, l.note, 0]); l.off = true; l.unresolved = false; closed++; }
+      catch (err) { this.stats.sendErrors++; l.unresolved = true; }
     });
     this.ledger = this.ledger.filter(l => !l.off);
     return closed;
@@ -124,8 +124,8 @@ GTS3.midi = (function (V, U) {
       try {
         if (l.on > now) l.adapter.send([0x80 | l.ch, l.note, 0], l.on);
         else l.adapter.send([0x80 | l.ch, l.note, 0]);
-        l.off = true; closed++;
-      } catch (err) { this.stats.sendErrors = (this.stats.sendErrors || 0) + 1; }
+        l.off = true; l.unresolved = false; closed++;
+      } catch (err) { this.stats.sendErrors++; l.unresolved = true; }
     });
     this.ledger = this.ledger.filter(l => !l.off);
     return closed;
