@@ -46,6 +46,7 @@ on:
       - fix/midi13-lifecycle-hardening-2026-12-30
       - feat/drum-engines-mobile-efficiency-2026-12-25
       - fix/p0-explicit-v2-midi13-mode-2026-12-30
+      - fix/p0-d1-v2-midi13-isolation-2026-12-30
     paths:
       - 'workbench/higts-dev4/**'
       - 'build.js'
