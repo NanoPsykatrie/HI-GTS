@@ -166,7 +166,22 @@ GTS3.createInstrumentFactory = function (options) {
       engine.out.connect(gainNode);
       gainNode.connect(output);
       steps.push('outputs-connected');
-      registry.register({ instrumentId: instanceId, trackId, roles: [roleId], audio: engine, owned: true });
+      /* Le moteur GTS Synth expose une seule voix Acid sous l'identifiant legacy "acid".
+         L'identité canonique reste intacte dans le registre ; seule l'interface DSP reçoit
+         un alias local à cette instance pour déclencher la bonne voix. */
+      const audioAdapter = {
+        trigger(event, at, duration) {
+          const routedEvent = roleId === 'acid_1' || roleId === 'acid_2'
+            ? Object.assign({}, event, { id: 'acid' })
+            : event;
+          return engine.trigger(routedEvent, at, duration);
+        },
+        allNotesOff(at) {
+          if (typeof engine.allNotesOff === 'function') return engine.allNotesOff(at);
+        },
+        dispose(at) { return engine.dispose(at); }
+      };
+      registry.register({ instrumentId: instanceId, trackId, roles: [roleId], audio: audioAdapter, owned: true });
       registered = true;
       steps.push('registered');
       const host = {
