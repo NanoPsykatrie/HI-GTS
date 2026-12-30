@@ -133,7 +133,7 @@ function midiStopAll(){
       l.offSent=true;
     }catch(e){l.stopError=true;}
   }
-  midiLedger=midiLedger.filter(l=>!l.offSent);
+  midiLedger=midiLedger.filter(l=>l.onSent&&!l.offSent);
 }
 /* v2 : l'état d'évolution PS est créé à chaque Lecture (copie des pistes ; S n'est jamais modifié) et les
    événements viennent de tickEvents(), la MÊME fonction que l'export : ce qu'on entend = ce qu'on exporte. */
