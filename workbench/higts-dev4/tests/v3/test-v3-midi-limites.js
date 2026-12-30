@@ -75,10 +75,10 @@ console.log('== L3 ordre des messages de même horodatage (arrêt) — inchangé
 }
 console.log('== L3b non-interférence V2/V3 et réconciliation hors transport');
 {
-  const audio = SRC('audio.js'), ui5 = SRC('ui5.js');
-  const stop = audio.slice(audio.indexOf('function midiStopAll()'), audio.indexOf('/* v2 :'));
-  ok(stop.length > 0 && !/\.clear\s*\(/.test(stop) && !/out\.send\(\[0xB0/.test(stop), 'Stop V2 : aucun clear() ni CC123 global sur la sortie partagée');
-  ok(/adapter:midiOut/.test(audio) && /m\.led\.adapter/.test(audio) && /const out=l\.adapter/.test(stop), 'V2 : chaque note conserve l’adaptateur d’origine jusqu’au Note-Off');
+  const audio = SRC('audio.js'), ui4 = SRC('ui4.js'), ui5 = SRC('ui5.js');
+  const stop = ui4.slice(ui4.indexOf('function v4StopLegacyWithoutGlobalPanic()'), ui4.indexOf('stopPlay = function ()'));
+  ok(stop.length > 0 && /bytes\[1\] === 123/.test(stop) && /midiOut = \{/.test(stop), 'Stop V3 : le wrapper masque les CC123 globaux sans modifier audio.js');
+  ok(/function midiStopAll\(\)/.test(audio), 'V2 : fonction historique préservée dans audio.js (contrôle SHA par test-v2-intact)');
   ok(/setInterval\(i5Midi13ReconcileOwners, 25\)/.test(ui5), 'MIDI13 : réconciliation indépendante du scheduler, y compris transport arrêté');
   ok(/previous\.track !== track/.test(ui5), 'MIDI13 : remplacement d’objet de piste avec trackId réutilisé détecté');
   ok(/noteId: 'midi13-'/.test(ui5), 'MIDI13 : chaque paire Note-On/Off possède une identité d’événement');
