@@ -751,3 +751,30 @@ The most recent conversation-based summary had underemphasized PRs #108–#110. 
 - P1 acceptance must test (a) unique live engine instance per independent track where required, (b) changing one track's parameters cannot alter another, (c) engine/track identity survives save/reload and rebinds correctly, (d) role-specific sound destination and generator behavior, (e) per-track MIDI routing, and (f) no V2/GHI/Dual Acid regression.
 - Evidence ladder remains: code present → runtime invoked → integration tested → signal measured → human listened / hardware checked. Never collapse these levels.
 - No merge, baseline promotion, tag, release or trial ZIP without Nano's explicit approval.
+
+
+## 17. P0 CI completion and P1 implementation inspection (2026-12-30)
+
+**P0 CI final status — exact HEAD `88f4adfca5d332ec9e21e694d5c841e761b0cba3`:**
+- Push run `52825220680`, job `163520763147`: completed SUCCESS. Integrated regression suite, MIDI13 P0 standalone packaging and artifact upload all succeeded.
+- PR run `52825229065`, job `163520788874`: completed SUCCESS. Integrated regression suite, MIDI13 P0 standalone packaging and artifact upload all succeeded.
+- PR #120 remains Draft and unmerged. This is automated CI validation only; no human listening, audio measurement or physical MIDI hardware validation.
+
+**P1 source inspection at #120 HEAD:**
+- `src/v3/instance-model.js`: `ENGINES` currently contains only `gts-synth`, declared role `acid`; `bind()` rejects any role other than `acid`. One instance is bound to one track.
+- `src/v3/instrument-factory.js`: factory creates only `gts-synth`; create() rejects other engineIds and non-Acid roles. It does support independent hosts, injected engine creation, per-instance gain, registry integration and cleanup retry structures. Factory is not yet a general 13-role engine factory.
+- `src/v3/midi13-project.js`: canonical tracks are generated with role identities and generator data; initial instrument descriptors use `engineId:null`, and generator params are limited to dens/accent/slide. It does not instantiate role-specific engines.
+- `src/v3/serialize.js`: instance descriptors are sanitized and bound during project serialization/hydration, but the model remains Acid-only.
+- `src/ui5.js`: MIDI13 UI currently exposes per-track regenerate, MIDI enable, channel and port. The inspected path does not yet expose a complete per-role instrument parameter surface. Existing MIDI13 audio dispatch still uses legacy shared destinations; do not claim independent engines.
+- These are direct source observations, not runtime/audio proof.
+
+**Recommended P1 implementation sequence:**
+1. Define a narrow role-to-engine capability contract, preserving existing Acid engine compatibility and avoiding a second scheduler.
+2. Extend InstanceModel sanitization/binding to supported role-specific engine definitions; reject invalid role/engine combinations explicitly.
+3. Extend factory creation/reconciliation so canonical tracks create, update and dispose their own engine hosts with isolated params and outputs.
+4. Add an explicit MIDI13 runtime bridge from canonical track events to the owning engine instance, preserving legacy V2/GHI/Dual Acid paths.
+5. Persist stable engine/instance identity and restore/rebind transactionally on project load.
+6. Add tests for two Acid instances first (parameter isolation, distinct audio nodes/outputs, save/reload, disposal isolation), then expand to remaining roles and per-track controls/routing.
+7. Only claim audio independence after OfflineAudioContext/browser signal measurements and later human listening.
+
+**Governance:** no merge of #120, no main/baseline promotion, no release or trial ZIP. Start P1 on a dedicated branch based on a verified exact parent; retain PR #120 as Draft until Nano explicitly authorizes further disposition.
