@@ -266,25 +266,32 @@ scheduleTick = function (tk, t0) {
   const roles = GTS3.TrackModel ? new Set(GTS3.TrackModel.CANONICAL_ROLES) : null;
   const canonicalTracks = roles && Array.isArray(S.v3tracks)
     ? S.v3tracks.filter(t => t && roles.has(t.roleId)) : [];
-  // Sans piste canonique, conserver strictement le chemin historique.
-  // Avec MIDI13, le scheduler continue même si le synthé interne est coupé ou en mode V2.
-  if (!canonicalTracks.length || !ac) return i5_scheduleTick(tk, t0);
+  // Sans AudioContext, conserver le scheduler historique. En revanche, en mode GTS
+  // audio, garder le pipeline V3 même sans pistes MIDI13 canoniques : Dual Acid
+  // intercepte ce pipeline pour neutraliser uniquement l'ancien Acid audio, et GHI
+  // dépend du registre/runtime V3 pour les six rôles historiques.
   const audioEnabled = !!(internal && I5.snd === 'gts');
+  if (!ac || (!canonicalTracks.length && !audioEnabled)) return i5_scheduleTick(tk, t0);
   const runTick = () => {
     i5Midi13ReconcileOwners();
     const sd = stepSec(S.bpm), when = t0 + swingOff(S, tk) * sd;
-    const events = GTS3.TrackModel.eventsAtTick(canonicalTracks, tk, S.seed);
+    // MIDI13 canonique si présent ; sinon les événements historiques passent eux aussi
+    // par le runtime V3 (compatibilité GHI et interception Dual Acid).
+    const canonical = canonicalTracks.length > 0;
+    const events = canonical
+      ? GTS3.TrackModel.eventsAtTick(canonicalTracks, tk, S.seed)
+      : tickEvents(S, PS.P, PS.B, tk);
     const audioEvents = audioEnabled ? events.filter(e => !i5Targets().has(e.id)) : [];
     if (audioEvents.length) {
       I5D.events += audioEvents.length;
       const late = (ac.currentTime - when) * 1000;
       if (late > 0) { I5D.late += audioEvents.length; if (late > I5D.maxLateMs) I5D.maxLateMs = late; }
       i5Engine();
-      i5SyncMidi13Registry();
+      if (canonical) i5SyncMidi13Registry();
       I5.runtime.processEvents(S, audioEvents, tk, when, sd);
     }
-    // Le MIDI13 est indépendant du moteur audio ; le mode audio ne commande que le rendu interne.
-    events.forEach(e => i5Midi13Send(e, when, sd));
+    // Les pistes MIDI13 ont leur dispatcher dédié ; les pistes historiques conservent midiSend().
+    events.forEach(e => canonical ? i5Midi13Send(e, when, sd) : midiSend(e, when, sd));
     if (typeof v4Tick === 'function') v4Tick(tk, t0); // conserve Start/Clock/CC du wrapper V3 MIDI
     if (PS.P && tk > 0 && tk % 16 === 0) uiDirty = true;
   };
