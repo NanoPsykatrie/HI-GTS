@@ -18,7 +18,14 @@ GTS3.midi = (function (V, U) {
     this.stats = { sent: 0, blocked: 0, deduped: 0, missing: 0, invalid: 0 };
   }
   SendQueue.prototype.setPort = function (name, out) { const bad = GTS3.ports.validate('midiOut', out); if (bad.length) throw new Error('port « ' + name + ' » invalide : ' + bad.join(', ')); this.ports.set(name, out); };
-  SendQueue.prototype.removePort = function (name) { this.ports.delete(name); this.q = this.q.filter(m => m.port !== name); };
+  SendQueue.prototype.removePort = function (name) {
+    // Une suppression de port est une transition de cycle de vie : annuler les messages
+    // encore en file et fermer les notes déjà parties sur l'adaptateur d'origine.
+    // Si l'adaptateur est physiquement déconnecté et refuse send(), le ledger reste ouvert.
+    const closed = this.stopPort(name);
+    this.ports.delete(name);
+    return closed;
+  };
   SendQueue.prototype.push = function (port, bytes, ts, meta) {
     if (!validBytes(bytes)) { this.stats.invalid++; return false; }
     this.q.push({ port, adapter: this.ports.get(port) || null, bytes: bytes.slice(), ts, seq: this.seq++, meta: meta || null }); return true;
@@ -34,7 +41,8 @@ GTS3.midi = (function (V, U) {
     const seen = new Set();
     for (const m of due) {
       let adapterId = 0; if (m.adapter && (typeof m.adapter === 'object' || typeof m.adapter === 'function')) { if (!this.adapterIds.has(m.adapter)) this.adapterIds.set(m.adapter, ++this.adapterSeq); adapterId = this.adapterIds.get(m.adapter); }
-      const key = adapterId + '|' + m.bytes.join(',') + '|' + m.ts;
+      const ownerKey = m.meta && m.meta.owner !== undefined && m.meta.owner !== null ? String(m.meta.owner) : '';
+      const key = adapterId + '|' + ownerKey + '|' + m.bytes.join(',') + '|' + m.ts;
       if (!isRealtime(m.bytes) && seen.has(key)) { this.stats.deduped++; continue; }      // même message, même port, même instant : envoi en double évité
       seen.add(key);
       const p = m.adapter;
@@ -46,13 +54,28 @@ GTS3.midi = (function (V, U) {
       try { p.send(m.bytes, m.ts); this.stats.sent++; }
       catch (err) { this.stats.sendErrors = (this.stats.sendErrors || 0) + 1; continue; }
       if (isNoteOn(m.bytes)) this.ledger.push({ port: m.port, adapter: p, owner: m.meta && m.meta.owner || null, ch: m.bytes[0] & 15, note: m.bytes[1], on: m.ts, off: false });
-      else if (isNoteOff(m.bytes)) { const l = this.ledger.find(x => !x.off && x.adapter === p && x.ch === (m.bytes[0] & 15) && x.note === m.bytes[1] && (!m.meta || !m.meta.owner || x.owner === m.meta.owner)); if (l) l.off = true; }
+      else if (isNoteOff(m.bytes)) { const owner = m.meta && m.meta.owner !== undefined && m.meta.owner !== null ? m.meta.owner : null; const l = this.ledger.find(x => !x.off && x.adapter === p && x.ch === (m.bytes[0] & 15) && x.note === m.bytes[1] && x.owner === owner); if (l) l.off = true; }
     }
     if (this.ledger.length > 512) this.ledger = this.ledger.filter(l => !l.off);
     return due.length;
   };
   /* Fermeture ciblée : chaque note est renvoyée à l'adaptateur qui a réellement reçu son Note-On.
      Aucun CC123 global : une piste ne doit pas interrompre les autres propriétaires du même port. */
+  /* Fermeture ciblée d'un port retiré : ne touche pas aux notes d'autres ports/propriétaires. */
+  SendQueue.prototype.stopPort = function (name) {
+    this.q = this.q.filter(m => m.port !== name);
+    const now = this.now(); let closed = 0;
+    this.ledger.forEach(l => {
+      if (l.off || l.port !== name) return;
+      try {
+        if (l.on > now) l.adapter.send([0x80 | l.ch, l.note, 0], l.on);
+        else l.adapter.send([0x80 | l.ch, l.note, 0]);
+        l.off = true; closed++;
+      } catch (err) { this.stats.sendErrors = (this.stats.sendErrors || 0) + 1; }
+    });
+    this.ledger = this.ledger.filter(l => !l.off);
+    return closed;
+  };
   SendQueue.prototype.stopOwner = function (owner) {
     if (owner === undefined || owner === null) return 0;
     this.q = this.q.filter(m => !(m.meta && m.meta.owner === owner));
@@ -68,10 +91,16 @@ GTS3.midi = (function (V, U) {
   SendQueue.prototype.stopAll = function () {
     this.q = [];
     const now = this.now(); let closed = 0;
+    // Stop global : fermer uniquement les notes suivies dans le ledger.
+    // Ne pas diffuser CC123 sur les 16 canaux d'un port partagé : cela pourrait
+    // interrompre des notes appartenant à d'autres pistes ou à d'autres logiciels.
     this.ledger.forEach(l => {
       if (l.off) return;
-      try { if (l.on > now) l.adapter.send([0x80 | l.ch, l.note, 0], l.on); else l.adapter.send([0x80 | l.ch, l.note, 0]); l.off = true; closed++; }
-      catch (err) { this.stats.sendErrors = (this.stats.sendErrors || 0) + 1; }
+      try {
+        if (l.on > now) l.adapter.send([0x80 | l.ch, l.note, 0], l.on);
+        else l.adapter.send([0x80 | l.ch, l.note, 0]);
+        l.off = true; closed++;
+      } catch (err) { this.stats.sendErrors = (this.stats.sendErrors || 0) + 1; }
     });
     this.ledger = this.ledger.filter(l => !l.off);
     return closed;

@@ -117,5 +117,29 @@ console.log('== M3 propriété des notes et identité des adaptateurs');
   const A = GTS3.ports.mockOut('Route'); A.send = () => { throw new Error('disconnected'); }; q.setPort('Route', A);
   q.push('Route', [0x90, 64, 100], 0, { owner: 'acid_1' }); q.pump();
   ok(q.stats.sendErrors === 1 && q.ledger.length === 0, 'M3 échec Note-On : erreur comptée, aucune note fantôme dans le ledger'); }
+// Régressions P0 MIDI13 : ownership strict, déduplication isolée et retrait de port.
+console.log('== M4 isolation stricte des propriétaires MIDI');
+{ T = 0; const q = new M.SendQueue({ now, horizonMs: 60 }); const A = GTS3.ports.mockOut('Route'); q.setPort('Route', A);
+  q.push('Route', [0x90, 67, 100], 0, { owner: 'acid_1' }); q.push('Route', [0x90, 67, 100], 0, { owner: 'lead_1' }); q.pump();
+  eq(A.sent.filter(x => x.bytes[0] === 0x90).length, 2, 'M4 deux propriétaires : Note-On identiques non fusionnés');
+  q.push('Route', [0x80, 67, 0], 1); q.pump();
+  ok(q.ledger.filter(x => !x.off && x.note === 67).length === 2, 'M4 Note-Off sans propriétaire ne ferme aucune note possédée');
+  q.push('Route', [0x80, 67, 0], 2, { owner: 'acid_1' }); q.pump();
+  eq(q.ledger.filter(x => !x.off && x.note === 67).map(x => x.owner), ['lead_1'], 'M4 Note-Off propriétaire ferme uniquement sa note');
+}
+{ T = 0; const q = new M.SendQueue({ now, horizonMs: 60 }); const A = GTS3.ports.mockOut('Route'); q.setPort('Route', A);
+  q.push('Route', [0x90, 69, 100], 0, { owner: 'acid_1' }); q.pump();
+  q.push('Route', [0x90, 70, 100], 100, { owner: 'acid_1' }); q.push('Route', [0x80, 69, 0], 200, { owner: 'acid_1' });
+  eq(q.removePort('Route'), 1, 'M4 retrait du port ferme immédiatement les notes déjà ouvertes');
+  eq(q.pending(), 0, 'M4 retrait du port annule tous les messages encore en attente');
+  ok(A.sent.some(x => x.bytes.join(',') === '128,69,0'), 'M4 fermeture envoyée à l’adaptateur d’origine');
+  eq(q.ledger.length, 0, 'M4 ledger vidé après fermeture réussie');
+}
+{ T = 0; const q = new M.SendQueue({ now, horizonMs: 60 }); const A = GTS3.ports.mockOut('Route'); q.setPort('Route', A);
+  q.push('Route', [0x90, 71, 100], 0, { owner: 'acid_1' }); q.pump();
+  A.send = () => { throw new Error('disconnected'); };
+  eq(q.removePort('Route'), 0, 'M4 déconnexion physique : fermeture non revendiquée si send échoue');
+  eq(q.ledger.length, 1, 'M4 note non fermée conservée comme unresolved dans le ledger');
+}
 fin();
 function J(o) { return JSON.stringify(o); }
