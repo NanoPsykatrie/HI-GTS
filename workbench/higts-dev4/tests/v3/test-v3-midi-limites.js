@@ -73,6 +73,15 @@ console.log('== L3 ordre des messages de même horodatage (arrêt) — inchangé
   ok(calls.length === 2 && on.ts === 1040 && off.ts === 1040 && (off.b[0] & 0xF0) === 0x80, 'Stop : Note-On futur puis Note-Off ciblé au même horodatage, sans CC123 global');
   ok(!calls.some(x => (x.b[0] & 0xF0) === 0xB0 && x.b[1] === 123), 'Stop : aucun CC123 sur une sortie MIDI potentiellement partagée');
 }
+console.log('== L3b non-interférence V2/V3 et réconciliation hors transport');
+{
+  const audio = SRC('audio.js'), ui5 = SRC('ui5.js');
+  const stop = audio.slice(audio.indexOf('function midiStopAll()'), audio.indexOf('/* v2 :'));
+  ok(stop.length > 0 && !/\.clear\s*\(/.test(stop) && !/\b123\b/.test(stop), 'Stop V2 : aucun clear() ni CC123 global sur la sortie partagée');
+  ok(/setInterval\(i5Midi13ReconcileOwners, 25\)/.test(ui5), 'MIDI13 : réconciliation indépendante du scheduler, y compris transport arrêté');
+  ok(/previous\.track !== track/.test(ui5), 'MIDI13 : remplacement d’objet de piste avec trackId réutilisé détecté');
+  ok(/noteId: 'midi13-'/.test(ui5), 'MIDI13 : chaque paire Note-On/Off possède une identité d’événement');
+}
 
 console.log('== L4 clockWhenStopped — dev.2 : sans effet dans l\'application → dev.3 : horloge à l\'arrêt');
 {
