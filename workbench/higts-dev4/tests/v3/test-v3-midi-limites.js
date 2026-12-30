@@ -77,7 +77,7 @@ console.log('== L3b non-interférence V2/V3 et réconciliation hors transport');
 {
   const audio = SRC('audio.js'), ui5 = SRC('ui5.js');
   const stop = audio.slice(audio.indexOf('function midiStopAll()'), audio.indexOf('/* v2 :'));
-  ok(stop.length > 0 && !/\.clear\s*\(/.test(stop) && !/\b123\b/.test(stop), 'Stop V2 : aucun clear() ni CC123 global sur la sortie partagée');
+  ok(stop.length > 0 && !/\.clear\s*\(/.test(stop) && !/out\.send\(\[0xB0/.test(stop), 'Stop V2 : aucun clear() ni CC123 global sur la sortie partagée');
   ok(/setInterval\(i5Midi13ReconcileOwners, 25\)/.test(ui5), 'MIDI13 : réconciliation indépendante du scheduler, y compris transport arrêté');
   ok(/previous\.track !== track/.test(ui5), 'MIDI13 : remplacement d’objet de piste avec trackId réutilisé détecté');
   ok(/noteId: 'midi13-'/.test(ui5), 'MIDI13 : chaque paire Note-On/Off possède une identité d’événement');
