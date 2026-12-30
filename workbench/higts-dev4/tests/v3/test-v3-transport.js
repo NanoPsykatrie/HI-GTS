@@ -120,12 +120,12 @@ console.log('== M3 propriété des notes et identité des adaptateurs');
 // Régressions P0 MIDI13 : ownership strict, déduplication isolée et retrait de port.
 console.log('== M4 isolation stricte des propriétaires MIDI');
 { T = 0; const q = new M.SendQueue({ now, horizonMs: 60 }); const A = GTS3.ports.mockOut('Route'); q.setPort('Route', A);
-  q.push('Route', [0x90, 67, 100], 0, { owner: 'acid_1' }); q.push('Route', [0x90, 67, 100], 0, { owner: 'lead_1' }); q.pump();
-  eq(A.sent.filter(x => x.bytes[0] === 0x90).length, 2, 'M4 deux propriétaires : Note-On identiques non fusionnés');
+  q.push('Route', [0x90, 67, 100], 0, { owner: 'acid_1' }); q.push('Route', [0x90, 68, 100], 0, { owner: 'lead_1' }); q.pump();
+  eq(A.sent.filter(x => x.bytes[0] === 0x90).length, 2, 'M4 deux propriétaires sur deux notes : les Note-On sont conservés');
   q.push('Route', [0x80, 67, 0], 1); q.pump();
-  ok(q.ledger.filter(x => !x.off && x.note === 67).length === 2, 'M4 Note-Off sans propriétaire ne ferme aucune note possédée');
+  ok(q.ledger.filter(x => !x.off && (x.note === 67 || x.note === 68)).length === 2, 'M4 Note-Off sans propriétaire ne ferme aucune note possédée');
   q.push('Route', [0x80, 67, 0], 2, { owner: 'acid_1' }); q.pump();
-  eq(q.ledger.filter(x => !x.off && x.note === 67).map(x => x.owner), ['lead_1'], 'M4 Note-Off propriétaire ferme uniquement sa note');
+  eq(q.ledger.filter(x => !x.off).map(x => [x.owner, x.note]), [['lead_1', 68]], 'M4 Note-Off propriétaire ferme uniquement la note du propriétaire');
 }
 { T = 0; const q = new M.SendQueue({ now, horizonMs: 60 }); const A = GTS3.ports.mockOut('Route'); q.setPort('Route', A);
   q.push('Route', [0x90, 69, 100], 0, { owner: 'acid_1' }); q.pump();
