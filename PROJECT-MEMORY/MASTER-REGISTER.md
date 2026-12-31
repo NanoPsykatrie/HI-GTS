@@ -905,3 +905,23 @@ The most recent conversation-based summary had underemphasized PRs #108–#110. 
 - Claude's supplied preparation report states: red control on faulty `453bd50` (13 pass / 5 fail), patched test 18/18, full `run-all.sh` 64 pass / 0 fail on its local copy. These are reported by Claude, not independently reproduced by ChatGPT or CI yet.
 - **CI blocker discovered:** `.github/workflows/higts-dev4.yml` pull_request base-branch allowlist does not include #121's base branch `feat/p1-midi13-independent-instrument-runtime-2026-12-30`; its push-branch allowlist also does not include the new D1 branch. Exact-head Actions query for `7bd44651...` returned zero workflow runs and zero check runs; commit status is pending with no statuses. Thus PR #122 currently has no CI evidence. Need decide whether to add a narrowly scoped push trigger/branch allowlist entry or another permitted way to run the suite. Do not claim CI success.
 - Next gate: resolve CI triggering, then require exact-head run-all success including new 18-assertion browser suite and all existing V2/GHI/Dual Acid/MIDI13 regressions. Keep D2-D7 and P2 issues separate.
+
+## 23. P0-D1 CI confirmé sur HEAD final — 2026-12-31
+
+- PR #122 current HEAD `b371cd63d004cb8f7c1e393b051bda55faedaa38`, base #121 branch at `453bd508ba7dcbee7c5ebefd6acf89de355b78c9`; Draft/open/unmerged.
+- CI push run `52852516606` (run 422), job `163613447658`: **SUCCESS** on the exact HEAD. Steps 6 (rebuild + integrated regression suite), 7 (package standalone MIDI13 P0 preview) and 8 (upload artifact) all completed successfully.
+- Artifact ID `18282991755`, name `hi-gts-midi13-preview-p0-b371cd63d004cb8f7c1e393b051bda55faedaa38`, size 350,122 bytes, artifact SHA-256 `7eb8e3902698af814e8b88adeb99d9464e3344ef5eb467f7a8b6401021aef666`. Artifact outer ZIP contains the inner standalone preview ZIP and manifest. Manifest Git SHA and run ID match `b371cd63...` / `52852516606`; inner manifest records hashes for index, artifact fragment, GTS3 engine bundle and preview instructions.
+- PR #122 description updated with exact CI and artifact details. P0-D1 is CI-validated on this HEAD. This remains Chromium/automated regression evidence only: no human audio listening L3 or hardware MIDI L4.
+- P0-A PR #120 PR-triggered run `52825229065`, job `163520788874`: **SUCCESS** on exact HEAD `88f4adfca5d332ec9e21e694d5c841e761b0cba3`. Its PR body was updated to replace the stale in-progress status. PR #120 remains Draft/open/unmerged.
+- No merge, baseline promotion, release, or hardware retest.
+
+## 24. P1-D3 fail-closed — PR #123 opened, CI queued
+
+- Audit found a concrete fail-open path at D1 HEAD: if `v3DualHydrate()` fails, `V3DUAL.ready` remains false and the Dual Acid wrapper falls back to the previous scheduler. The MIDI13 legacy registry adapter can then route canonical `acid_1` / `acid_2` events to the shared legacy destination `id:'acid'`. This is contrary to independent-engine semantics.
+- Minimal fix: canonical ACID 1/2 events are now rejected by the legacy shared adapter with reason `canonical-acid-requires-independent-runtime`. Normal successful Dual Acid runtime still intercepts them before the legacy registry. Failure therefore becomes silence, not shared-voice fallback.
+- PR #123: `fix/p1-d3-acid-hydration-fail-closed-2026-12-31`, Draft/open/unmerged, stacked on #122 at base SHA `b371cd63d004cb8f7c1e393b051bda55faedaa38`.
+- Runtime/test commits: `2cb57b8c129fc198a8b7acf4acd557315c9cf49f` (guard), `e4c0c87842b19679945ae3d9b16d20767ab25a42` (adversarial browser test injecting independent-engine creation failure), `e99993caa50432cfffa3203572abe93ea1ff681e` (register test in run-all).
+- CI-only commit: `0145faa81514388de2a2f19cd9deb4a3c25678bc`, adds D3 branch to the workflow push allowlist because the PR base-branch allowlist does not include D1. No source behavior changed in this commit.
+- PR #123 final HEAD at last check: `0145faa81514388de2a2f19cd9deb4a3c25678bc`; 4 commits, 4 changed files. Push CI run `52890012291` (run 423) is **queued** on this exact HEAD. No pass/fail conclusion yet.
+- D3 test checks failed hydration, runtime not ready, zero canonical Acid dispatches into legacy shared engine, and no uncaught browser exception. This test is not yet CI-proven.
+- D3 does not claim audio listening or hardware proof. Keep PR Draft/unmerged; no merge or baseline promotion.
