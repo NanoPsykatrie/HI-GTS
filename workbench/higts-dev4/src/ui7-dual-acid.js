@@ -214,7 +214,7 @@ function v3DualSyncTrackState() {
       !Array.isArray(S.v3tracks) || v3DualMode() !== 'midi13') return false;
   const roles = new Set(GTS3.TrackModel.CANONICAL_ROLES);
   const tracks = S.v3tracks.filter(track => track && roles.has(track.roleId));
-  const anySolo = tracks.some(track => !!(track.mixer && track.mixer.solo));
+  const anySolo = S.v3tracks.some(track => track && track.mixer && track.mixer.solo);
   V3DUAL.manager.list().forEach(summary => {
     const track = tracks.find(item => item.trackId === summary.trackId &&
       item.instrumentId === summary.instanceId);
