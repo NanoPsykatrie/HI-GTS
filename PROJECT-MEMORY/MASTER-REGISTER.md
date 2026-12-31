@@ -925,3 +925,19 @@ The most recent conversation-based summary had underemphasized PRs #108–#110. 
 - PR #123 final HEAD at last check: `0145faa81514388de2a2f19cd9deb4a3c25678bc`; 4 commits, 4 changed files. Push CI run `52890012291` (run 423) is **queued** on this exact HEAD. No pass/fail conclusion yet.
 - D3 test checks failed hydration, runtime not ready, zero canonical Acid dispatches into legacy shared engine, and no uncaught browser exception. This test is not yet CI-proven.
 - D3 does not claim audio listening or hardware proof. Keep PR Draft/unmerged; no merge or baseline promotion.
+## 25. P1-D2 implementation PR #124 — 2026-12-31
+
+- Claude read-only audit on exact #122 HEAD `b371cd63d004cb8f7c1e393b051bda55faedaa38` verdict **FAIL** for live track-state mute/solo/disable audio. Browser probes reported: state mute A1 still 11 triggers / RMS 0.29; disable A1 12 triggers / RMS 0.22; solo A1 leaves A2 12 triggers / RMS 0.31; solo Kick leaves both Acid instances audible. Dual Acid UI mute checkbox itself worked, with ~100 ms output fade; instance independence remained intact. Claude used headless Chromium and fake MIDI ports; not L3 listening or L4 hardware.
+- Root cause: `compileTracks` snapshots bound tracks at hydrate and forces `mixer.mute:false`; instance audio uses this snapshot, while MIDI reconciliation reads live canonical tracks. Solo was therefore evaluated over only the two bound Acid tracks and only when recompiled on Start.
+- PR #124: `fix/p1-d2-live-mute-solo-disable-2026-12-31`, Draft/open/unmerged, based on #122 exact SHA `b371cd63d004cb8f7c1e393b051bda55faedaa38`.
+- Implementation commit `258a55479c568a1759264361fa508dce3e81d095`: add `v3DualSyncTrackState()` to active Dual Acid tick; compute `active = enabled !== false && !mute && (!anySolo || solo)` over all canonical roles; call manager.setMute only on state changes; preserve immediate UI mute and reset state cache on successful hydration. No new scheduler and no compileTracks change.
+- Test commit `72d11e281f03919ad118744d3bccc1e3ecf3d971`: adversarial Chromium test checks actual engine trigger counts for state mute, solo Acid 1, solo Kick (outside Acid runtime), and disable. Registered by `764d23acc3a3cb5e2d5178ea550eebc6350b7d7b`.
+- CI-only workflow allowlist commit `078a137983bca18c2a31840c98a9f1cb89275a23`. Push CI run `52891388418` (run 424) queued at last check on exact PR #124 HEAD `078a137...`. No pass/fail yet.
+- PR #124 is an implementation proposal pending CI. No merge or baseline promotion.
+
+## 26. P1-D3 CI regression found — 2026-12-31
+
+- PR #123 HEAD `0145faa81514388de2a2f19cd9deb4a3c25678bc`, run `52890012291`, job `163739470997`: **FAIL** at integrated regression step 6.
+- New fail-closed test: 3 pass / 1 fail; its assertion that canonical Acid did not reach legacy shared voice failed.
+- Existing MIDI13 dispatch regression: 29 pass / 5 fail. The unconditional ui5 legacy-adapter guard rejects acid_1/acid_2 in the dispatch contract test. Other roles passed. Packaging skipped.
+- D3 is not validated. Need narrow the guard to the actual hydration-failure fallback while preserving the explicit registry dispatch contract. Keep PR #123 Draft/unmerged. Do not treat D3 as complete.
