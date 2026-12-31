@@ -47,6 +47,7 @@ on:
       - feat/drum-engines-mobile-efficiency-2026-12-25
       - fix/p0-explicit-v2-midi13-mode-2026-12-30
       - fix/p0-d1-v2-midi13-isolation-2026-12-30
+      - fix/p1-d2-live-mute-solo-disable-2026-12-31
     paths:
       - 'workbench/higts-dev4/**'
       - 'build.js'
