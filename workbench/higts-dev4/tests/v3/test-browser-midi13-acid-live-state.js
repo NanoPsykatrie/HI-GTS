@@ -65,10 +65,21 @@ const acid = ['acid_1', 'acid_2'];
   ok(c.acid_1 > 0 && c.acid_2 === 0, 'solo Acid 1 coupe réellement Acid 2 en cours de lecture (' + JSON.stringify(c) + ')');
 
   // Solo Kick: solo is computed over all canonical tracks, not only Acid instances.
-  await page.evaluate(() => {
-    S.v3tracks.find(t => t.roleId === 'acid_1').mixer.solo = false;
-    S.v3tracks.find(t => t.roleId === 'kick').mixer.solo = true;
+  const soloKickDiagnostic = await page.evaluate(() => {
+    const acid1 = S.v3tracks.find(t => t.roleId === 'acid_1');
+    const acid2 = S.v3tracks.find(t => t.roleId === 'acid_2');
+    const kick = S.v3tracks.find(t => t.roleId === 'kick');
+    acid1.mixer.solo = false;
+    kick.mixer.solo = true;
+    const before = { kickSolo: kick.mixer.solo, acid1Solo: acid1.mixer.solo,
+      anySolo: S.v3tracks.some(t => t && t.mixer && t.mixer.solo),
+      acidBindings: V3DUAL.manager.list().map(h => ({ roleId: h.roleId, trackId: h.trackId, instanceId: h.instanceId })) };
+    v3DualSyncTrackState();
+    const after = V3DUAL.manager.list().map(h => ({ roleId: h.roleId, muted: V3DUAL.manager.get(h.instanceId).mute,
+      applied: V3DUAL.appliedMute.get(h.instanceId) }));
+    return { before, after };
   });
+  console.log('DIAGNOSTIC solo Kick ' + JSON.stringify(soloKickDiagnostic));
   await page.waitForTimeout(650);
   c = await counts();
   ok(c.acid_1 === 0 && c.acid_2 === 0, 'solo Kick (hors runtime Acid) coupe les deux instances Acid (' + JSON.stringify(c) + ')');
