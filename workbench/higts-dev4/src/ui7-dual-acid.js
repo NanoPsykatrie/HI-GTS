@@ -1,7 +1,7 @@
 /* HI-GTS P0/P1 — intégration runtime Dual Acid dans le scheduler historique.
    Les pistes V3 Acid revendiquées sont jouées par leurs instances propres.
    Les autres rôles restent sur le chemin V2/GTS Synth existant. */
-const V3DUAL = { manager: null, dirty: true, ready: false, panel: null, error: null, pending: new Map(), frame: 0, previewWinners: new Set(), previewLast: {} };
+const V3DUAL = { manager: null, dirty: true, ready: false, panel: null, error: null, pending: new Map(), frame: 0, previewWinners: new Set(), previewLast: {}, appliedMute: new Map() };
 
 /* P0-D1 — isolation V2 / MIDI13.
    Les pistes canoniques acid_1 / acid_2 (et leurs instances) ne sont exécutées que si le mode explicite
@@ -65,7 +65,7 @@ function v3DualHydrate() {
     if (result.ok) V3DUAL.modeKey = v3DualMode();
     V3DUAL.ready = !!result.ok && !!m.current && m.current.hostCount > 0;
     V3DUAL.error = result.ok ? null : result.error;
-    if (result.ok) { v3DualApplyPreviewFx(); v3DualRender(); }
+    if (result.ok) { V3DUAL.appliedMute.clear(); v3DualApplyPreviewFx(); v3DualRender(); }
     if (!result.ok && typeof msg === 'function') msg('Dual Acid : hydratation refusée — ' + result.error + '. Le runtime précédent est préservé ; le chemin historique reste disponible.');
     if (result.ok && result.notes && result.notes.length && typeof msg === 'function') msg('Dual Acid prêt.' + noteSummary(result.notes));
     return !!result.ok;
@@ -206,6 +206,31 @@ scheduleTick = function (tk, t0) {
   const useV3 = v3DualHasAcid();
   if (!useV3) return v3DualPreviousScheduleTick(tk, t0);
 
+/* P1-D2 : réconcilie l'état audio des instances à partir des pistes canoniques vivantes.
+   Le MIDI relit déjà ces états à chaque tick ; compileTracks est un snapshot et ne doit pas
+   devenir un second scheduler. anySolo est calculé sur les 13 pistes, pas sur les seuls Acid. */
+function v3DualSyncTrackState() {
+  if (!V3DUAL.ready || !V3DUAL.manager || !V3DUAL.manager.current || !S ||
+      !Array.isArray(S.v3tracks) || v3DualMode() !== 'midi13') return false;
+  const roles = new Set(GTS3.TrackModel.CANONICAL_ROLES);
+  const tracks = S.v3tracks.filter(track => track && roles.has(track.roleId));
+  const anySolo = S.v3tracks.some(track => track && track.mixer && track.mixer.solo);
+  V3DUAL.manager.list().forEach(summary => {
+    const track = tracks.find(item => item.trackId === summary.trackId &&
+      item.instrumentId === summary.instanceId);
+    if (!track) return;
+    const active = track.enabled !== false &&
+      !(track.mixer && track.mixer.mute) &&
+      (!anySolo || !!(track.mixer && track.mixer.solo));
+    const muted = !active;
+    if (V3DUAL.appliedMute.get(summary.instanceId) === muted) return;
+    if (V3DUAL.manager.setMute(summary.instanceId, muted)) {
+      V3DUAL.appliedMute.set(summary.instanceId, muted);
+    }
+  });
+  return true;
+}
+
   const runCombinedTick = () => {
     const legacyAudioIsolated = v3DualRunLegacyWithoutAcidAudio(() => {
       v3DualPreviousScheduleTick(tk, t0);
@@ -215,6 +240,7 @@ scheduleTick = function (tk, t0) {
       if (typeof msg === 'function') msg('Dual Acid suspendu : runtime audio legacy indisponible ; retour au scheduler V2.');
       return v3DualPreviousScheduleTick(tk, t0);
     }
+    v3DualSyncTrackState();
     const sd = stepSec(S.bpm);
     const when = t0 + swingOff(S, tk) * sd;
     V3DUAL.manager.current.processTick(S, tk, when, sd, S.seed);
@@ -391,7 +417,10 @@ function v3DualUpdateMix(instanceId, key, value) {
   if (!track) return;
   if (key === 'mute') {
     track.mixer.mute = !!value;
-    if (V3DUAL.ready && V3DUAL.manager) V3DUAL.manager.setMute(instanceId, !!value);
+    if (V3DUAL.ready && V3DUAL.manager) {
+      V3DUAL.manager.setMute(instanceId, !!value);
+      V3DUAL.appliedMute.set(instanceId, !!value);
+    }
     changed();
   } else {
     track.mixer.gain = Math.max(0, Math.min(4, Number(value) || 0));
