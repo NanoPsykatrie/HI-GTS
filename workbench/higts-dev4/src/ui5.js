@@ -123,6 +123,13 @@ function i5SyncMidi13Registry() {
         /* Renvoie la destination réellement choisie, ou { rejected: true } si le moteur est absent / le rôle sans destination :
            le registre ne compte alors pas l'événement comme routé. */
         trigger: (event, when, stepDuration) => {
+          /* P1-D3 fail-closed : ACID 1/2 ne doivent JAMAIS retomber sur la voix Acid
+             partagée du synthé legacy si leur runtime indépendant échoue à l'hydratation.
+             En fonctionnement normal ui7-dual-acid intercepte ces événements avant ce registre.
+             Si l'interception/runtime indépendant n'est pas prêt, on rejette plutôt que partager. */
+          if (event && (event.roleId === 'acid_1' || event.roleId === 'acid_2')) {
+            return { rejected: true, reason: 'canonical-acid-requires-independent-runtime', roleId: event.roleId };
+          }
           const dest = i5Midi13Destination(event.roleId);
           if (!dest || !I5.eng) return { rejected: true, roleId: event.roleId };
           const legacy = Object.assign({}, event, { id: dest.id, n: dest.id === 'hat' ? dest.n : event.n });
